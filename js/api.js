@@ -700,6 +700,8 @@
   let cselectOpenKeyHandler = null;
   let cselectOuterScrollHandler = null;
   let cselectResizeHandler = null;
+  let cselectOpenedAt = 0;
+  let cselectOpenScrollY = 0;
 
   function resolveSelectLabel(selectEl) {
     if (!selectEl) return 'Pilih Opsi';
@@ -1117,6 +1119,8 @@
     }
 
     cselectActiveSelect = selectEl;
+    cselectOpenedAt = Date.now();
+    cselectOpenScrollY = typeof root.scrollY === 'number' ? root.scrollY : 0;
     selectEl._cselectMeta.wrap.classList.add('is-open');
     selectEl._cselectMeta.trigger.setAttribute('aria-expanded', 'true');
 
@@ -1166,9 +1170,12 @@
 
     cselectOuterScrollHandler = (e) => {
       if (!cselectPortalEl || cselectPortalEl.hidden) return;
+      if (Date.now() - cselectOpenedAt < 300) return;
       if (e && e.target && (e.target === cselectPortalEl || cselectPortalEl.contains(e.target))) {
         return;
       }
+      const curScrollY = typeof root.scrollY === 'number' ? root.scrollY : 0;
+      if (Math.abs(curScrollY - cselectOpenScrollY) < 24) return;
       if (cselectPortalEl.classList.contains('is-desktop')) {
         closeCustomSelect({ restoreFocus: false });
       }
@@ -1189,15 +1196,15 @@
       const selectedBtn = cselectOptionsEl.querySelector('.cselect-option.is-selected:not(:disabled)');
       const targetBtn = selectedBtn || cselectOptionsEl.querySelector('.cselect-option:not(:disabled)');
       if (targetBtn) {
-        if (typeof targetBtn.scrollIntoView === 'function') {
-          try {
-            targetBtn.scrollIntoView({ block: 'nearest' });
-          } catch (err) {
-            // Abaikan pada environment mock
-          }
+        if (typeof targetBtn.offsetTop === 'number') {
+          cselectOptionsEl.scrollTop = Math.max(0, targetBtn.offsetTop - 40);
         }
         if (typeof targetBtn.focus === 'function') {
-          targetBtn.focus();
+          try {
+            targetBtn.focus({ preventScroll: true });
+          } catch (err) {
+            targetBtn.focus();
+          }
         }
       }
     };
@@ -1319,6 +1326,7 @@
 
     trigger.addEventListener('click', (e) => {
       e.preventDefault();
+      if (typeof e.stopPropagation === 'function') e.stopPropagation();
       openCustomSelect(selectEl);
     });
     trigger.addEventListener('keydown', (e) => {
