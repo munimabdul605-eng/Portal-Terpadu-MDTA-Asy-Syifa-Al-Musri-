@@ -316,6 +316,14 @@
               <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
               <span>Ekspor CSV</span>
             </button>
+            <button type="button" id="${scope}-uas-export-pdf" class="btn btn-secondary">
+              <i data-lucide="file-text" aria-hidden="true"></i>
+              <span>Unduh PDF</span>
+            </button>
+            <button type="button" id="${scope}-uas-backup-drive" class="btn btn-secondary">
+              <i data-lucide="upload-cloud" aria-hidden="true"></i>
+              <span>Backup Drive</span>
+            </button>
           </div>
         </section>
 
@@ -370,6 +378,8 @@
     const saveAllBtn = document.getElementById(`${scope}-uas-save-all`);
     const sendRaportAllBtn = document.getElementById(`${scope}-uas-send-raport-all`);
     const exportCsvBtn = document.getElementById(`${scope}-uas-export-csv`);
+    const exportUasPdfBtn = document.getElementById(`${scope}-uas-export-pdf`);
+    const backupUasDriveBtn = document.getElementById(`${scope}-uas-backup-drive`);
     const clearSessionBtn = document.getElementById(`${scope}-uas-clear-session`);
     const refreshHistBtn = document.getElementById(`${scope}-uas-refresh-hist`);
 
@@ -1142,83 +1152,157 @@
       });
     }
 
-    if (exportCsvBtn) {
-      exportCsvBtn.addEventListener('click', () => {
-        const evalState = recalculateAllUASRows();
-        const activeMapel = mapelSelect ? String(mapelSelect.value || '').trim() : '';
-        const periode = `${semSelect.value} ${tahunInput.value.trim()}`;
-        const activeKelasFilter = kelasInput ? String(kelasInput.value || '').trim() : '';
-        const escapeCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    function collectUasExportRows() {
+      const evalState = recalculateAllUASRows();
+      const activeMapel = mapelSelect ? String(mapelSelect.value || '').trim() : '';
+      const periode = `${semSelect.value} ${tahunInput.value.trim()}`;
+      const activeKelasFilter = kelasInput ? String(kelasInput.value || '').trim() : '';
 
-        const rowsToExport = [];
-        evalState.roster.forEach((s) => {
-          const sKey = getSantriRowKey(s);
-          const draft = getRowDraft(sKey);
-          const calc = computeRowUAS(draft, evalState.scheme);
-          if (!calc.hasValue) return;
+      const rowsToExport = [];
+      evalState.roster.forEach((s) => {
+        const sKey = getSantriRowKey(s);
+        const draft = getRowDraft(sKey);
+        const calc = computeRowUAS(draft, evalState.scheme);
+        if (!calc.hasValue) return;
+        rowsToExport.push({
+          id_santri: s.id_santri || '',
+          nama_santri: s.nama_lengkap,
+          kelas: activeKelasFilter || s.kelas || '-',
+          mapel: activeMapel || 'Umum',
+          periode,
+          skema_soal: evalState.scheme.label,
+          pg_benar: calc.pgVal,
+          essay_benar: calc.essayVal,
+          setengah_benar: calc.halfVal,
+          nilai_uas: calc.nilaiAkhir.toFixed(1),
+          predikat: `${calc.pred.code} (${calc.pred.label})`,
+        });
+      });
+
+      if (rowsToExport.length === 0) {
+        const activeSess = getScopeSession(scope);
+        const histRaw = scope === 'guru'
+          ? API.filterByGuruScope(STATE.nilaiUAS || [], activeSess, 'kelas')
+          : STATE.nilaiUAS || [];
+        const activeMapelLow = activeMapel.toLowerCase();
+        histRaw.forEach((h) => {
+          if (activeKelasFilter && normKelasKey(h.kelas) !== normKelasKey(activeKelasFilter)) return;
+          if (activeMapelLow && String(h.mapel || '').trim().toLowerCase() !== activeMapelLow) return;
+          const pred = getPredicate(h.nilai_uas);
           rowsToExport.push({
-            id_santri: s.id_santri || '',
-            nama_santri: s.nama_lengkap,
-            kelas: activeKelasFilter || s.kelas || '-',
-            mapel: activeMapel || 'Umum',
-            periode,
-            skema_soal: evalState.scheme.label,
-            pg_benar: calc.pgVal,
-            essay_benar: calc.essayVal,
-            setengah_benar: calc.halfVal,
-            nilai_uas: calc.nilaiAkhir.toFixed(1),
-            predikat: `${calc.pred.code} (${calc.pred.label})`,
+            id_santri: h.id_santri || '',
+            nama_santri: h.nama_santri || '-',
+            kelas: h.kelas || '-',
+            mapel: h.mapel || activeMapel || 'Umum',
+            periode: h.periode || periode,
+            skema_soal: h.skema_soal || '-',
+            pg_benar: h.pg_benar ?? 0,
+            essay_benar: h.essay_benar ?? 0,
+            setengah_benar: h.setengah_benar ?? 0,
+            nilai_uas: Number(h.nilai_uas || 0).toFixed(1),
+            predikat: `${pred.code} (${pred.label})`,
           });
         });
+      }
 
-        if (rowsToExport.length === 0) {
-          const activeSess = getScopeSession(scope);
-          const histRaw = scope === 'guru'
-            ? API.filterByGuruScope(STATE.nilaiUAS || [], activeSess, 'kelas')
-            : STATE.nilaiUAS || [];
-          const activeMapelLow = activeMapel.toLowerCase();
-          histRaw.forEach((h) => {
-            if (activeKelasFilter && normKelasKey(h.kelas) !== normKelasKey(activeKelasFilter)) return;
-            if (activeMapelLow && String(h.mapel || '').trim().toLowerCase() !== activeMapelLow) return;
-            const pred = getPredicate(h.nilai_uas);
-            rowsToExport.push({
-              id_santri: h.id_santri || '',
-              nama_santri: h.nama_santri || '-',
-              kelas: h.kelas || '-',
-              mapel: h.mapel || activeMapel || 'Umum',
-              periode: h.periode || periode,
-              skema_soal: h.skema_soal || '-',
-              pg_benar: h.pg_benar ?? 0,
-              essay_benar: h.essay_benar ?? 0,
-              setengah_benar: h.setengah_benar ?? 0,
-              nilai_uas: Number(h.nilai_uas || 0).toFixed(1),
-              predikat: `${pred.code} (${pred.label})`,
-            });
-          });
-        }
+      return { rowsToExport, activeMapel, periode, activeKelasFilter };
+    }
 
+    function buildUasOfficialPdf() {
+      const EXP = root.MDTA_EXPORT;
+      if (!EXP || typeof EXP.buildOfficialTablePDF !== 'function') {
+        throw new Error('Modul ekspor PDF belum termuat.');
+      }
+      const { rowsToExport, activeMapel, periode, activeKelasFilter } = collectUasExportRows();
+      if (rowsToExport.length === 0) {
+        throw new Error('Belum ada nilai UAS untuk diekspor ke PDF.');
+      }
+      const sess = getScopeSession(scope) || {};
+      const mapelSlug = activeMapel ? `-${activeMapel.replace(/[^a-zA-Z0-9]+/g, '_')}` : '';
+      const kelasSlug = activeKelasFilter ? `-${activeKelasFilter.replace(/[^a-zA-Z0-9]+/g, '_')}` : '';
+      return EXP.buildOfficialTablePDF({
+        filename: `Laporan-Nilai-UAS${kelasSlug}${mapelSlug}.pdf`,
+        title: 'LAPORAN NILAI UJIAN AKHIR SEMESTER (UAS)',
+        metaLines: [
+          `Kelas: ${activeKelasFilter || 'Semua Kelas'} | Mata Pelajaran: ${activeMapel || 'Semua / Umum'}`,
+          `Periode: ${periode || '-'}`,
+        ],
+        guruName: sess.nama_lengkap || 'Guru Pengampu',
+        columns: [
+          { label: 'No', width: 10, align: 'center' },
+          { label: 'Nama Santri', width: 52, align: 'left' },
+          { label: 'Kelas', width: 28, align: 'left' },
+          { label: 'Mapel', width: 32, align: 'left' },
+          { label: 'PG', width: 14, align: 'center' },
+          { label: 'Essay', width: 16, align: 'center' },
+          { label: '1/2', width: 14, align: 'center' },
+          { label: 'Skor', width: 18, align: 'center' },
+          { label: 'Predikat', width: 26, align: 'center' },
+        ],
+        rows: rowsToExport.map((r, i) => [
+          i + 1,
+          r.nama_santri,
+          r.kelas,
+          r.mapel,
+          r.pg_benar,
+          r.essay_benar,
+          r.setengah_benar,
+          r.nilai_uas,
+          r.predikat,
+        ]),
+      });
+    }
+
+    if (exportCsvBtn) {
+      exportCsvBtn.addEventListener('click', () => {
+        const { rowsToExport, activeMapel, activeKelasFilter } = collectUasExportRows();
         if (rowsToExport.length === 0) {
           UI.toast('Belum ada nilai UAS untuk diekspor ke CSV.', 'warn');
           return;
         }
-
         const headers = ['No', 'ID Santri', 'Nama Santri', 'Kelas', 'Mapel', 'Periode', 'Skema Soal', 'PG Benar', 'Essay Benar', 'Setengah Benar', 'Skor UAS', 'Predikat'];
-        const lines = [headers.map(escapeCsv).join(',')];
-        rowsToExport.forEach((r, i) => {
-          lines.push([i + 1, r.id_santri, r.nama_santri, r.kelas, r.mapel, r.periode, r.skema_soal, r.pg_benar, r.essay_benar, r.setengah_benar, r.nilai_uas, r.predikat].map(escapeCsv).join(','));
-        });
-        const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
+        const csvRows = rowsToExport.map((r, i) => [
+          i + 1, r.id_santri, r.nama_santri, r.kelas, r.mapel, r.periode, r.skema_soal,
+          r.pg_benar, r.essay_benar, r.setengah_benar, r.nilai_uas, r.predikat,
+        ]);
         const mapelSlug = activeMapel ? `-${activeMapel.replace(/[^a-zA-Z0-9]+/g, '_')}` : '';
         const kelasSlug = activeKelasFilter ? `-${activeKelasFilter.replace(/[^a-zA-Z0-9]+/g, '_')}` : '';
-        a.href = url;
-        a.download = `Nilai-UAS-MDTA${kelasSlug}${mapelSlug}.csv`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        const fileName = `Nilai-UAS-MDTA${kelasSlug}${mapelSlug}.csv`;
+        if (root.MDTA_EXPORT && typeof root.MDTA_EXPORT.downloadCSV === 'function') {
+          root.MDTA_EXPORT.downloadCSV(fileName, headers, csvRows);
+        }
         UI.toast(`CSV Nilai UAS (${rowsToExport.length} santri${activeMapel ? ` · ${activeMapel}` : ''}) berhasil diunduh.`, 'success');
+      });
+    }
+
+    if (exportUasPdfBtn) {
+      exportUasPdfBtn.addEventListener('click', () => {
+        try {
+          const pdfRes = buildUasOfficialPdf();
+          pdfRes.download();
+          UI.toast(`PDF Nilai UAS (${pdfRes.filename}) berhasil diunduh.`, 'success');
+        } catch (err) {
+          UI.toast(err.message, 'warn');
+        }
+      });
+    }
+
+    if (backupUasDriveBtn) {
+      backupUasDriveBtn.addEventListener('click', async () => {
+        UI.setButtonLoading(backupUasDriveBtn, true, 'Mengunggah...');
+        try {
+          const pdfRes = buildUasOfficialPdf();
+          const sess = getScopeSession(scope) || {};
+          const res = await root.MDTA_EXPORT.backupPdfToDrive(pdfRes, {
+            judul: pdfRes.filename.replace(/\.pdf$/i, ''),
+            diunggah_oleh: sess.nama_lengkap || 'Guru / Admin',
+          });
+          UI.toast(`Backup PDF UAS tersimpan ke Drive (ID: ${(res && res.id_dokumen) || '-'}).`, 'success');
+        } catch (err) {
+          UI.toast(err.message, 'error');
+        } finally {
+          UI.setButtonLoading(backupUasDriveBtn, false);
+        }
       });
     }
 
@@ -1853,6 +1937,14 @@
               <i data-lucide="printer" aria-hidden="true"></i>
               <span>Cetak Laporan</span>
             </button>
+            <button type="button" id="${scope}-raport-export-pdf" class="btn btn-secondary">
+              <i data-lucide="file-text" aria-hidden="true"></i>
+              <span>Ekspor PDF</span>
+            </button>
+            <button type="button" id="${scope}-raport-archive-drive" class="btn btn-secondary">
+              <i data-lucide="upload-cloud" aria-hidden="true"></i>
+              <span>Arsipkan ke Drive</span>
+            </button>
           </div>
           <div class="toolbar-actions">
             <button type="button" id="${scope}-raport-clear-session" class="btn btn-danger btn-sm">
@@ -1938,6 +2030,8 @@
     const addRowBtn = document.getElementById(`${scope}-raport-add-row`);
     const copyWaBtn = document.getElementById(`${scope}-raport-copy-wa`);
     const printBtn = document.getElementById(`${scope}-raport-print`);
+    const exportRaportPdfBtn = document.getElementById(`${scope}-raport-export-pdf`);
+    const archiveRaportDriveBtn = document.getElementById(`${scope}-raport-archive-drive`);
     const clearSessionBtn = document.getElementById(`${scope}-raport-clear-session`);
     const saveBtn = document.getElementById(`${scope}-raport-save-sheets`);
     const tbody = document.getElementById(`${scope}-raport-tbody`);
@@ -2794,6 +2888,86 @@
         if (panel) panel.classList.remove('is-raport-print-target');
       }, 300);
     });
+
+    function buildRaportOfficialPdf() {
+      const EXP = root.MDTA_EXPORT;
+      if (!EXP || typeof EXP.buildOfficialTablePDF !== 'function') {
+        throw new Error('Modul ekspor PDF belum termuat.');
+      }
+      const list = getScopedRaportList();
+      if (list.length === 0) {
+        throw new Error('Belum ada data nilai raport untuk diekspor ke PDF.');
+      }
+      const sess = getScopeSession(scope) || {};
+      const kelasPrint = kelasFilter.value || (scope === 'guru' ? (getAllowedClasses(scope)[0] || '-') : 'Semua Kelas');
+      const mapelVal = mapelInput.value.trim() || 'Umum';
+      const periodeVal = `${semSelect.value} ${tahunInput.value.trim()}`;
+      const mapelSlug = mapelVal.replace(/[^a-zA-Z0-9]+/g, '_');
+      const kelasSlug = kelasPrint.replace(/[^a-zA-Z0-9]+/g, '_');
+      return EXP.buildOfficialTablePDF({
+        filename: `Laporan-Nilai-Raport-${kelasSlug}-${mapelSlug}.pdf`,
+        title: 'LAPORAN NILAI RAPORT TERPADU',
+        metaLines: [
+          `Kelas: ${kelasPrint} | Mata Pelajaran: ${mapelVal}`,
+          `Periode: ${periodeVal}`,
+        ],
+        guruName: sess.nama_lengkap || 'Guru Pengampu',
+        columns: [
+          { label: 'No', width: 10, align: 'center' },
+          { label: 'Nama Santri', width: 52, align: 'left' },
+          { label: 'Kelas', width: 28, align: 'left' },
+          { label: 'Harian', width: 18, align: 'center' },
+          { label: 'UAS', width: 18, align: 'center' },
+          { label: 'Hadir', width: 18, align: 'center' },
+          { label: 'Akhir', width: 20, align: 'center' },
+          { label: 'Predikat', width: 26, align: 'center' },
+        ],
+        rows: list.map((row, idx) => {
+          const calc = computeRaportRow(row);
+          return [
+            idx + 1,
+            row.nama_santri || '-',
+            row.kelas || '-',
+            Number(row.n_harian || 0).toFixed(0),
+            Number(row.n_uas || 0).toFixed(0),
+            `${Number(row.n_kehadiran || 0).toFixed(0)}%`,
+            calc.nilaiAkhir.toFixed(1),
+            `${calc.pred.code} (${calc.pred.label})`,
+          ];
+        }),
+      });
+    }
+
+    if (exportRaportPdfBtn) {
+      exportRaportPdfBtn.addEventListener('click', () => {
+        try {
+          const pdfRes = buildRaportOfficialPdf();
+          pdfRes.download();
+          UI.toast(`PDF Raport (${pdfRes.filename}) berhasil diunduh.`, 'success');
+        } catch (err) {
+          UI.toast(err.message, 'warn');
+        }
+      });
+    }
+
+    if (archiveRaportDriveBtn) {
+      archiveRaportDriveBtn.addEventListener('click', async () => {
+        UI.setButtonLoading(archiveRaportDriveBtn, true, 'Mengarsipkan...');
+        try {
+          const pdfRes = buildRaportOfficialPdf();
+          const sess = getScopeSession(scope) || {};
+          const res = await root.MDTA_EXPORT.backupPdfToDrive(pdfRes, {
+            judul: pdfRes.filename.replace(/\.pdf$/i, ''),
+            diunggah_oleh: sess.nama_lengkap || 'Guru / Admin',
+          });
+          UI.toast(`PDF Raport diarsipkan ke Drive (ID: ${(res && res.id_dokumen) || '-'}).`, 'success');
+        } catch (err) {
+          UI.toast(err.message, 'error');
+        } finally {
+          UI.setButtonLoading(archiveRaportDriveBtn, false);
+        }
+      });
+    }
 
     saveBtn.addEventListener('click', async () => {
       UI.setButtonLoading(saveBtn, true, 'Menyimpan...');

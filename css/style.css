@@ -200,7 +200,7 @@ summary:focus-visible,
 #scroll-progress-bar {
   width: 100%;
   height: 100%;
-  background: linear-gradient(90deg, var(--accent-brand) 0%, #66e001 55%, var(--accent-lime) 100%);
+  background: linear-gradient(90deg, var(--sky-line) 0%, var(--sky-text) 100%);
   transform-origin: left center;
   transform: scaleX(0);
   will-change: transform;
@@ -6553,5 +6553,1406 @@ html.has-motion-engine .stat-card.motion-hover-card .stat-icon-pill {
 
   .snt-alamat-text {
     max-width: 100%;
+  }
+}
+
+/* ==========================================================================
+   EDITORIAL WEB & MOBILE THEME (COINVIE-INSPIRED REFERENCE)
+   ========================================================================== */
+.rail-brand-badge {
+  display: none;
+}
+
+.mobile-dock-wrap {
+  display: none;
+  position: fixed;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 24px);
+  max-width: 460px;
+  z-index: 45;
+}
+
+.mobile-dock-wrap[hidden] {
+  display: none !important;
+}
+
+.mobile-dock {
+  background: #181A1F;
+  border-radius: 26px;
+  padding: 7px 6px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
+  box-shadow: 0 14px 32px rgba(17, 19, 23, 0.30);
+}
+
+.mobile-dock[hidden] {
+  display: none !important;
+}
+
+.dock-btn {
+  border: none;
+  background: transparent;
+  color: #8E95A4;
+  font-family: inherit;
+  font-size: 0.625rem;
+  font-weight: 700;
+  padding: 7px 2px;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+}
+
+.dock-btn svg {
+  width: 19px;
+  height: 19px;
+}
+
+.dock-btn.active {
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+}
+
+/* Unauthenticated Canvas (Login View) */
+body:not(.is-authenticated) {
+  background: linear-gradient(135deg, var(--canvas-bg) 0%, #DFEBFC 100%);
+}
+
+html.dark body:not(.is-authenticated) {
+  background: var(--canvas-bg);
+}
+
+body:not(.is-authenticated) .app-shell,
+body:not(.is-authenticated) .main-sheet {
+  padding: 0;
+  margin: 0;
+  max-width: 100%;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+/* Borderless Editorial Topbar */
+.site-header {
+  position: static;
+  background: var(--sheet-bg);
+  background-image: none;
+  border-bottom: none;
+  box-shadow: none;
+}
+
+.header-inner {
+  padding: 20px 28px 10px;
+}
+
+.header-logo-frame {
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: var(--cream-logo);
+  border: 1px solid rgba(17, 19, 23, 0.06);
+}
+
+.brand-title {
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.brand-subtitle {
+  color: var(--text-sub);
+  font-weight: 600;
+}
+
+#btn-theme-toggle {
+  background: var(--muted-bg);
+  border: none;
+  border-radius: 999px;
+  color: var(--text-main);
+}
+
+#btn-theme-toggle:hover {
+  background: var(--border);
+}
+
+#header-user-chip {
+  background: var(--muted-bg);
+  border: none;
+  border-radius: 999px;
+  padding: 4px 12px 4px 4px;
+}
+
+#header-user-avatar {
+  background: var(--shell-dark);
+  color: #FFFFFF;
+}
+
+/* Clean Pure-White Editorial Panels & Inputs */
+.surface-card {
+  background: var(--sheet-bg);
+  background-image: none;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow: var(--shadow-card);
+}
+
+.card-spotlight-layer {
+  display: none;
+}
+
+.input-control,
+.select-control {
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--input-bg);
+}
+
+.input-control:focus,
+.select-control:focus {
+  border-color: var(--sky-line);
+}
+
+/* Sky Hero Control Card & Guru Banner */
+.kepsek-control-card,
+.guru-banner {
+  background: var(--sky-card);
+  background-image: none;
+  border: none;
+  border-radius: 22px;
+  box-shadow: none;
+}
+
+/* 4-Card Pastel Bento Grid (Mint, Butter, Lavender, Danger) */
+.stats-grid > .stat-card {
+  border: none;
+  border-radius: 22px;
+  padding: 18px;
+  box-shadow: none;
+}
+
+.stats-grid > .stat-card:nth-child(1) {
+  background: var(--mint-card);
+}
+
+.stats-grid > .stat-card:nth-child(2) {
+  background: var(--butter-card);
+}
+
+.stats-grid > .stat-card:nth-child(3) {
+  background: var(--lavender-card);
+}
+
+.stats-grid > .stat-card:nth-child(4) {
+  background: var(--danger-bg);
+}
+
+.stats-grid > .stat-card .stat-value {
+  color: var(--text-main);
+  font-weight: 800;
+}
+
+.stats-grid > .stat-card .stat-icon-pill {
+  background: var(--sheet-bg);
+  border: none;
+  border-radius: 12px;
+  width: 36px;
+  height: 36px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.guru-presensi-counts > .sub-surface {
+  border: none;
+  border-radius: 16px;
+  box-shadow: none;
+}
+
+.guru-presensi-counts > .sub-surface:nth-child(1) {
+  background: var(--mint-card);
+}
+
+.guru-presensi-counts > .sub-surface:nth-child(2) {
+  background: var(--butter-card);
+}
+
+.guru-presensi-counts > .sub-surface:nth-child(3) {
+  background: var(--lavender-card);
+}
+
+.guru-presensi-counts > .sub-surface:nth-child(4) {
+  background: var(--danger-bg);
+}
+
+/* Dark Obsidian Feature/CTA Card (.schedule-reminder-card) */
+.schedule-reminder-card,
+.schedule-reminder-card.is-ongoing,
+.schedule-reminder-card.is-soon,
+.schedule-reminder-card.is-holiday {
+  background: var(--shell-dark);
+  background-image: none;
+  color: #FFFFFF;
+  border: none;
+  border-radius: 24px;
+  box-shadow: none;
+  position: relative;
+  overflow: hidden;
+}
+
+.schedule-reminder-card::after {
+  content: "";
+  position: absolute;
+  right: -28px;
+  bottom: -34px;
+  width: 140px;
+  height: 110px;
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  border-radius: 18px;
+  transform: rotate(-14deg);
+  pointer-events: none;
+}
+
+.schedule-reminder-card::before {
+  content: "";
+  position: absolute;
+  right: -10px;
+  bottom: -52px;
+  width: 140px;
+  height: 110px;
+  border: 1.5px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  transform: rotate(-6deg);
+  pointer-events: none;
+}
+
+.schedule-reminder-card .heading-md,
+.schedule-reminder-card .sched-title,
+.schedule-reminder-card .sched-countdown-digits,
+.schedule-reminder-card strong {
+  color: #FFFFFF;
+}
+
+.schedule-reminder-card .text-muted,
+.schedule-reminder-card .sched-note,
+.schedule-reminder-card .sched-meta,
+.schedule-reminder-card .sched-countdown-label {
+  color: #9FA6B4 !important;
+}
+
+.schedule-reminder-card .sched-countdown-box {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+}
+
+.schedule-reminder-card .btn-primary,
+.schedule-reminder-card .btn-secondary {
+  background: var(--sky-cta);
+  color: #111317;
+  border: none;
+  border-radius: 999px;
+  font-weight: 800;
+  position: relative;
+  z-index: 2;
+}
+
+html.dark .schedule-reminder-card .btn-primary,
+html.dark .schedule-reminder-card .btn-secondary {
+  color: #FFFFFF;
+}
+
+/* Segmented Mode Bars, Pill Buttons, & Filter Chips */
+.report-mode-tabs,
+.presensi-mode-bar {
+  background: var(--muted-bg);
+  background-image: none;
+  padding: 4px;
+  border-radius: 999px;
+  border: none;
+  box-shadow: none;
+  gap: 4px;
+}
+
+.report-mode-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-sub);
+  border-radius: 999px;
+}
+
+.report-mode-btn:hover {
+  background: rgba(17, 19, 23, 0.05);
+  color: var(--text-main);
+}
+
+.report-mode-btn[aria-pressed="true"],
+html.light .presensi-mode-bar .report-mode-btn[aria-pressed="true"] {
+  background: var(--shell-dark);
+  color: #FFFFFF;
+  border-color: transparent;
+}
+
+.filter-chip {
+  border-radius: 999px;
+  background: var(--sheet-bg);
+  border: 1px solid var(--border);
+  color: var(--text-sub);
+}
+
+.filter-chip.is-active,
+.filter-chip[aria-pressed="true"] {
+  background: var(--shell-dark);
+  color: #FFFFFF;
+  border-color: var(--shell-dark);
+}
+
+.btn-primary {
+  border-radius: 999px;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  border-color: var(--btn-primary-bg);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--btn-primary-hover);
+  border-color: var(--btn-primary-hover);
+}
+
+/* Clean Editorial Tables */
+.data-table th {
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 8px 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.data-table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.data-table tbody tr:hover {
+  background-color: var(--bg-hover);
+}
+
+/* Login Card */
+.login-card {
+  background: var(--sheet-bg);
+  border: 1px solid var(--border);
+  border-radius: 26px;
+  box-shadow: 0 24px 60px rgba(17, 24, 39, 0.10);
+}
+
+.login-emblem {
+  background: var(--cream-logo);
+  padding: 6px;
+  border-radius: 14px;
+}
+
+/* Desktop Floating Dark Frame + Obsidian Left Rail (>= 900px) */
+@media (min-width: 900px) {
+  body.is-authenticated {
+    background: linear-gradient(135deg, var(--canvas-bg) 0%, #DFEBFC 100%);
+    padding: 24px 20px;
+  }
+
+  html.dark body.is-authenticated {
+    background: var(--canvas-bg);
+  }
+
+  body.is-authenticated::before {
+    display: none;
+  }
+
+  body.is-authenticated #btn-nav-drawer,
+  body.is-authenticated #app-drawer-backdrop,
+  body.is-authenticated .mobile-dock-wrap {
+    display: none !important;
+  }
+
+  body.is-authenticated .app-shell {
+    max-width: 1240px;
+    width: 100%;
+    min-height: calc(100vh - 48px);
+    margin: 0 auto;
+    background: var(--shell-dark);
+    border-radius: 32px;
+    padding: 12px 12px 12px 0;
+    display: flex;
+    box-shadow: 0 32px 80px rgba(17, 24, 39, 0.14);
+  }
+
+  body.is-authenticated #app-nav-drawer,
+  body.is-authenticated #app-nav-drawer[hidden] {
+    position: sticky;
+    top: 12px;
+    align-self: flex-start;
+    height: calc(100vh - 72px);
+    width: 84px;
+    max-width: 84px;
+    flex-shrink: 0;
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 0 20px;
+    background: transparent;
+    border-right: none;
+    box-shadow: none;
+    transform: none !important;
+    z-index: 50;
+    overflow: visible;
+    visibility: visible !important;
+    opacity: 1 !important;
+  }
+
+  body.is-authenticated #app-nav-drawer .rail-brand-badge {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    background: var(--cream-logo);
+    margin-bottom: 24px;
+    flex-shrink: 0;
+  }
+
+  body.is-authenticated #app-nav-drawer .rail-brand-badge img {
+    width: 28px;
+    height: 28px;
+    object-fit: contain;
+  }
+
+  body.is-authenticated #app-nav-drawer .drawer-head,
+  body.is-authenticated #app-nav-drawer .drawer-section-label,
+  body.is-authenticated #app-nav-drawer .tab-sliding-indicator {
+    display: none !important;
+  }
+
+  body.is-authenticated #app-nav-drawer .drawer-body {
+    width: 100%;
+    padding: 0;
+    overflow: visible;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+  }
+
+  body.is-authenticated #app-nav-drawer .drawer-menu-group:not([hidden]),
+  body.is-authenticated #app-nav-drawer .drawer-nav-list {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    background: transparent;
+    border: 0;
+    padding: 0;
+  }
+
+  body.is-authenticated #app-nav-drawer .drawer-nav-item {
+    position: relative;
+    width: 46px;
+    height: 46px;
+    min-height: 46px;
+    padding: 0;
+    border-radius: 15px;
+    display: grid;
+    place-items: center;
+    background: transparent;
+    border: none;
+    color: #848B9B;
+    box-shadow: none;
+  }
+
+  body.is-authenticated #app-nav-drawer .drawer-nav-item span {
+    display: none;
+  }
+
+  body.is-authenticated #app-nav-drawer .drawer-nav-item svg,
+  body.is-authenticated #app-nav-drawer .drawer-nav-item i {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+  }
+
+  body.is-authenticated #app-nav-drawer .drawer-nav-item:hover,
+  body.is-authenticated #app-nav-drawer .drawer-nav-item:focus-visible {
+    background: rgba(255, 255, 255, 0.08);
+    color: #FFFFFF;
+  }
+
+  body.is-authenticated #app-nav-drawer .drawer-nav-item[aria-selected="true"],
+  body.is-authenticated #app-nav-drawer .drawer-nav-item.is-active {
+    background: rgba(255, 255, 255, 0.14);
+    color: #FFFFFF;
+  }
+
+  body.is-authenticated #app-nav-drawer .drawer-nav-item[aria-selected="true"]::before,
+  body.is-authenticated #app-nav-drawer .drawer-nav-item.is-active::before {
+    content: "";
+    position: absolute;
+    left: -19px;
+    width: 4px;
+    height: 22px;
+    border-radius: 0 4px 4px 0;
+    background: #CCE0FF;
+  }
+
+  body.is-authenticated #app-nav-drawer .drawer-nav-item[data-tooltip]::after,
+  body.is-authenticated #app-nav-drawer #btn-logout[data-tooltip]::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    left: calc(100% + 14px);
+    top: 50%;
+    transform: translateY(-50%) translateX(-4px);
+    padding: 6px 11px;
+    border-radius: 9px;
+    background: #181A1F;
+    color: #FFFFFF;
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.14s ease, transform 0.14s ease;
+    z-index: 120;
+  }
+
+  body.is-authenticated #app-nav-drawer .drawer-nav-item[data-tooltip]:hover::after,
+  body.is-authenticated #app-nav-drawer .drawer-nav-item[data-tooltip]:focus-visible::after,
+  body.is-authenticated #app-nav-drawer #btn-logout[data-tooltip]:hover::after,
+  body.is-authenticated #app-nav-drawer #btn-logout[data-tooltip]:focus-visible::after {
+    opacity: 1;
+    transform: translateY(-50%) translateX(0);
+  }
+
+  body.is-authenticated #app-nav-drawer .drawer-footer {
+    width: 100%;
+    padding: 12px 0 0;
+    margin-top: auto;
+    border-top: none;
+    display: flex;
+    justify-content: center;
+  }
+
+  body.is-authenticated #app-nav-drawer #btn-logout {
+    position: relative;
+    width: 46px !important;
+    height: 46px;
+    min-height: 46px;
+    padding: 0;
+    border-radius: 15px;
+    background: transparent;
+    border: none;
+    color: #848B9B;
+    display: grid;
+    place-items: center;
+  }
+
+  body.is-authenticated #app-nav-drawer #btn-logout span {
+    display: none;
+  }
+
+  body.is-authenticated #app-nav-drawer #btn-logout:hover,
+  body.is-authenticated #app-nav-drawer #btn-logout:focus-visible {
+    background: rgba(239, 68, 68, 0.18);
+    color: #FDA4AF;
+  }
+
+  body.is-authenticated .main-sheet {
+    flex: 1;
+    min-width: 0;
+    background: var(--sheet-bg);
+    border-radius: 26px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  body.is-authenticated .main-shell {
+    background: var(--sheet-bg);
+    width: 100%;
+    max-width: none;
+    padding: 12px 32px 32px;
+    flex: 1;
+  }
+
+  body.is-authenticated .site-footer {
+    background: var(--sheet-bg);
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* Mobile & Tablet Responsive (< 900px) */
+@media (max-width: 899px) {
+  body.is-authenticated {
+    padding: 0;
+    background: var(--sheet-bg);
+  }
+
+  body.is-authenticated::before {
+    display: none;
+  }
+
+  body.is-authenticated .app-shell {
+    max-width: 100%;
+    min-height: 100vh;
+    border-radius: 0;
+    padding: 0;
+    background: var(--sheet-bg);
+    box-shadow: none;
+  }
+
+  body.is-authenticated .main-sheet {
+    border-radius: 0;
+    padding-bottom: 92px;
+    background: var(--sheet-bg);
+  }
+
+  body.is-authenticated .mobile-dock-wrap:not([hidden]) {
+    display: block;
+  }
+
+  .header-inner {
+    padding: 14px 16px 10px;
+  }
+
+  .nav-drawer {
+    background: var(--shell-dark);
+    color: #FFFFFF;
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .nav-drawer .drawer-head {
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .nav-drawer .drawer-profile-name {
+    color: #FFFFFF;
+  }
+
+  .nav-drawer .drawer-profile-role,
+  .nav-drawer .drawer-profile-kelas,
+  .nav-drawer .drawer-section-label {
+    color: #9CA3B4;
+  }
+
+  .nav-drawer .drawer-nav-item {
+    color: #C5C9D2;
+  }
+
+  .nav-drawer .drawer-nav-item:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #FFFFFF;
+  }
+
+  .nav-drawer .drawer-nav-item[aria-selected="true"],
+  .nav-drawer .drawer-nav-item.is-active {
+    background: rgba(255, 255, 255, 0.14);
+    color: #FFFFFF;
+  }
+
+  .nav-drawer #btn-close-nav-drawer {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.14);
+    color: #FFFFFF;
+  }
+
+  .nav-drawer .drawer-footer {
+    border-top-color: rgba(255, 255, 255, 0.08);
+  }
+}
+
+/* ==========================================================================
+   PRECISION POLISH: 8PT RHYTHM, PROPORTIONS, CONTRAST & MOBILE ERGONOMICS
+   ========================================================================== */
+
+/* Unified Edge Alignment & 8pt Spatial Rhythm */
+.stack-gap {
+  gap: 16px;
+}
+
+.surface-card {
+  padding: 20px 22px;
+}
+
+.kepsek-control-card,
+.guru-banner {
+  padding: 20px 22px;
+}
+
+.rekap-kelas-card {
+  background: var(--muted-bg);
+  background-image: none;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 14px 16px;
+  box-shadow: none;
+}
+
+/* Eliminate Double-Boxing on Page Header */
+.page-header-row {
+  background: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  padding: 4px 2px 6px;
+  margin-bottom: 12px;
+}
+
+/* Consistent Typographic Hierarchy (zero negative letter-spacing) */
+.heading-xl {
+  font-size: clamp(1.32rem, 2vw, 1.55rem);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.heading-lg {
+  font-size: clamp(1.06rem, 1.4vw, 1.18rem);
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.heading-md {
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.section-toolbar {
+  gap: 10px 12px;
+  margin-bottom: 12px;
+}
+
+/* Balanced Bento Stat Cards & WCAG AA Contrast on Pastels */
+.stats-grid {
+  gap: 14px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.stats-grid > .stat-card {
+  min-height: 118px;
+  padding: 18px;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.stats-grid > .stat-card .stat-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.stats-grid > .stat-card .stat-value {
+  font-size: clamp(1.5rem, 2.3vw, 1.85rem);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.stats-grid > .stat-card .stat-foot {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-sub);
+}
+
+/* Figure-Ground Contrast Inside Sky-Blue Hero Card */
+.kepsek-control-card .report-mode-tabs {
+  background: var(--sheet-bg);
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid rgba(17, 19, 23, 0.06);
+}
+
+.kepsek-control-card .select-control {
+  background: var(--sheet-bg);
+}
+
+/* Consistent Control Proportions & Touch Targets */
+.btn {
+  min-height: 40px;
+  padding: 8px 16px;
+  gap: 7px;
+  font-weight: 700;
+}
+
+.btn-sm {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 0.78rem;
+}
+
+.input-control,
+.select-control {
+  min-height: 42px;
+  padding: 9px 14px;
+}
+
+.icon-circle,
+#btn-theme-toggle {
+  min-height: 38px;
+}
+
+/* Desktop Edge Alignment & Laptop Rail Fit (>= 900px) */
+@media (min-width: 900px) {
+  .header-inner {
+    max-width: none;
+    padding: 20px 32px 12px;
+  }
+
+  body.is-authenticated #app-nav-drawer .rail-brand-badge {
+    margin-bottom: 16px;
+  }
+
+  body.is-authenticated #app-nav-drawer .drawer-body,
+  body.is-authenticated #app-nav-drawer .drawer-menu-group:not([hidden]),
+  body.is-authenticated #app-nav-drawer .drawer-nav-list {
+    gap: 6px;
+  }
+
+  body.is-authenticated #app-nav-drawer .drawer-nav-item,
+  body.is-authenticated #app-nav-drawer #btn-logout {
+    width: 42px !important;
+    height: 42px;
+    min-height: 42px;
+    border-radius: 13px;
+  }
+}
+
+/* Responsive Tablet & Mobile Ergonomics (<= 899px) */
+@media (max-width: 899px) {
+  .header-inner {
+    padding: 14px 16px 10px;
+  }
+
+  body.is-authenticated .main-shell {
+    padding: 10px 16px 24px;
+  }
+
+  .surface-card,
+  .kepsek-control-card,
+  .guru-banner {
+    padding: 16px;
+    border-radius: 20px;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .toast-container {
+    bottom: 86px !important;
+  }
+}
+
+/* Compact Mobile Phone Ergonomics (<= 640px) */
+@media (max-width: 640px) {
+  .header-inner {
+    flex-wrap: nowrap;
+    padding: 12px 16px 8px;
+    gap: 8px;
+  }
+
+  .brand-title {
+    font-size: 0.88rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .brand-subtitle {
+    display: none;
+  }
+
+  #theme-toggle-label {
+    display: none;
+  }
+
+  #btn-theme-toggle {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 50%;
+  }
+
+  #header-user-chip {
+    padding: 3px;
+    border-radius: 50%;
+  }
+
+  #header-user-chip .header-chip-name,
+  #header-user-chip .user-role-tag {
+    display: none;
+  }
+
+  .filter-chip-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+  }
+
+  .filter-chip-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .filter-chip {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .guru-presensi-counts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .modal-panel {
+    border-radius: 24px 24px 0 0;
+    max-height: 88dvh;
+    margin: 0;
+  }
+}
+
+/* ==========================================================================
+   LEFT RAIL PRECISION OVERRIDES (HIGH SPECIFICITY VS DRAWER BASE)
+   ========================================================================== */
+@media (min-width: 900px) {
+  body.is-authenticated #app-nav-drawer .drawer-nav-item,
+  body.is-authenticated #app-nav-drawer .portal-tablist.drawer-nav-list .tab-btn {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    margin: 0 auto;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    border: none;
+    overflow: visible;
+    transform: none;
+    text-align: center;
+  }
+
+  body.is-authenticated #app-nav-drawer .drawer-nav-item span,
+  body.is-authenticated #app-nav-drawer .portal-tablist.drawer-nav-list .tab-label-desktop,
+  body.is-authenticated #app-nav-drawer .portal-tablist.drawer-nav-list .tab-label-mobile {
+    display: none !important;
+  }
+
+  body.is-authenticated #app-nav-drawer .drawer-nav-item:hover,
+  body.is-authenticated #app-nav-drawer .portal-tablist.drawer-nav-list .tab-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #FFFFFF;
+    transform: none;
+  }
+
+  body.is-authenticated #app-nav-drawer .drawer-nav-item[aria-selected="true"],
+  body.is-authenticated #app-nav-drawer .drawer-nav-item.is-active,
+  body.is-authenticated #app-nav-drawer .portal-tablist.drawer-nav-list .tab-btn[aria-selected="true"] {
+    background: rgba(255, 255, 255, 0.14);
+    color: #FFFFFF;
+    border-color: transparent;
+  }
+
+  body.is-authenticated #app-nav-drawer .drawer-nav-item[aria-selected="true"]::before,
+  body.is-authenticated #app-nav-drawer .drawer-nav-item.is-active::before,
+  body.is-authenticated #app-nav-drawer .portal-tablist.drawer-nav-list .tab-btn[aria-selected="true"]::before {
+    content: "";
+    position: absolute;
+    left: -20px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 4px;
+    height: 22px;
+    border-radius: 0 4px 4px 0;
+    background: #CCE0FF;
+  }
+
+  body.is-authenticated #app-nav-drawer .drawer-footer {
+    background: transparent !important;
+    border-top: none !important;
+    box-shadow: none !important;
+  }
+
+  body.is-authenticated #app-nav-drawer #btn-logout {
+    width: 44px !important;
+    height: 44px;
+    min-height: 44px;
+    margin: 0 auto;
+    padding: 0;
+    border-radius: 14px;
+    overflow: visible;
+  }
+}
+
+@media (max-width: 899px) {
+  .nav-drawer .drawer-footer {
+    background: transparent !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+    box-shadow: none !important;
+  }
+}
+
+/* ==========================================================================
+   LOGO CLEANUP: REMOVE MISMATCHED CREAM BACKGROUND & CENTER EMBLEM
+   ========================================================================== */
+.header-logo-frame {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.login-emblem {
+  background: transparent;
+  border: none;
+  padding: 0;
+  border-radius: 0;
+}
+
+@media (min-width: 900px) {
+  body.is-authenticated #app-nav-drawer .rail-brand-badge {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    margin: 0 auto 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  body.is-authenticated #app-nav-drawer .rail-brand-badge img {
+    width: 36px;
+    height: 36px;
+    display: block;
+    object-fit: contain;
+  }
+}
+
+/* ==========================================================================
+   SCHEDULE REMINDER CARD CONTRAST FIX (LIGHT & DARK MODE)
+   ========================================================================== */
+.schedule-reminder-card #guru-sched-kelas-name,
+.schedule-reminder-card .heading-lg,
+.schedule-reminder-card .heading-md,
+.schedule-reminder-card .sched-title-row h2,
+.schedule-reminder-card .sched-title-row h3 {
+  color: #FFFFFF !important;
+}
+
+.schedule-reminder-card .sched-time-range {
+  color: #D1D6E0 !important;
+}
+
+.schedule-reminder-card .sched-next-queue {
+  color: #9FA6B4 !important;
+}
+
+.schedule-reminder-card .sched-wib-clock {
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #E5E9F0;
+}
+
+.schedule-reminder-card.is-ongoing .sched-countdown-box,
+.schedule-reminder-card.is-soon .sched-countdown-box,
+.schedule-reminder-card.is-holiday .sched-countdown-box {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.schedule-reminder-card .sched-countdown-digits {
+  color: #FFFFFF;
+}
+
+.schedule-reminder-card.is-ongoing .sched-countdown-digits {
+  color: #6EE7B7;
+}
+
+.schedule-reminder-card.is-soon .sched-countdown-digits {
+  color: #FCD34D;
+}
+
+.schedule-reminder-card.is-holiday .sched-countdown-digits {
+  color: #FDA4AF;
+}
+
+.schedule-reminder-card .sched-note {
+  background: rgba(252, 211, 77, 0.14);
+  border-color: rgba(252, 211, 77, 0.30);
+  color: #FDE68A !important;
+}
+
+.schedule-reminder-card.is-holiday .sched-note {
+  background: rgba(253, 164, 175, 0.14);
+  border-color: rgba(253, 164, 175, 0.30);
+  color: #FECDD3 !important;
+}
+
+/* ==========================================================================
+   TRUE DARK MODE TONAL INVERSION (CANVAS, INVERTED SHELL/RAIL, CARDS & SPOTLIGHT)
+   ========================================================================== */
+html.dark body.is-authenticated,
+html.dark body:not(.is-authenticated) {
+  background: linear-gradient(135deg, #1E293B 0%, #111827 100%);
+}
+
+html.dark .surface-card {
+  background: var(--glass-card-bg);
+  border-color: var(--border);
+}
+
+html.dark .report-mode-btn[aria-pressed="true"],
+html.dark .filter-chip.is-active,
+html.dark .filter-chip[aria-pressed="true"] {
+  background: #E8EFFA;
+  color: #111317;
+  border-color: #E8EFFA;
+}
+
+html.dark .kepsek-control-card .report-mode-tabs {
+  background: rgba(18, 21, 30, 0.72);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+html.dark #header-user-avatar {
+  background: #E8EFFA;
+  color: #111317;
+}
+
+/* Inverted Schedule Spotlight Card in Dark Mode */
+html.dark .schedule-reminder-card,
+html.dark .schedule-reminder-card.is-ongoing,
+html.dark .schedule-reminder-card.is-soon,
+html.dark .schedule-reminder-card.is-holiday {
+  background: #E8EFFA;
+  color: #111317;
+}
+
+html.dark .schedule-reminder-card::after,
+html.dark .schedule-reminder-card::before {
+  border-color: rgba(17, 19, 23, 0.10);
+}
+
+html.dark .schedule-reminder-card #guru-sched-kelas-name,
+html.dark .schedule-reminder-card .heading-lg,
+html.dark .schedule-reminder-card .heading-md,
+html.dark .schedule-reminder-card .sched-title-row h2,
+html.dark .schedule-reminder-card .sched-title-row h3,
+html.dark .schedule-reminder-card strong {
+  color: #111317 !important;
+}
+
+html.dark .schedule-reminder-card .sched-time-range,
+html.dark .schedule-reminder-card .sched-next-queue,
+html.dark .schedule-reminder-card .sched-meta,
+html.dark .schedule-reminder-card .sched-countdown-label,
+html.dark .schedule-reminder-card .text-muted {
+  color: #4B5568 !important;
+}
+
+html.dark .schedule-reminder-card .sched-wib-clock {
+  background: rgba(17, 19, 23, 0.07);
+  border-color: rgba(17, 19, 23, 0.12);
+  color: #111317;
+}
+
+html.dark .schedule-reminder-card .sched-countdown-box,
+html.dark .schedule-reminder-card.is-ongoing .sched-countdown-box,
+html.dark .schedule-reminder-card.is-soon .sched-countdown-box,
+html.dark .schedule-reminder-card.is-holiday .sched-countdown-box {
+  background: #FFFFFF;
+  border-color: rgba(17, 19, 23, 0.08);
+}
+
+html.dark .schedule-reminder-card .sched-countdown-digits {
+  color: #111317;
+}
+
+html.dark .schedule-reminder-card.is-ongoing .sched-countdown-digits {
+  color: #047857;
+}
+
+html.dark .schedule-reminder-card.is-soon .sched-countdown-digits {
+  color: #B45309;
+}
+
+html.dark .schedule-reminder-card.is-holiday .sched-countdown-digits {
+  color: #BE123C;
+}
+
+html.dark .schedule-reminder-card .sched-note {
+  background: rgba(180, 83, 9, 0.10);
+  border-color: rgba(180, 83, 9, 0.24);
+  color: #92400E !important;
+}
+
+html.dark .schedule-reminder-card.is-holiday .sched-note {
+  background: rgba(190, 18, 60, 0.10);
+  border-color: rgba(190, 18, 60, 0.24);
+  color: #9F1239 !important;
+}
+
+html.dark .schedule-reminder-card .btn-primary,
+html.dark .schedule-reminder-card .btn-secondary {
+  background: #181A1F;
+  color: #FFFFFF;
+}
+
+html.dark .schedule-reminder-card .btn-primary:hover,
+html.dark .schedule-reminder-card .btn-secondary:hover {
+  background: #2A2D36;
+  color: #FFFFFF;
+}
+
+/* Inverted Desktop Floating Shell & Left Rail (>= 900px) */
+@media (min-width: 900px) {
+  html.dark body.is-authenticated .app-shell {
+    background: var(--shell-dark);
+    box-shadow: 0 32px 80px rgba(0, 0, 0, 0.50);
+  }
+
+  html.dark body.is-authenticated .main-sheet {
+    background: var(--sheet-bg);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  html.dark body.is-authenticated #app-nav-drawer .drawer-nav-item,
+  html.dark body.is-authenticated #app-nav-drawer .portal-tablist.drawer-nav-list .tab-btn,
+  html.dark body.is-authenticated #app-nav-drawer #btn-logout {
+    color: #4B5568;
+  }
+
+  html.dark body.is-authenticated #app-nav-drawer .drawer-nav-item:hover,
+  html.dark body.is-authenticated #app-nav-drawer .drawer-nav-item:focus-visible,
+  html.dark body.is-authenticated #app-nav-drawer .portal-tablist.drawer-nav-list .tab-btn:hover {
+    background: rgba(17, 19, 23, 0.08);
+    color: #111317;
+  }
+
+  html.dark body.is-authenticated #app-nav-drawer .drawer-nav-item[aria-selected="true"],
+  html.dark body.is-authenticated #app-nav-drawer .drawer-nav-item.is-active,
+  html.dark body.is-authenticated #app-nav-drawer .portal-tablist.drawer-nav-list .tab-btn[aria-selected="true"] {
+    background: #FFFFFF;
+    color: #111317;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+  }
+
+  html.dark body.is-authenticated #app-nav-drawer .drawer-nav-item[aria-selected="true"]::before,
+  html.dark body.is-authenticated #app-nav-drawer .drawer-nav-item.is-active::before,
+  html.dark body.is-authenticated #app-nav-drawer .portal-tablist.drawer-nav-list .tab-btn[aria-selected="true"]::before {
+    background: #2563EB;
+  }
+
+  html.dark body.is-authenticated #app-nav-drawer #btn-logout:hover,
+  html.dark body.is-authenticated #app-nav-drawer #btn-logout:focus-visible {
+    background: rgba(209, 59, 48, 0.12);
+    color: #D13B30;
+  }
+
+  html.dark body.is-authenticated #app-nav-drawer .drawer-nav-item[data-tooltip]::after,
+  html.dark body.is-authenticated #app-nav-drawer #btn-logout[data-tooltip]::after {
+    background: #12151E;
+    color: #F3F5F9;
+    border: 1px solid #2C3448;
+  }
+}
+
+/* Inverted Mobile Drawer & Floating Bottom Dock (<= 899px) */
+@media (max-width: 899px) {
+  html.dark body.is-authenticated {
+    background: var(--sheet-bg);
+  }
+
+  html.dark .nav-drawer {
+    background: var(--shell-dark);
+    color: #111317;
+    border-right: 1px solid rgba(17, 19, 23, 0.10);
+  }
+
+  html.dark .nav-drawer .drawer-head {
+    border-bottom-color: rgba(17, 19, 23, 0.10);
+  }
+
+  html.dark .nav-drawer .drawer-profile-name {
+    color: #111317;
+  }
+
+  html.dark .nav-drawer .drawer-profile-role,
+  html.dark .nav-drawer .drawer-profile-kelas,
+  html.dark .nav-drawer .drawer-section-label {
+    color: #4B5568;
+  }
+
+  html.dark .nav-drawer .drawer-nav-item {
+    color: #374151;
+  }
+
+  html.dark .nav-drawer .drawer-nav-item:hover {
+    background: rgba(17, 19, 23, 0.08);
+    color: #111317;
+  }
+
+  html.dark .nav-drawer .drawer-nav-item[aria-selected="true"],
+  html.dark .nav-drawer .drawer-nav-item.is-active {
+    background: #FFFFFF;
+    color: #111317;
+  }
+
+  html.dark .nav-drawer #btn-close-nav-drawer {
+    background: rgba(17, 19, 23, 0.08);
+    border-color: rgba(17, 19, 23, 0.14);
+    color: #111317;
+  }
+
+  html.dark .nav-drawer .drawer-footer {
+    border-top: 1px solid rgba(17, 19, 23, 0.10) !important;
+  }
+
+  html.dark .mobile-dock {
+    background: var(--shell-dark);
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+  }
+
+  html.dark .dock-btn {
+    color: #4B5568;
+  }
+
+  html.dark .dock-btn.active {
+    background: #FFFFFF;
+    color: #111317;
   }
 }

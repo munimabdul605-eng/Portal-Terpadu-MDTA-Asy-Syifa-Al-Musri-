@@ -3063,6 +3063,7 @@
 
     getSantri: () => requestGet('getSantri'),
     saveSantri: (santriData) => requestPost('saveSantri', { data: santriData }),
+    saveSantriBatch: (items) => requestPost('saveSantriBatch', { data: items }),
     deleteSantri: (idSantri) => requestPost('deleteSantri', { id_santri: idSantri }),
 
     getPresensi: () => requestGet('getPresensi'),

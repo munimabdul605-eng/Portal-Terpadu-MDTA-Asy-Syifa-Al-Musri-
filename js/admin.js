@@ -885,6 +885,25 @@
             })();
 
       const pendingCount = activeItems.filter((it) => !it.logged).length;
+      const resolveGuruWaUrl = (kelasInfo) => {
+        const userMatch = (STATE.users || []).find((u) => {
+          const uId = String(u.id_user || '').trim();
+          const gId = String(g.id_user || '').trim();
+          if (uId && gId && uId === gId) return true;
+          return String(u.nama_lengkap || '').trim().toLowerCase() === displayName.toLowerCase();
+        });
+        const noWa = String((g && g.no_wa) || (userMatch && userMatch.no_wa) || '').trim();
+        if (!noWa) return '';
+        const msg = `Assalamu'alaikum ${displayName}, mohon kesediaannya mengisi absensi & materi mengajar (${kelasInfo}) hari ini di Portal MDTA Asy-Syifa Al-Musri'. Terima kasih.`;
+        return API.formatWhatsAppUrl(noWa, msg);
+      };
+      const buildWaReminderBtnHtml = (kelasInfo) => {
+        const waUrl = resolveGuruWaUrl(kelasInfo);
+        if (waUrl) {
+          return `<a href="${UI.esc(waUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm"><i data-lucide="message-circle" aria-hidden="true"></i><span>Ingatkan via WA</span></a>`;
+        }
+        return `<button type="button" class="btn btn-secondary btn-sm" data-wa-missing="${UI.esc(displayName)}"><i data-lucide="message-circle" aria-hidden="true"></i><span>Ingatkan via WA</span></button>`;
+      };
 
       if (activeItems.length === 0) {
         const reasonSummary = offItems.length > 0
@@ -931,6 +950,9 @@
               <span class="status-badge status-sakit">Belum Absen</span>
             </div>
             <div class="text-muted" style="font-size:0.82rem;">${UI.esc(jamInfo)} · Belum mengirim absen mengajar dan laporan materi hari ini.</div>
+            <div style="display:flex;justify-content:flex-end;margin-top:6px;">
+              ${buildWaReminderBtnHtml(only.kelas)}
+            </div>
           </article>
         `);
         return;
@@ -1031,6 +1053,7 @@
             <span class="status-badge ${headBadgeCls}">${UI.esc(headBadgeText)}</span>
           </div>
           <div class="guru-class-status-list">${itemsHtml}</div>
+          ${pendingCount > 0 ? `<div style="display:flex;justify-content:flex-end;margin-top:8px;">${buildWaReminderBtnHtml(activeItems.filter((it) => !it.logged).map((it) => it.kelas).join(', '))}</div>` : ''}
         </article>
       `);
     });
@@ -1071,6 +1094,12 @@
     }
 
     container.innerHTML = visibleCards.join('');
+    container.querySelectorAll('button[data-wa-missing]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nama = btn.dataset.waMissing || 'Guru';
+        UI.toast(`Nomor WA untuk ${nama} belum diisi di tab Akun Guru.`, 'warn');
+      });
+    });
     if (typeof UI.bindAvatarFallbacks === 'function') {
       UI.bindAvatarFallbacks(container);
     } else {
@@ -3077,6 +3106,122 @@
     const closeDetailBtn = document.getElementById('btn-close-detail-nilai');
     const tutupDetailBtn = document.getElementById('btn-tutup-detail-nilai');
     const clearDailyBtn = document.getElementById('btn-admin-clear-presensi-harian');
+    const adminPresensiPdfBtn = document.getElementById('btn-admin-presensi-pdf');
+    const adminPresensiDriveBtn = document.getElementById('btn-admin-presensi-drive');
+    const adminBackupAllBtn = document.getElementById('btn-admin-backup-all-data');
+
+    function buildAdminPresensiTodayPdf() {
+      const EXP = root.MDTA_EXPORT;
+      if (!EXP || typeof EXP.buildOfficialTablePDF !== 'function') {
+        throw new Error('Modul ekspor PDF belum termuat.');
+      }
+      const list = Array.isArray(localState.riwayatHarian) ? localState.riwayatHarian : [];
+      if (list.length === 0) {
+        throw new Error('Belum ada data presensi hari ini untuk diekspor ke PDF.');
+      }
+      const kelasSel = document.getElementById('kepsek-filter-kelas');
+      const targetKelas = (kelasSel && kelasSel.value) || 'Semua Kelas';
+      const targetTanggal = localState.activeDateWib || UI.todayISO();
+      const filtered = targetKelas && targetKelas !== 'Semua Kelas'
+        ? list.filter((r) => String(r.kelas || '').trim().toLowerCase() === targetKelas.toLowerCase())
+        : list;
+      if (filtered.length === 0) {
+        throw new Error(`Belum ada data presensi hari ini untuk ${targetKelas}.`);
+      }
+      return EXP.buildOfficialTablePDF({
+        filename: `Laporan-Presensi-Harian-${targetTanggal}.pdf`,
+        title: 'LAPORAN PRESENSI SANTRI HARIAN',
+        metaLines: [
+          `Tanggal: ${UI.formatDateShort(targetTanggal)} | Filter Kelas: ${targetKelas}`,
+          `Total Tercatat: ${filtered.length} santri`,
+        ],
+        guruName: 'Guru Piket / Pengampu',
+        kepsekName: (adminSession && (adminSession.nama_lengkap || adminSession.username)) || 'Kepala Madrasah',
+        columns: [
+          { label: 'No', width: 10, align: 'center' },
+          { label: 'Nama Santri', width: 56, align: 'left' },
+          { label: 'Kelas', width: 30, align: 'left' },
+          { label: 'Status', width: 22, align: 'center' },
+          { label: 'Waktu', width: 24, align: 'center' },
+          { label: 'Guru Piket', width: 38, align: 'left' },
+        ],
+        rows: filtered.map((r, idx) => [
+          idx + 1,
+          r.nama_santri || r.santri || '-',
+          r.kelas || '-',
+          r.status || 'Hadir',
+          r.waktu || '-',
+          r.nama_guru_piket || '-',
+        ]),
+      });
+    }
+
+    if (adminPresensiPdfBtn) {
+      adminPresensiPdfBtn.addEventListener('click', () => {
+        try {
+          const pdfRes = buildAdminPresensiTodayPdf();
+          pdfRes.download();
+          UI.toast(`PDF Presensi Harian (${pdfRes.filename}) berhasil diunduh.`, 'success');
+        } catch (err) {
+          UI.toast(err.message, 'warn');
+        }
+      });
+    }
+
+    if (adminPresensiDriveBtn) {
+      adminPresensiDriveBtn.addEventListener('click', async () => {
+        UI.setButtonLoading(adminPresensiDriveBtn, true, 'Mengunggah...');
+        try {
+          const pdfRes = buildAdminPresensiTodayPdf();
+          const res = await root.MDTA_EXPORT.backupPdfToDrive(pdfRes, {
+            judul: pdfRes.filename.replace(/\.pdf$/i, ''),
+            diunggah_oleh: (adminSession && (adminSession.nama_lengkap || adminSession.username)) || 'Admin',
+          });
+          UI.toast(`Backup PDF Presensi tersimpan ke Drive (ID: ${(res && res.id_dokumen) || '-'}).`, 'success');
+        } catch (err) {
+          UI.toast(err.message, 'error');
+        } finally {
+          UI.setButtonLoading(adminPresensiDriveBtn, false);
+        }
+      });
+    }
+
+    if (adminBackupAllBtn) {
+      adminBackupAllBtn.addEventListener('click', async () => {
+        const EXP = root.MDTA_EXPORT;
+        if (!EXP || typeof EXP.downloadSystemBackupJSON !== 'function') return;
+        const snapshot = {
+          exported_at: new Date().toISOString(),
+          institution: CONFIG.INSTITUTION_NAME,
+          exported_by: (adminSession && (adminSession.nama_lengkap || adminSession.username)) || 'Admin',
+          summary: {
+            kelas: (STATE.kelas || []).length,
+            santri: (STATE.santri || []).length,
+            rekap: (STATE.rekap || []).length,
+            nilai_uas: (STATE.nilaiUAS || []).length,
+            nilai_raport: (STATE.nilaiRaport || []).length,
+            log_setoran: (STATE.logSetoran || []).length,
+          },
+          kelas: STATE.kelas || [],
+          santri: STATE.santri || [],
+          users: (STATE.users || []).map((u) => ({
+            id_user: u.id_user || '',
+            username: u.username || '',
+            nama_lengkap: u.nama_lengkap || '',
+            role: u.role || '',
+            kelas_ampu: u.kelas_ampu || [],
+            no_wa: u.no_wa || '',
+          })),
+          rekap: STATE.rekap || [],
+          nilai_uas: STATE.nilaiUAS || [],
+          nilai_raport: STATE.nilaiRaport || [],
+          log_setoran: STATE.logSetoran || [],
+          dokumen_arsip: STATE.dokumenArsip || [],
+        };
+        const fileName = EXP.downloadSystemBackupJSON(snapshot);
+        UI.toast(`Backup seluruh data (${fileName}) berhasil diunduh.`, 'success');
+      });
+    }
 
     if (clearDailyBtn) {
       clearDailyBtn.addEventListener('click', async () => {
@@ -3549,7 +3694,6 @@
       UI.toast('Belum ada data santri untuk diekspor ke CSV.', 'warn');
       return;
     }
-    const escapeCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const headers = [
       'No',
       'ID Santri',
@@ -3566,41 +3710,29 @@
       'Status',
       'Token QR',
     ];
-    const lines = [headers.map(escapeCsv).join(',')];
-    list.forEach((s, idx) => {
-      lines.push(
-        [
-          idx + 1,
-          s.id_santri || '',
-          s.nis || '',
-          s.nik || '',
-          s.nama_lengkap || '',
-          s.jenis_kelamin || '',
-          s.tempat_lahir || '',
-          s.tanggal_lahir || '',
-          s.nama_ayah_kandung || '',
-          s.alamat || '',
-          s.kelas || '',
-          s.no_wa_ortu || '',
-          s.status || 'aktif',
-          s.qr_token || '',
-        ]
-          .map(escapeCsv)
-          .join(',')
-      );
-    });
-    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
+    const rows = list.map((s, idx) => [
+      idx + 1,
+      s.id_santri || '',
+      s.nis || '',
+      s.nik || '',
+      s.nama_lengkap || '',
+      s.jenis_kelamin || '',
+      s.tempat_lahir || '',
+      s.tanggal_lahir || '',
+      s.nama_ayah_kandung || '',
+      s.alamat || '',
+      s.kelas || '',
+      s.no_wa_ortu || '',
+      s.status || 'aktif',
+      s.qr_token || '',
+    ]);
     const kelasSuffix = localState.santriKelasFilter
       ? `-${localState.santriKelasFilter.replace(/[^a-zA-Z0-9]+/g, '_')}`
       : '';
-    a.href = url;
-    a.download = `Data-Santri-MDTA${kelasSuffix}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const fileName = `Data-Santri-MDTA${kelasSuffix}.csv`;
+    if (root.MDTA_EXPORT && typeof root.MDTA_EXPORT.downloadCSV === 'function') {
+      root.MDTA_EXPORT.downloadCSV(fileName, headers, rows);
+    }
     UI.toast(`File CSV Data Santri (${list.length} santri) berhasil diunduh.`, 'success');
   }
 
@@ -4301,7 +4433,141 @@
     const bulkTargetSel = document.getElementById('santri-bulk-target-kelas');
     const refreshBtn = document.getElementById('btn-refresh-santri');
     const addBtn = document.getElementById('btn-add-santri');
+    const openImportCsvBtn = document.getElementById('btn-open-import-santri-csv');
+    const printAllQrBtn = document.getElementById('btn-print-all-santri-qr');
+    const closeImportCsvBtn = document.getElementById('btn-close-import-santri-csv');
+    const cancelImportCsvBtn = document.getElementById('btn-cancel-import-santri-csv');
+    const importCsvFileEl = document.getElementById('import-santri-csv-file');
+    const importCsvTextEl = document.getElementById('import-santri-csv-text');
+    const importCsvPreviewEl = document.getElementById('import-santri-csv-preview');
+    const submitImportCsvBtn = document.getElementById('btn-submit-import-santri-csv');
     const closeSantriBtn = document.getElementById('btn-close-santri-modal');
+
+    const parseSantriCsvText = (rawText) => {
+      const clean = String(rawText || '').replace(/^\uFEFF/, '').trim();
+      if (!clean) return [];
+      const lines = clean.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      if (lines.length === 0) return [];
+      const firstLine = lines[0];
+      const delim = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ';' : ',';
+      const splitLine = (line) => {
+        const cols = [];
+        let cur = '';
+        let inQ = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') {
+            if (inQ && line[i + 1] === '"') {
+              cur += '"';
+              i++;
+            } else {
+              inQ = !inQ;
+            }
+          } else if (ch === delim && !inQ) {
+            cols.push(cur.trim());
+            cur = '';
+          } else {
+            cur += ch;
+          }
+        }
+        cols.push(cur.trim());
+        return cols;
+      };
+
+      const rows = lines.map(splitLine);
+      const firstColsLow = rows[0].map((c) => c.toLowerCase());
+      const hasHeader = firstColsLow.some((c) => c.includes('nama') || c === 'kelas' || c === 'jk' || c === 'jenis_kelamin');
+      let dataRows = rows;
+      let colIdx = { nama: 0, kelas: 1, jk: 2, alamat: 3, wa: 4 };
+      if (hasHeader) {
+        dataRows = rows.slice(1);
+        const findCol = (preds, fallback) => {
+          const idx = firstColsLow.findIndex((c) => preds.some((p) => c.includes(p)));
+          return idx >= 0 ? idx : fallback;
+        };
+        colIdx = {
+          nama: findCol(['nama_lengkap', 'nama santri', 'nama'], 0),
+          kelas: findCol(['kelas'], 1),
+          jk: findCol(['jenis_kelamin', 'jk', 'kelamin'], 2),
+          alamat: findCol(['alamat'], 3),
+          wa: findCol(['wa', 'hp', 'telepon'], 4),
+        };
+      }
+      return dataRows
+        .map((cols) => ({
+          nama_lengkap: String(cols[colIdx.nama] || '').trim(),
+          kelas: String(cols[colIdx.kelas] || localState.santriKelasFilter || '').trim(),
+          jenis_kelamin: String(cols[colIdx.jk] || '').trim(),
+          alamat: String(cols[colIdx.alamat] || '').trim(),
+          no_wa_ortu: String(cols[colIdx.wa] || '').trim(),
+        }))
+        .filter((r) => Boolean(r.nama_lengkap));
+    };
+
+    const updateImportPreview = () => {
+      if (!importCsvPreviewEl || !importCsvTextEl) return;
+      const parsed = parseSantriCsvText(importCsvTextEl.value);
+      importCsvPreviewEl.textContent = parsed.length > 0
+        ? `Terdeteksi ${parsed.length} santri siap diimpor (Token QR dibuat otomatis).`
+        : 'Siap membaca baris CSV. Token QR dibuat otomatis.';
+    };
+
+    if (openImportCsvBtn) {
+      openImportCsvBtn.addEventListener('click', () => {
+        if (importCsvFileEl) importCsvFileEl.value = '';
+        if (importCsvTextEl) importCsvTextEl.value = '';
+        updateImportPreview();
+        UI.openModal('modal-import-santri-csv');
+      });
+    }
+    if (closeImportCsvBtn) closeImportCsvBtn.addEventListener('click', () => UI.closeModal('modal-import-santri-csv'));
+    if (cancelImportCsvBtn) cancelImportCsvBtn.addEventListener('click', () => UI.closeModal('modal-import-santri-csv'));
+    if (importCsvTextEl) importCsvTextEl.addEventListener('input', updateImportPreview);
+    if (importCsvFileEl) {
+      importCsvFileEl.addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (importCsvTextEl) importCsvTextEl.value = String(reader.result || '');
+          updateImportPreview();
+        };
+        reader.readAsText(f, 'UTF-8');
+      });
+    }
+    if (submitImportCsvBtn) {
+      submitImportCsvBtn.addEventListener('click', async () => {
+        const parsed = parseSantriCsvText(importCsvTextEl ? importCsvTextEl.value : '');
+        if (parsed.length === 0) {
+          UI.toast('Isi atau pilih file CSV dengan minimal 1 baris data santri.', 'warn');
+          return;
+        }
+        UI.setButtonLoading(submitImportCsvBtn, true, 'Mengimpor...');
+        try {
+          const res = await API.saveSantriBatch(parsed);
+          const d = res.data || res || {};
+          UI.closeModal('modal-import-santri-csv');
+          if (typeof API.clearResponseCache === 'function') API.clearResponseCache();
+          await loadSantri(false, { force: true });
+          UI.toast(`${d.importedCount || parsed.length} santri berhasil diimpor beserta QR token.`, 'success');
+        } catch (err) {
+          UI.toast(err.message, 'error');
+        } finally {
+          UI.setButtonLoading(submitImportCsvBtn, false);
+        }
+      });
+    }
+    if (printAllQrBtn) {
+      printAllQrBtn.addEventListener('click', () => {
+        try {
+          const list = getFilteredSantriList();
+          const label = localState.santriKelasFilter || 'Semua Kelas';
+          root.MDTA_EXPORT.printAllSantriQRCards(list, label);
+        } catch (err) {
+          UI.toast(err.message, 'warn');
+        }
+      });
+    }
     const cancelSantriBtn = document.getElementById('btn-cancel-santri-modal');
     const genTokenBtn = document.getElementById('btn-regen-qr-token');
     const santriForm = document.getElementById('form-santri');
@@ -5003,7 +5269,6 @@
     const tahun = document.getElementById('rekap-tahun').value;
     const bulanNama = CONFIG.MONTH_NAMES[bulan - 1] || String(bulan);
 
-    const escapeCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const headers = [
       'No',
       'Kelas',
@@ -5017,40 +5282,32 @@
       'Total Pertemuan',
       'Persentase Kehadiran (%)',
     ];
-    const lines = [headers.map(escapeCsv).join(',')];
-
+    const csvRows = [];
     let no = 1;
     grouped.forEach((grp) => {
       grp.rows.forEach((r) => {
-        lines.push(
-          [
-            no++,
-            grp.kelas,
-            grp.guru_pengampu_names,
-            r.id_santri || '-',
-            r.nama_lengkap,
-            r.hadir,
-            r.sakit,
-            r.izin,
-            r.alpa,
-            r.total,
-            `${r.persentase}%`,
-          ]
-            .map(escapeCsv)
-            .join(',')
-        );
+        csvRows.push([
+          no++,
+          grp.kelas,
+          grp.guru_pengampu_names,
+          r.id_santri || '-',
+          r.nama_lengkap,
+          r.hadir,
+          r.sakit,
+          r.izin,
+          r.alpa,
+          r.total,
+          `${r.persentase}%`,
+        ]);
       });
     });
 
-    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
     const progSuffix = localState.rekapProgramFilter ? `-${localState.rekapProgramFilter}` : '';
     const kelasSuffix = selectedKelas ? `-${selectedKelas.replace(/[^a-zA-Z0-9]+/g, '-')}` : '';
-    a.download = `Rekap-Presensi-MDTA${progSuffix}${kelasSuffix}-${bulanNama}-${tahun}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const fileName = `Rekap-Presensi-MDTA${progSuffix}${kelasSuffix}-${bulanNama}-${tahun}.csv`;
+    if (root.MDTA_EXPORT && typeof root.MDTA_EXPORT.downloadCSV === 'function') {
+      root.MDTA_EXPORT.downloadCSV(fileName, headers, csvRows);
+    }
     UI.toast(`File CSV Rekap ${selectedKelas ? `${selectedKelas} ` : ''}${bulanNama} ${tahun} berhasil diunduh.`, 'success');
   }
 
@@ -5141,57 +5398,51 @@
   }
 
   function generateRekapPDFBase64(bulanNama, tahun) {
-    if (!root.jspdf || typeof root.jspdf.jsPDF !== 'function') {
-      throw new Error('Library jsPDF belum termuat. Gunakan opsi unggah berkas PDF dari perangkat Anda.');
+    const EXP = root.MDTA_EXPORT;
+    if (!EXP || typeof EXP.buildOfficialTablePDF !== 'function') {
+      throw new Error('Modul ekspor PDF belum termuat.');
     }
     const grouped = groupRekapByClass(getFilteredRekapRows());
-    const doc = new root.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-
     const docTitle = getProgramDocumentTitle(localState.rekapProgramFilter);
-    const drawClassHeader = (grp) => {
-      doc.setFontSize(14);
-      doc.text(CONFIG.INSTITUTION_NAME, 14, 18);
-      doc.setFontSize(11);
-      doc.text(`${docTitle}: ${bulanNama} ${tahun} - ${grp.kelas}`, 14, 25);
-      doc.setFontSize(9);
-      doc.text(`Guru Pengampu: ${grp.guru_pengampu_names} | Dicetak: ${UI.formatDateShort(new Date())}`, 14, 31);
-
-      const y = 40;
-      doc.text('No', 14, y);
-      doc.text('ID', 24, y);
-      doc.text('Nama Santri', 44, y);
-      doc.text('H', 132, y);
-      doc.text('S', 145, y);
-      doc.text('I', 158, y);
-      doc.text('A', 171, y);
-      doc.text('%', 184, y);
-      doc.line(14, y + 2, 196, y + 2);
-      return y + 8;
-    };
-
-    grouped.forEach((grp, grpIdx) => {
-      if (grpIdx > 0) doc.addPage();
-      let y = drawClassHeader(grp);
-
-      grp.rows.forEach((r, idx) => {
-        if (y > 275) {
-          doc.addPage();
-          y = drawClassHeader(grp);
-        }
-        doc.text(String(idx + 1), 14, y);
-        doc.text(String(r.id_santri || '-').slice(0, 8), 24, y);
-        doc.text(String(r.nama_lengkap).slice(0, 36), 44, y);
-        doc.text(String(r.hadir), 132, y);
-        doc.text(String(r.sakit), 145, y);
-        doc.text(String(r.izin), 158, y);
-        doc.text(String(r.alpa), 171, y);
-        doc.text(`${r.persentase}%`, 184, y);
-        y += 7;
+    const flatRows = [];
+    let no = 1;
+    grouped.forEach((grp) => {
+      grp.rows.forEach((r) => {
+        flatRows.push([
+          no++,
+          r.nama_lengkap || '-',
+          grp.kelas || '-',
+          r.hadir,
+          r.sakit,
+          r.izin,
+          r.alpa,
+          `${r.persentase}%`,
+        ]);
       });
     });
 
-    const dataUri = doc.output('datauristring');
-    return dataUri.includes(',') ? dataUri.split(',')[1] : dataUri;
+    const pdfRes = EXP.buildOfficialTablePDF({
+      filename: `Rekap-Presensi-${bulanNama}-${tahun}.pdf`,
+      title: `${docTitle.toUpperCase()} - ${String(bulanNama).toUpperCase()} ${tahun}`,
+      metaLines: [
+        `Periode: ${bulanNama} ${tahun} | Program: ${localState.rekapProgramFilter || 'Semua Program'}`,
+        `Total Kelas: ${grouped.length} | Total Santri: ${flatRows.length}`,
+      ],
+      guruName: grouped.length === 1 ? grouped[0].guru_pengampu_names : 'Para Guru Pengampu',
+      kepsekName: (adminSession && (adminSession.nama_lengkap || adminSession.username)) || 'Kepala Madrasah',
+      columns: [
+        { label: 'No', width: 10, align: 'center' },
+        { label: 'Nama Santri', width: 64, align: 'left' },
+        { label: 'Kelas', width: 32, align: 'left' },
+        { label: 'H', width: 14, align: 'center' },
+        { label: 'S', width: 14, align: 'center' },
+        { label: 'I', width: 14, align: 'center' },
+        { label: 'A', width: 14, align: 'center' },
+        { label: '%', width: 18, align: 'center' },
+      ],
+      rows: flatRows,
+    });
+    return pdfRes.base64;
   }
 
   function getFilteredRekapGuruRows() {
@@ -5587,73 +5838,39 @@
   }
 
   function generateRekapGuruPDFBase64(bulanNama, tahun) {
-    if (!root.jspdf || typeof root.jspdf.jsPDF !== 'function') {
-      throw new Error('Library jsPDF belum termuat. Gunakan opsi unggah berkas PDF dari perangkat Anda.');
+    const EXP = root.MDTA_EXPORT;
+    if (!EXP || typeof EXP.buildOfficialTablePDF !== 'function') {
+      throw new Error('Modul ekspor PDF belum termuat.');
     }
     const rows = getFilteredRekapGuruRows();
     const summaryList = aggregateRekapGuruSummary(rows);
-    const doc = new root.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-    const drawHeader = (subTitle) => {
-      doc.setFontSize(14);
-      doc.text(CONFIG.INSTITUTION_NAME, 14, 18);
-      doc.setFontSize(11);
-      doc.text(`Rekap Kehadiran & Materi Guru: ${bulanNama} ${tahun}`, 14, 25);
-      doc.setFontSize(9);
-      doc.text(`${subTitle} | Dicetak: ${UI.formatDateShort(new Date())}`, 14, 31);
-      return 40;
-    };
-
-    let y = drawHeader('1. Ringkasan Kehadiran Per Guru');
-    doc.text('Nama Guru', 14, y);
-    doc.text('Kelas & Program', 60, y);
-    doc.text('H', 128, y);
-    doc.text('I', 138, y);
-    doc.text('S', 148, y);
-    doc.text('TL', 158, y);
-    doc.text('Sesi', 170, y);
-    doc.text('%', 184, y);
-    doc.line(14, y + 2, 196, y + 2);
-    y += 8;
-
-    summaryList.forEach((s) => {
-      if (y > 275) {
-        doc.addPage();
-        y = drawHeader('1. Ringkasan Kehadiran Per Guru (Lanjutan)');
-      }
-      doc.text(String(s.nama_guru).slice(0, 22), 14, y);
-      doc.text(String(s.kelasProgramText).slice(0, 32), 60, y);
-      doc.text(String(s.hadir), 128, y);
-      doc.text(String(s.izin), 138, y);
-      doc.text(String(s.sakit), 148, y);
-      doc.text(String(s.tugasLuar), 158, y);
-      doc.text(String(s.totalSesi), 170, y);
-      doc.text(`${s.persentase}%`, 184, y);
-      y += 7;
+    const pdfRes = EXP.buildOfficialTablePDF({
+      filename: `Rekap-Guru-${bulanNama}-${tahun}.pdf`,
+      title: `REKAP KEHADIRAN & MATERI GURU - ${String(bulanNama).toUpperCase()} ${tahun}`,
+      metaLines: [
+        `Periode: ${bulanNama} ${tahun} | Program: ${localState.rekapProgramFilter || 'Semua Program'}`,
+        `Total Guru: ${summaryList.length} | Total Jurnal Materi: ${rows.length}`,
+      ],
+      guruName: 'Koordinator Guru',
+      kepsekName: (adminSession && (adminSession.nama_lengkap || adminSession.username)) || 'Kepala Madrasah',
+      columns: [
+        { label: 'No', width: 10, align: 'center' },
+        { label: 'Tanggal', width: 22, align: 'center' },
+        { label: 'Nama Guru', width: 36, align: 'left' },
+        { label: 'Kelas', width: 26, align: 'left' },
+        { label: 'Status', width: 24, align: 'center' },
+        { label: 'Materi Diajarkan', width: 64, align: 'left' },
+      ],
+      rows: rows.map((r, idx) => [
+        idx + 1,
+        r.tanggal || '-',
+        r.nama_guru || '-',
+        r.kelas || '-',
+        r.status || '-',
+        r.materi_diajarkan || '-',
+      ]),
     });
-
-    doc.addPage();
-    y = drawHeader('2. Jurnal Riwayat Materi Harian');
-    doc.text('Tanggal', 14, y);
-    doc.text('Nama Guru', 40, y);
-    doc.text('Kelas', 78, y);
-    doc.text('Status', 104, y);
-    doc.text('Materi', 132, y);
-    doc.line(14, y + 2, 196, y + 2);
-    y += 8;
-    rows.forEach((r) => {
-      if (y > 275) {
-        doc.addPage();
-        y = drawHeader('2. Jurnal Riwayat Materi Harian (Lanjutan)');
-      }
-      doc.text(String(r.tanggal || '-').slice(0, 10), 14, y);
-      doc.text(String(r.nama_guru || '-').slice(0, 18), 40, y);
-      doc.text(String(r.kelas || '-').slice(0, 13), 78, y);
-      doc.text(String(r.status || '-').slice(0, 13), 104, y);
-      doc.text(String(r.materi_diajarkan || '-').slice(0, 32), 132, y);
-      y += 7;
-    });
-    const dataUri = doc.output('datauristring');
-    return dataUri.includes(',') ? dataUri.split(',')[1] : dataUri;
+    return pdfRes.base64;
   }
 
   function bindRekapEvents() {
@@ -5960,8 +6177,12 @@
   function closeAdminCalculators() {
     const uasPanel = document.getElementById('admin-panel-uas');
     const raportPanel = document.getElementById('admin-panel-raport');
+    const uasDrawerBtn = document.getElementById('btn-drawer-admin-uas');
+    const raportDrawerBtn = document.getElementById('btn-drawer-admin-raport');
     if (uasPanel) uasPanel.hidden = true;
     if (raportPanel) raportPanel.hidden = true;
+    if (uasDrawerBtn) uasDrawerBtn.classList.remove('is-active');
+    if (raportDrawerBtn) raportDrawerBtn.classList.remove('is-active');
   }
 
   function openAdminCalculator(calcType) {
@@ -5971,8 +6192,12 @@
     }
     const uasPanel = document.getElementById('admin-panel-uas');
     const raportPanel = document.getElementById('admin-panel-raport');
+    const uasDrawerBtn = document.getElementById('btn-drawer-admin-uas');
+    const raportDrawerBtn = document.getElementById('btn-drawer-admin-raport');
     if (uasPanel) uasPanel.hidden = target !== 'uas';
     if (raportPanel) raportPanel.hidden = target !== 'raport';
+    if (uasDrawerBtn) uasDrawerBtn.classList.toggle('is-active', target === 'uas');
+    if (raportDrawerBtn) raportDrawerBtn.classList.toggle('is-active', target === 'raport');
 
     if (target === 'uas') {
       root.MDTA_CALC.mountUAS(document.getElementById('admin-uas-mount'), {

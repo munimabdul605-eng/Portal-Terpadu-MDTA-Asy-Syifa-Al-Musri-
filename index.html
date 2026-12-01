@@ -27,9 +27,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./css/tokens.css?v=20261126-42" />
+  <link rel="stylesheet" href="./css/tokens.css?v=20261202-07" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lenis@1.3.11/dist/lenis.css" />
-  <link rel="stylesheet" href="./css/style.css?v=20261126-42" />
+  <link rel="stylesheet" href="./css/style.css?v=20261202-07" />
 
   <script defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -41,169 +41,179 @@
   <script defer src="https://cdn.jsdelivr.net/npm/lenis@1.3.11/dist/lenis.min.js"></script>
 
   <script defer src="./js/config.js?v=20261126-42"></script>
-  <script defer src="./js/api.js?v=20261126-42"></script>
-  <script defer src="./js/calculators.js?v=20261126-42"></script>
-  <script defer src="./js/admin.js?v=20261126-42"></script>
-  <script defer src="./js/guru.js?v=20261126-42"></script>
+  <script defer src="./js/api.js?v=20261202-08"></script>
+  <script defer src="./js/export-utils.js?v=20261202-08"></script>
+  <script defer src="./js/calculators.js?v=20261202-08"></script>
+  <script defer src="./js/admin.js?v=20261202-08"></script>
+  <script defer src="./js/guru.js?v=20261202-08"></script>
   <script defer src="./js/motion-effects.js?v=20261126-42"></script>
-  <script defer src="./js/auth.js?v=20261126-42"></script>
+  <script defer src="./js/auth.js?v=20261202-02"></script>
 </head>
 <body>
   <a href="#main-content" class="skip-link">Langsung ke konten utama</a>
-
-  <!-- ===================================================================
-       STICKY HEADER + INDIKATOR PROGRESS BAR GULIR DI ATAS HEADER
-       =================================================================== -->
-  <header class="site-header">
-    <div class="scroll-progress-track" aria-hidden="true">
-      <div id="scroll-progress-bar"></div>
-    </div>
-
-    <div class="header-inner">
-      <div class="brand-group">
-        <button id="btn-nav-drawer" type="button" class="btn btn-secondary btn-icon drawer-trigger-btn" aria-label="Buka menu navigasi" aria-expanded="false" aria-controls="app-nav-drawer" hidden>
-          <i data-lucide="menu" aria-hidden="true"></i>
-        </button>
-        <div class="header-logo-frame">
-          <img
-            src="./assets/logo-mdta-asy-syifa.png"
-            alt="Logo MDTA ASY SYIFA AL MUSRI'"
-            width="375"
-            height="375"
-            class="header-logo-img"
-          />
-        </div>
-        <div class="brand-text">
-          <span class="brand-title">MDTA ASY SYIFA AL MUSRI'</span>
-          <span class="brand-subtitle">Portal Digital Madrasah &amp; Penilaian Raport</span>
-        </div>
-      </div>
-
-      <div class="header-actions">
-        <button id="btn-theme-toggle" type="button" class="btn btn-secondary" aria-pressed="false" aria-label="Aktifkan mode gelap">
-          <span id="theme-toggle-icon-wrap" style="display:inline-flex;align-items:center;">
-            <i data-lucide="moon" aria-hidden="true"></i>
-          </span>
-          <span id="theme-toggle-label">Gelap</span>
-        </button>
-
-        <div id="header-user-chip" class="user-session-chip" hidden>
-          <span id="header-user-avatar" class="user-avatar-circle" aria-hidden="true">U</span>
-          <span id="header-user-name" class="header-chip-name">-</span>
-          <span id="header-user-role" class="user-role-tag">-</span>
-        </div>
-      </div>
-    </div>
-  </header>
-
-  <!-- ===================================================================
-       SLIDE-OUT DRAWER NAVIGASI (280px, HAMBURGER MENU)
-       =================================================================== -->
   <div id="app-drawer-backdrop" class="drawer-backdrop no-print" hidden></div>
-  <aside id="app-nav-drawer" class="nav-drawer no-print" role="dialog" aria-modal="true" aria-label="Menu Navigasi Portal" data-lenis-prevent hidden>
-    <div class="drawer-head">
-      <div class="drawer-profile-card">
-        <div id="drawer-user-avatar" class="drawer-avatar-box" aria-hidden="true">U</div>
-        <div style="min-width:0;flex:1;">
-          <div id="drawer-user-name" class="drawer-profile-name">-</div>
-          <div id="drawer-user-role" class="drawer-profile-role">-</div>
-          <div id="drawer-user-kelas" class="drawer-profile-kelas" hidden></div>
-        </div>
+
+  <div class="app-shell">
+    <!-- ===================================================================
+         SLIDE-OUT DRAWER NAVIGASI / DESKTOP OBSIDIAN LEFT RAIL
+         =================================================================== -->
+    <aside id="app-nav-drawer" class="nav-drawer no-print" role="dialog" aria-modal="true" aria-label="Menu Navigasi Portal" data-lenis-prevent hidden>
+      <div class="rail-brand-badge" aria-hidden="true" title="MDTA ASY SYIFA AL MUSRI'">
+        <img src="./assets/logo-mdta-asy-syifa.png" alt="" width="30" height="30" />
       </div>
-      <button id="btn-close-nav-drawer" type="button" class="btn btn-secondary btn-icon modal-close-touch" aria-label="Tutup menu navigasi">
-        <i data-lucide="x" aria-hidden="true"></i>
-      </button>
-    </div>
-
-    <div class="drawer-body">
-      <div id="drawer-menu-admin" class="drawer-menu-group" hidden>
-        <div class="drawer-section-label">Menu Kepala Madrasah &amp; Admin</div>
-        <div id="admin-tablist" class="portal-tablist drawer-nav-list" role="tablist" aria-label="Menu Portal Kepala Madrasah">
-          <span class="tab-sliding-indicator" aria-hidden="true"></span>
-          <button type="button" role="tab" id="admin-tab-dashboard" class="tab-btn drawer-nav-item" data-tab="dashboard" aria-selected="true" aria-controls="admin-panel-dashboard" tabindex="0">
-            <i data-lucide="layout-dashboard" aria-hidden="true"></i>
-            <span class="tab-label-desktop">Beranda Laporan</span>
-            <span class="tab-label-mobile">Beranda Laporan</span>
-          </button>
-          <button type="button" role="tab" id="admin-tab-santri" class="tab-btn drawer-nav-item" data-tab="santri" aria-selected="false" aria-controls="admin-panel-santri" tabindex="-1">
-            <i data-lucide="users" aria-hidden="true"></i>
-            <span class="tab-label-desktop">Data Santri</span>
-            <span class="tab-label-mobile">Data Santri</span>
-          </button>
-          <button type="button" role="tab" id="admin-tab-rekap" class="tab-btn drawer-nav-item" data-tab="rekap" aria-selected="false" aria-controls="admin-panel-rekap" tabindex="-1">
-            <i data-lucide="file-bar-chart-2" aria-hidden="true"></i>
-            <span class="tab-label-desktop">Rekap Bulanan</span>
-            <span class="tab-label-mobile">Rekap Bulanan</span>
-          </button>
-          <button type="button" role="tab" id="admin-tab-kelas" class="tab-btn drawer-nav-item" data-tab="kelas" aria-selected="false" aria-controls="admin-panel-kelas" tabindex="-1">
-            <i data-lucide="book-open" aria-hidden="true"></i>
-            <span class="tab-label-desktop">Kelas &amp; Guru</span>
-            <span class="tab-label-mobile">Kelas &amp; Guru</span>
-          </button>
-          <button type="button" role="tab" id="admin-tab-akun" class="tab-btn drawer-nav-item" data-tab="akun" aria-selected="false" aria-controls="admin-panel-akun" tabindex="-1">
-            <i data-lucide="user-cog" aria-hidden="true"></i>
-            <span class="tab-label-desktop">Akun Guru</span>
-            <span class="tab-label-mobile">Akun Guru</span>
-          </button>
+      <div class="drawer-head">
+        <div class="drawer-profile-card">
+          <div id="drawer-user-avatar" class="drawer-avatar-box" aria-hidden="true">U</div>
+          <div style="min-width:0;flex:1;">
+            <div id="drawer-user-name" class="drawer-profile-name">-</div>
+            <div id="drawer-user-role" class="drawer-profile-role">-</div>
+            <div id="drawer-user-kelas" class="drawer-profile-kelas" hidden></div>
+          </div>
         </div>
-
-        <div class="drawer-section-label" style="margin-top:12px;">Alat Hitung &amp; Arsip</div>
-        <div class="drawer-nav-list">
-          <button id="btn-drawer-admin-uas" type="button" class="drawer-nav-item" data-admin-calc-drawer="uas">
-            <i data-lucide="calculator" aria-hidden="true"></i>
-            <span>Kalkulator UAS</span>
-          </button>
-          <button id="btn-drawer-admin-raport" type="button" class="drawer-nav-item" data-admin-calc-drawer="raport">
-            <i data-lucide="clipboard-list" aria-hidden="true"></i>
-            <span>Kalkulator Raport</span>
-          </button>
-          <button id="btn-arsip-drive" type="button" class="drawer-nav-item" aria-haspopup="dialog" aria-controls="modal-arsip-drive" aria-label="Arsip Dokumen Drive" hidden>
-            <i data-lucide="folder-archive" aria-hidden="true"></i>
-            <span>Arsip Dokumen Drive</span>
-          </button>
-        </div>
+        <button id="btn-close-nav-drawer" type="button" class="btn btn-secondary btn-icon modal-close-touch" aria-label="Tutup menu navigasi">
+          <i data-lucide="x" aria-hidden="true"></i>
+        </button>
       </div>
 
-      <div id="drawer-menu-guru" class="drawer-menu-group" hidden>
-        <div class="drawer-section-label">Menu Portal Guru</div>
-        <div id="guru-tablist" class="portal-tablist drawer-nav-list" role="tablist" aria-label="Menu Portal Guru">
-          <span class="tab-sliding-indicator" aria-hidden="true"></span>
-          <button type="button" role="tab" id="guru-tab-presensi" class="tab-btn drawer-nav-item" data-tab="presensi" aria-selected="true" aria-controls="guru-panel-presensi" tabindex="0">
-            <i data-lucide="qr-code" aria-hidden="true"></i>
-            <span class="tab-label-desktop">Presensi Santri</span>
-            <span class="tab-label-mobile">Presensi Santri</span>
-          </button>
-          <button type="button" role="tab" id="guru-tab-absen-guru" class="tab-btn drawer-nav-item" data-tab="absen-guru" aria-selected="false" aria-controls="guru-panel-absen-guru" tabindex="-1">
-            <i data-lucide="book-check" aria-hidden="true"></i>
-            <span class="tab-label-desktop">Absen &amp; Materi Guru</span>
-            <span class="tab-label-mobile">Absen &amp; Materi Guru</span>
-          </button>
-          <button type="button" role="tab" id="guru-tab-uas" class="tab-btn drawer-nav-item" data-tab="uas" aria-selected="false" aria-controls="guru-panel-uas" tabindex="-1">
-            <i data-lucide="calculator" aria-hidden="true"></i>
-            <span class="tab-label-desktop">Kalkulator UAS</span>
-            <span class="tab-label-mobile">Kalkulator UAS</span>
-          </button>
-          <button type="button" role="tab" id="guru-tab-raport" class="tab-btn drawer-nav-item" data-tab="raport" aria-selected="false" aria-controls="guru-panel-raport" tabindex="-1">
-            <i data-lucide="clipboard-list" aria-hidden="true"></i>
-            <span class="tab-label-desktop">Kalkulator Raport</span>
-            <span class="tab-label-mobile">Kalkulator Raport</span>
-          </button>
-          <button type="button" role="tab" id="guru-tab-profil" class="tab-btn drawer-nav-item" data-tab="profil" aria-selected="false" aria-controls="guru-panel-profil" tabindex="-1">
-            <i data-lucide="user-circle" aria-hidden="true"></i>
-            <span class="tab-label-desktop">Profil Saya</span>
-            <span class="tab-label-mobile">Profil Saya</span>
-          </button>
+      <div class="drawer-body">
+        <div id="drawer-menu-admin" class="drawer-menu-group" hidden>
+          <div class="drawer-section-label">Menu Kepala Madrasah &amp; Admin</div>
+          <div id="admin-tablist" class="portal-tablist drawer-nav-list" role="tablist" aria-label="Menu Portal Kepala Madrasah">
+            <span class="tab-sliding-indicator" aria-hidden="true"></span>
+            <button type="button" role="tab" id="admin-tab-dashboard" class="tab-btn drawer-nav-item" data-tab="dashboard" title="Beranda Laporan" data-tooltip="Beranda Laporan" aria-selected="true" aria-controls="admin-panel-dashboard" tabindex="0">
+              <i data-lucide="layout-dashboard" aria-hidden="true"></i>
+              <span class="tab-label-desktop">Beranda Laporan</span>
+              <span class="tab-label-mobile">Beranda Laporan</span>
+            </button>
+            <button type="button" role="tab" id="admin-tab-santri" class="tab-btn drawer-nav-item" data-tab="santri" title="Data Santri" data-tooltip="Data Santri" aria-selected="false" aria-controls="admin-panel-santri" tabindex="-1">
+              <i data-lucide="users" aria-hidden="true"></i>
+              <span class="tab-label-desktop">Data Santri</span>
+              <span class="tab-label-mobile">Data Santri</span>
+            </button>
+            <button type="button" role="tab" id="admin-tab-rekap" class="tab-btn drawer-nav-item" data-tab="rekap" title="Rekap Bulanan" data-tooltip="Rekap Bulanan" aria-selected="false" aria-controls="admin-panel-rekap" tabindex="-1">
+              <i data-lucide="file-bar-chart-2" aria-hidden="true"></i>
+              <span class="tab-label-desktop">Rekap Bulanan</span>
+              <span class="tab-label-mobile">Rekap Bulanan</span>
+            </button>
+            <button type="button" role="tab" id="admin-tab-kelas" class="tab-btn drawer-nav-item" data-tab="kelas" title="Kelas &amp; Guru" data-tooltip="Kelas &amp; Guru" aria-selected="false" aria-controls="admin-panel-kelas" tabindex="-1">
+              <i data-lucide="book-open" aria-hidden="true"></i>
+              <span class="tab-label-desktop">Kelas &amp; Guru</span>
+              <span class="tab-label-mobile">Kelas &amp; Guru</span>
+            </button>
+            <button type="button" role="tab" id="admin-tab-akun" class="tab-btn drawer-nav-item" data-tab="akun" title="Akun Guru" data-tooltip="Akun Guru" aria-selected="false" aria-controls="admin-panel-akun" tabindex="-1">
+              <i data-lucide="user-cog" aria-hidden="true"></i>
+              <span class="tab-label-desktop">Akun Guru</span>
+              <span class="tab-label-mobile">Akun Guru</span>
+            </button>
+          </div>
+
+          <div class="drawer-section-label" style="margin-top:12px;">Alat Hitung &amp; Arsip</div>
+          <div class="drawer-nav-list">
+            <button id="btn-drawer-admin-uas" type="button" class="drawer-nav-item" data-admin-calc-drawer="uas" title="Kalkulator UAS" data-tooltip="Kalkulator UAS">
+              <i data-lucide="calculator" aria-hidden="true"></i>
+              <span>Kalkulator UAS</span>
+            </button>
+            <button id="btn-drawer-admin-raport" type="button" class="drawer-nav-item" data-admin-calc-drawer="raport" title="Kalkulator Raport" data-tooltip="Kalkulator Raport">
+              <i data-lucide="clipboard-list" aria-hidden="true"></i>
+              <span>Kalkulator Raport</span>
+            </button>
+            <button id="btn-arsip-drive" type="button" class="drawer-nav-item" title="Arsip Dokumen Drive" data-tooltip="Arsip Dokumen Drive" aria-haspopup="dialog" aria-controls="modal-arsip-drive" aria-label="Arsip Dokumen Drive" hidden>
+              <i data-lucide="folder-archive" aria-hidden="true"></i>
+              <span>Arsip Dokumen Drive</span>
+            </button>
+            <button id="btn-admin-backup-all-data" type="button" class="drawer-nav-item" title="Unduh Backup Seluruh Data" data-tooltip="Unduh Backup Data" aria-label="Unduh Backup Seluruh Data">
+              <i data-lucide="database-backup" aria-hidden="true"></i>
+              <span>Unduh Backup Data</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="drawer-menu-guru" class="drawer-menu-group" hidden>
+          <div class="drawer-section-label">Menu Portal Guru</div>
+          <div id="guru-tablist" class="portal-tablist drawer-nav-list" role="tablist" aria-label="Menu Portal Guru">
+            <span class="tab-sliding-indicator" aria-hidden="true"></span>
+            <button type="button" role="tab" id="guru-tab-presensi" class="tab-btn drawer-nav-item" data-tab="presensi" title="Presensi Santri" data-tooltip="Presensi Santri" aria-selected="true" aria-controls="guru-panel-presensi" tabindex="0">
+              <i data-lucide="qr-code" aria-hidden="true"></i>
+              <span class="tab-label-desktop">Presensi Santri</span>
+              <span class="tab-label-mobile">Presensi Santri</span>
+            </button>
+            <button type="button" role="tab" id="guru-tab-absen-guru" class="tab-btn drawer-nav-item" data-tab="absen-guru" title="Absen &amp; Materi Guru" data-tooltip="Absen &amp; Materi Guru" aria-selected="false" aria-controls="guru-panel-absen-guru" tabindex="-1">
+              <i data-lucide="book-check" aria-hidden="true"></i>
+              <span class="tab-label-desktop">Absen &amp; Materi Guru</span>
+              <span class="tab-label-mobile">Absen &amp; Materi Guru</span>
+            </button>
+            <button type="button" role="tab" id="guru-tab-uas" class="tab-btn drawer-nav-item" data-tab="uas" title="Kalkulator UAS" data-tooltip="Kalkulator UAS" aria-selected="false" aria-controls="guru-panel-uas" tabindex="-1">
+              <i data-lucide="calculator" aria-hidden="true"></i>
+              <span class="tab-label-desktop">Kalkulator UAS</span>
+              <span class="tab-label-mobile">Kalkulator UAS</span>
+            </button>
+            <button type="button" role="tab" id="guru-tab-raport" class="tab-btn drawer-nav-item" data-tab="raport" title="Kalkulator Raport" data-tooltip="Kalkulator Raport" aria-selected="false" aria-controls="guru-panel-raport" tabindex="-1">
+              <i data-lucide="clipboard-list" aria-hidden="true"></i>
+              <span class="tab-label-desktop">Kalkulator Raport</span>
+              <span class="tab-label-mobile">Kalkulator Raport</span>
+            </button>
+            <button type="button" role="tab" id="guru-tab-profil" class="tab-btn drawer-nav-item" data-tab="profil" title="Profil Saya" data-tooltip="Profil Saya" aria-selected="false" aria-controls="guru-panel-profil" tabindex="-1">
+              <i data-lucide="user-circle" aria-hidden="true"></i>
+              <span class="tab-label-desktop">Profil Saya</span>
+              <span class="tab-label-mobile">Profil Saya</span>
+            </button>
+          </div>
         </div>
       </div>
-    </div>
 
-    <div class="drawer-footer">
-      <button id="btn-logout" type="button" class="btn btn-danger" style="width:100%;" aria-label="Keluar dari akun" hidden>
-        <i data-lucide="log-out" aria-hidden="true"></i>
-        <span>Keluar</span>
-      </button>
-    </div>
-  </aside>
+      <div class="drawer-footer">
+        <button id="btn-logout" type="button" class="btn btn-danger" style="width:100%;" title="Keluar" data-tooltip="Keluar" aria-label="Keluar dari akun" hidden>
+          <i data-lucide="log-out" aria-hidden="true"></i>
+          <span>Keluar</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="main-sheet">
+      <!-- ===================================================================
+           STICKY HEADER + INDIKATOR PROGRESS BAR GULIR DI ATAS HEADER
+           =================================================================== -->
+      <header class="site-header">
+        <div class="scroll-progress-track" aria-hidden="true">
+          <div id="scroll-progress-bar"></div>
+        </div>
+
+        <div class="header-inner">
+          <div class="brand-group">
+            <button id="btn-nav-drawer" type="button" class="btn btn-secondary btn-icon drawer-trigger-btn" aria-label="Buka menu navigasi" aria-expanded="false" aria-controls="app-nav-drawer" hidden>
+              <i data-lucide="menu" aria-hidden="true"></i>
+            </button>
+            <div class="header-logo-frame">
+              <img
+                src="./assets/logo-mdta-asy-syifa.png"
+                alt="Logo MDTA ASY SYIFA AL MUSRI'"
+                width="375"
+                height="375"
+                class="header-logo-img"
+              />
+            </div>
+            <div class="brand-text">
+              <span class="brand-title">MDTA ASY SYIFA AL MUSRI'</span>
+              <span class="brand-subtitle">Portal Digital Madrasah &amp; Penilaian Raport</span>
+            </div>
+          </div>
+
+          <div class="header-actions">
+            <button id="btn-theme-toggle" type="button" class="btn btn-secondary" aria-pressed="false" aria-label="Aktifkan mode gelap">
+              <span id="theme-toggle-icon-wrap" style="display:inline-flex;align-items:center;">
+                <i data-lucide="moon" aria-hidden="true"></i>
+              </span>
+              <span id="theme-toggle-label">Gelap</span>
+            </button>
+
+            <div id="header-user-chip" class="user-session-chip" hidden>
+              <span id="header-user-avatar" class="user-avatar-circle" aria-hidden="true">U</span>
+              <span id="header-user-name" class="header-chip-name">-</span>
+              <span id="header-user-role" class="user-role-tag">-</span>
+            </div>
+          </div>
+        </div>
+      </header>
 
   <main id="main-content" class="main-shell" tabindex="-1">
     <!-- =================================================================
@@ -427,6 +437,14 @@
             <div class="section-toolbar" style="margin-bottom:0;">
               <h3 class="heading-md">Laporan Absensi Per Kelas</h3>
               <div class="toolbar-actions">
+                <button id="btn-admin-presensi-pdf" type="button" class="btn btn-secondary btn-sm">
+                  <i data-lucide="file-text" aria-hidden="true"></i>
+                  <span>Unduh PDF</span>
+                </button>
+                <button id="btn-admin-presensi-drive" type="button" class="btn btn-secondary btn-sm">
+                  <i data-lucide="upload-cloud" aria-hidden="true"></i>
+                  <span>Backup Drive</span>
+                </button>
                 <button id="btn-admin-clear-presensi-harian" type="button" class="btn btn-danger btn-sm" hidden>
                   <i data-lucide="trash-2" aria-hidden="true"></i>
                   <span>Bersihkan Log Harian</span>
@@ -516,7 +534,15 @@
               </button>
               <button id="btn-export-santri-csv" type="button" class="btn btn-secondary btn-sm" aria-label="Ekspor CSV Data Santri" title="Ekspor CSV Data Santri">
                 <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
-                <span>CSV</span>
+                <span>Ekspor CSV</span>
+              </button>
+              <button id="btn-open-import-santri-csv" type="button" class="btn btn-secondary btn-sm" aria-label="Impor Massal CSV Santri" title="Impor Massal CSV Santri">
+                <i data-lucide="upload" aria-hidden="true"></i>
+                <span>Impor CSV</span>
+              </button>
+              <button id="btn-print-all-santri-qr" type="button" class="btn btn-secondary btn-sm" aria-label="Cetak Semua Kartu QR Santri" title="Cetak Semua Kartu QR Santri">
+                <i data-lucide="qr-code" aria-hidden="true"></i>
+                <span>Cetak Semua QR</span>
               </button>
               <button id="btn-add-santri" type="button" class="btn btn-accent">
                 <i data-lucide="plus" aria-hidden="true"></i>
@@ -966,6 +992,14 @@
                 <p class="text-muted" style="margin:2px 0 0;font-size:0.78rem;">Otomatis bersih saat pergantian hari (WIB) sambil menjaga rekap bulanan, dan tersinkron ke Beranda Laporan Admin.</p>
               </div>
               <div class="toolbar-actions">
+                <button id="btn-guru-presensi-pdf" type="button" class="btn btn-secondary btn-sm">
+                  <i data-lucide="file-text" aria-hidden="true"></i>
+                  <span>Unduh PDF</span>
+                </button>
+                <button id="btn-guru-presensi-drive" type="button" class="btn btn-secondary btn-sm">
+                  <i data-lucide="upload-cloud" aria-hidden="true"></i>
+                  <span>Backup Drive</span>
+                </button>
                 <button id="btn-guru-clear-presensi-harian" type="button" class="btn btn-danger btn-sm" hidden>
                   <i data-lucide="trash-2" aria-hidden="true"></i>
                   <span>Bersihkan Log Harian</span>
@@ -1125,12 +1159,62 @@
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="footer-inner">
-      <span>&copy; <span id="footer-year">2026</span> MDTA ASY SYIFA AL MUSRI' (Bojongsoang, Kab. Bandung)</span>
-      <span>Portal Digital Madrasah &amp; Penilaian Raport</span>
-    </div>
-  </footer>
+      <footer class="site-footer">
+        <div class="footer-inner">
+          <span>&copy; <span id="footer-year">2026</span> MDTA ASY SYIFA AL MUSRI' (Bojongsoang, Kab. Bandung)</span>
+          <span>Portal Digital Madrasah &amp; Penilaian Raport</span>
+        </div>
+      </footer>
+    </div><!-- /.main-sheet -->
+  </div><!-- /.app-shell -->
+
+  <!-- MOBILE FLOATING DARK BOTTOM DOCK -->
+  <div id="mobile-bottom-dock" class="mobile-dock-wrap no-print" hidden>
+    <nav id="mobile-dock-admin" class="mobile-dock" aria-label="Navigasi Cepat Admin" hidden>
+      <button type="button" class="dock-btn active" data-dock-target="admin-tab-dashboard">
+        <i data-lucide="layout-dashboard" aria-hidden="true"></i>
+        <span>Beranda</span>
+      </button>
+      <button type="button" class="dock-btn" data-dock-target="admin-tab-santri">
+        <i data-lucide="users" aria-hidden="true"></i>
+        <span>Santri</span>
+      </button>
+      <button type="button" class="dock-btn" data-dock-target="admin-tab-rekap">
+        <i data-lucide="file-bar-chart-2" aria-hidden="true"></i>
+        <span>Rekap</span>
+      </button>
+      <button type="button" class="dock-btn" data-dock-target="admin-tab-kelas">
+        <i data-lucide="book-open" aria-hidden="true"></i>
+        <span>Kelas</span>
+      </button>
+      <button type="button" class="dock-btn" data-dock-target="admin-tab-akun">
+        <i data-lucide="user-cog" aria-hidden="true"></i>
+        <span>Akun</span>
+      </button>
+    </nav>
+    <nav id="mobile-dock-guru" class="mobile-dock" aria-label="Navigasi Cepat Guru" hidden>
+      <button type="button" class="dock-btn active" data-dock-target="guru-tab-presensi">
+        <i data-lucide="qr-code" aria-hidden="true"></i>
+        <span>Presensi</span>
+      </button>
+      <button type="button" class="dock-btn" data-dock-target="guru-tab-absen-guru">
+        <i data-lucide="book-check" aria-hidden="true"></i>
+        <span>Absen</span>
+      </button>
+      <button type="button" class="dock-btn" data-dock-target="guru-tab-uas">
+        <i data-lucide="calculator" aria-hidden="true"></i>
+        <span>UAS</span>
+      </button>
+      <button type="button" class="dock-btn" data-dock-target="guru-tab-raport">
+        <i data-lucide="clipboard-list" aria-hidden="true"></i>
+        <span>Raport</span>
+      </button>
+      <button type="button" class="dock-btn" data-dock-target="guru-tab-profil">
+        <i data-lucide="user-circle" aria-hidden="true"></i>
+        <span>Profil</span>
+      </button>
+    </nav>
+  </div>
 
   <!-- ===================================================================
        MODAL DETAIL NILAI REKAP (KEPALA MADRASAH)
@@ -1809,6 +1893,41 @@
         <button id="btn-submit-presensi-manual" type="button" class="btn btn-primary">
           <i data-lucide="save" aria-hidden="true"></i>
           <span>Simpan Semua Presensi</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       MODAL IMPOR MASSAL CSV SANTRI
+       =================================================================== -->
+  <div id="modal-import-santri-csv" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="import-santri-csv-title" hidden>
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow-label">Impor Massal Data Santri</span>
+          <h2 id="import-santri-csv-title" class="heading-md">Impor Santri dari CSV</h2>
+        </div>
+        <button id="btn-close-import-santri-csv" type="button" class="btn btn-secondary btn-icon" aria-label="Tutup modal impor CSV">
+          <i data-lucide="x" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="modal-body stack-gap">
+        <div class="field-group">
+          <label class="field-label" for="import-santri-csv-file">Pilih File CSV (.csv)</label>
+          <input id="import-santri-csv-file" type="file" accept=".csv,text/csv" class="input-control" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="import-santri-csv-text">Atau Tempel Data CSV (Kolom: nama_lengkap, kelas, jenis_kelamin, alamat, no_wa_ortu)</label>
+          <textarea id="import-santri-csv-text" rows="7" class="input-control" placeholder="nama_lengkap,kelas,jenis_kelamin,alamat,no_wa_ortu&#10;Ahmad Fauzi,Diniyyah 1,L,Kp. Cijagra RT 01,081234567890&#10;Siti Aisyah,Diniyyah 1,P,Kp. Bojongsoang RT 03,081298765432"></textarea>
+        </div>
+        <p id="import-santri-csv-preview" class="text-muted" style="margin:0;font-size:0.8rem;">Siap membaca baris CSV. Token QR dibuat otomatis.</p>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-cancel-import-santri-csv" type="button" class="btn btn-secondary">Batal</button>
+        <button id="btn-submit-import-santri-csv" type="button" class="btn btn-primary">
+          <i data-lucide="upload" aria-hidden="true"></i>
+          <span>Impor Santri</span>
         </button>
       </div>
     </div>

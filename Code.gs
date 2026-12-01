@@ -1210,6 +1210,10 @@ function doPost(e) {
         const res = handleSaveSantri(payload.data);
         return jsonResponse(true, res, 'Data santri tersimpan.');
       }
+      case 'saveSantriBatch': {
+        const res = handleSaveSantriBatch(payload.data || payload.items || payload);
+        return jsonResponse(true, res, (res.importedCount || 0) + ' santri berhasil diimpor.');
+      }
       case 'deleteSantri': {
         const res = handleDeleteById('Santri', 'id_santri', payload.id_santri);
         const ts = invalidateScriptCache();
@@ -2136,6 +2140,79 @@ function handleSaveSantri(data) {
   };
 }
 
+function handleSaveSantriBatch(items) {
+  ensureSantriSchema();
+  const { sheet, headers } = getSheetAndHeaders('Santri');
+  const existingRows = getSheetData('Santri');
+  const list = Array.isArray(items) ? items : [];
+  if (list.length === 0) {
+    throw new Error('Daftar santri untuk impor CSV masih kosong.');
+  }
+
+  const now = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd');
+  const rowsToAppend = [];
+  const createdList = [];
+  let skippedCount = 0;
+
+  const workingRows = existingRows.slice();
+  const nextRowBase = Math.max(2, sheet.getLastRow() + 1);
+
+  list.forEach((raw) => {
+    const namaLengkap = String((raw && (raw.nama_lengkap || raw.nama)) || '').trim();
+    if (!namaLengkap) {
+      skippedCount++;
+      return;
+    }
+
+    const idSantri = generateUniqueSequentialId(workingRows, 'id_santri', 'S-', 3);
+    const qrToken = String((raw && raw.qr_token) || '').trim() || ('QR-MDTA-' + idSantri.replace(/[^a-zA-Z0-9]/g, ''));
+    const kelasVal = String((raw && raw.kelas) || '').trim();
+    const jkVal = normalizeJenisKelaminValue(raw && raw.jenis_kelamin);
+    const alamatVal = String((raw && raw.alamat) || '').trim();
+    const noWaVal = String((raw && (raw.no_wa_ortu || raw.no_wa || raw.wa)) || '').trim();
+    const nisVal = String((raw && raw.nis) || '').trim();
+    const nikVal = String((raw && raw.nik) || '').replace(/\s+/g, '').trim();
+    const statusVal = String((raw && raw.status) || 'aktif').trim() || 'aktif';
+
+    const rowValuesObj = {
+      id_santri: idSantri,
+      nama_lengkap: namaLengkap,
+      nis: nisVal,
+      nik: nikVal,
+      tempat_lahir: String((raw && raw.tempat_lahir) || '').trim(),
+      tanggal_lahir: raw && raw.tanggal_lahir ? formatDateOnlyWIB(raw.tanggal_lahir) : '',
+      nama_ayah_kandung: String((raw && raw.nama_ayah_kandung) || '').trim(),
+      kelas: kelasVal,
+      no_wa_ortu: noWaVal,
+      qr_token: qrToken,
+      status: statusVal,
+      created_at: now,
+      jenis_kelamin: jkVal,
+      alamat: alamatVal
+    };
+
+    const rowArr = buildRowArrayForHeaders(headers, rowValuesObj, null);
+    const rowIdx = nextRowBase + rowsToAppend.length;
+    formatSantriTextCols(sheet, headers, rowIdx, null);
+    rowsToAppend.push(rowArr);
+    workingRows.push(rowValuesObj);
+    createdList.push(rowValuesObj);
+  });
+
+  if (rowsToAppend.length > 0) {
+    batchAppendRows(sheet, rowsToAppend);
+  }
+  delete _requestSheetData['Santri'];
+  const syncTs = bumpSyncVersion();
+
+  return {
+    importedCount: createdList.length,
+    skippedCount: skippedCount,
+    santri: createdList,
+    sync_ts: syncTs
+  };
+}
+
 function writeSheetKategoriProgramCell(sheetName, rowIndex, katProgram) {
   if (!sheetName || !rowIndex || rowIndex < 2) return;
   const sheet = ensureSheetProgramColumn(sheetName);
@@ -2346,6 +2423,20 @@ function handleSavePresensi(data, rootScope) {
 
   delete _requestSheetData['Presensi'];
   const syncTs = bumpSyncVersion();
+
+  if (savedItems.length > 0) {
+    const firstItem = savedItems[0];
+    const kelasList = Array.from(new Set(savedItems.map(x => String(x.kelas || '').trim()).filter(Boolean)));
+    appendAutoLogSetoran({
+      tanggal: firstItem.tanggal || Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd'),
+      jenis_laporan: 'Presensi Santri',
+      kelas: kelasList.join(', ') || 'Semua Kelas',
+      periode: firstItem.tanggal || '',
+      id_guru: scope && scope.id_user ? scope.id_user : '',
+      nama_guru: (scope && scope.nama_lengkap) || (firstItem && firstItem.nama_guru_piket) || 'Guru / Admin',
+      ringkasan: savedItems.length + ' presensi santri disimpan (' + createdCount + ' baru, ' + updatedCount + ' diperbarui)'
+    });
+  }
 
   if (!isBatch) {
     return Object.assign({}, savedItems[0], {
@@ -2789,6 +2880,19 @@ function handleSaveNilaiUAS(data, rootScope) {
   delete _requestSheetData['Nilai_UAS'];
   const syncTs = bumpSyncVersion();
 
+  if (savedItems.length > 0) {
+    const kelasList = Array.from(new Set(savedItems.map(x => String(x.kelas || '').trim()).filter(Boolean)));
+    const mapelList = Array.from(new Set(savedItems.map(x => String(x.mapel || '').trim()).filter(Boolean)));
+    appendAutoLogSetoran({
+      jenis_laporan: 'Nilai UAS',
+      kelas: kelasList.join(', ') || '-',
+      periode: mapelList.join(', ') || String((savedItems[0] && savedItems[0].semester) || ''),
+      id_guru: (savedItems[0] && savedItems[0].id_guru) || (scope && scope.id_user ? scope.id_user : ''),
+      nama_guru: (scope && scope.nama_lengkap) || 'Guru / Admin',
+      ringkasan: savedItems.length + ' nilai UAS disimpan' + (mapelList.length ? ' (' + mapelList.join(', ') + ')' : '')
+    });
+  }
+
   if (!isBatch) {
     return {
       id_uas: savedItems[0].id_uas,
@@ -2984,6 +3088,19 @@ function handleSaveNilaiRaport(items, metaCtx) {
 
   delete _requestSheetData['Nilai_Raport'];
   const syncTs = bumpSyncVersion();
+
+  if (savedItems.length > 0) {
+    const kelasList = Array.from(new Set(savedItems.map(x => String(x.kelas || '').trim()).filter(Boolean)));
+    const periodeList = Array.from(new Set(savedItems.map(x => String(x.periode || '').trim()).filter(Boolean)));
+    appendAutoLogSetoran({
+      jenis_laporan: 'Nilai Raport',
+      kelas: kelasList.join(', ') || '-',
+      periode: periodeList.join(', ') || '',
+      id_guru: scope && scope.id_user ? scope.id_user : '',
+      nama_guru: (scope && scope.nama_lengkap) || 'Guru / Admin',
+      ringkasan: savedItems.length + ' nilai raport disimpan'
+    });
+  }
   return { savedCount: list.length, items: savedItems, sync_ts: syncTs };
 }
 
@@ -3094,6 +3211,36 @@ function handleImportNilaiAI(data) {
 /* ============================================================================
  * REKAPAN & PELAPORAN GURU KE KEPALA MADRASAH (Log_Setoran)
  * ============================================================================ */
+
+function appendAutoLogSetoran(opts) {
+  try {
+    const sheet = ensureLogSetoranSheet();
+    const rows = getSheetData('Log_Setoran');
+    const now = new Date();
+    const tanggal = formatDateOnlyWIB(opts && opts.tanggal) || Utilities.formatDate(now, 'Asia/Jakarta', 'yyyy-MM-dd');
+    const waktuSubmit = (opts && opts.waktu_submit) || Utilities.formatDate(now, 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss');
+    const newId = generateUniqueSequentialId(rows, 'id_setoran', 'STR-', 4);
+    const ringkasanStr = typeof (opts && opts.ringkasan) === 'string'
+      ? opts.ringkasan
+      : JSON.stringify((opts && opts.ringkasan) || {});
+
+    const record = [
+      newId,
+      tanggal,
+      String((opts && opts.jenis_laporan) || 'Aktivitas Sistem').trim(),
+      String((opts && opts.kelas) || '-').trim(),
+      String((opts && opts.periode) || '').trim(),
+      String((opts && opts.id_guru) || '').trim(),
+      String((opts && opts.nama_guru) || 'System').trim(),
+      ringkasanStr,
+      waktuSubmit
+    ];
+    sheet.appendRow(record);
+    delete _requestSheetData['Log_Setoran'];
+  } catch (err) {
+    // Audit logging must not break primary save operations
+  }
+}
 
 function handleSubmitLaporanGuru(data) {
   if (!data || !data.jenis_laporan) {
@@ -3740,6 +3887,16 @@ function handleSaveAbsensiGuru(data, rootScope) {
 
   delete _requestSheetData['Absensi_Guru'];
   const syncTs = bumpSyncVersion();
+
+  appendAutoLogSetoran({
+    tanggal: tanggal,
+    jenis_laporan: 'Absensi Guru',
+    kelas: kelas || '-',
+    periode: tanggal,
+    id_guru: idGuru,
+    nama_guru: namaGuru,
+    ringkasan: status + (materiDiajarkan ? ' | Materi: ' + materiDiajarkan : '')
+  });
   return {
     id_absen_guru: idAbsen,
     tanggal: tanggal,

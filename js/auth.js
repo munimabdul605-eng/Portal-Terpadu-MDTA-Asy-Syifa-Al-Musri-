@@ -558,6 +558,35 @@
         closeNavDrawer();
       }
     });
+
+    initMobileBottomDock();
+  }
+
+  function syncMobileDockActive() {
+    document.querySelectorAll('#mobile-bottom-dock [data-dock-target]').forEach((btn) => {
+      const targetEl = document.getElementById(btn.dataset.dockTarget || '');
+      const isSelected = Boolean(targetEl && targetEl.getAttribute('aria-selected') === 'true');
+      btn.classList.toggle('active', isSelected);
+    });
+  }
+
+  function initMobileBottomDock() {
+    const dock = document.getElementById('mobile-bottom-dock');
+    if (!dock || dock.dataset.bound === '1') return;
+    dock.dataset.bound = '1';
+
+    dock.addEventListener('click', (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('[data-dock-target]') : null;
+      if (!btn) return;
+      const targetEl = document.getElementById(btn.dataset.dockTarget || '');
+      if (targetEl) targetEl.click();
+      setTimeout(syncMobileDockActive, 0);
+    });
+
+    document.addEventListener('click', (e) => {
+      const tabBtn = e.target && e.target.closest ? e.target.closest('.tab-btn') : null;
+      if (tabBtn) setTimeout(syncMobileDockActive, 0);
+    });
   }
 
   function clearSession() {
@@ -590,6 +619,8 @@
     const arsipBtn = document.getElementById('btn-arsip-drive');
     const adminAllowed = isAdminSession(session);
 
+    document.body.classList.toggle('is-authenticated', Boolean(session));
+
     if (arsipBtn) arsipBtn.hidden = !adminAllowed;
     if (!adminAllowed) {
       UI.closeModal('modal-arsip-drive');
@@ -621,6 +652,13 @@
       if (drawerAdmin) drawerAdmin.hidden = !isAdmin;
       if (drawerGuru) drawerGuru.hidden = isAdmin;
       if (logoutBtn) logoutBtn.hidden = false;
+      const dockWrap = document.getElementById('mobile-bottom-dock');
+      const dockAdmin = document.getElementById('mobile-dock-admin');
+      const dockGuru = document.getElementById('mobile-dock-guru');
+      if (dockWrap) dockWrap.hidden = false;
+      if (dockAdmin) dockAdmin.hidden = !isAdmin;
+      if (dockGuru) dockGuru.hidden = isAdmin;
+      setTimeout(syncMobileDockActive, 0);
     } else {
       closeNavDrawer();
       if (drawerBtn) drawerBtn.hidden = true;
@@ -628,6 +666,12 @@
       if (drawerAdmin) drawerAdmin.hidden = true;
       if (drawerGuru) drawerGuru.hidden = true;
       if (logoutBtn) logoutBtn.hidden = true;
+      const dockWrap = document.getElementById('mobile-bottom-dock');
+      const dockAdmin = document.getElementById('mobile-dock-admin');
+      const dockGuru = document.getElementById('mobile-dock-guru');
+      if (dockWrap) dockWrap.hidden = true;
+      if (dockAdmin) dockAdmin.hidden = true;
+      if (dockGuru) dockGuru.hidden = true;
     }
   }
 

@@ -1312,6 +1312,78 @@ function bindPresensiManualEvents() {
   const markAllBtn = document.getElementById('btn-manual-mark-all-hadir');
   const submitBatchBtn = document.getElementById('btn-submit-presensi-manual');
   const clearDailyBtn = document.getElementById('btn-guru-clear-presensi-harian');
+  const guruPresensiPdfBtn = document.getElementById('btn-guru-presensi-pdf');
+  const guruPresensiDriveBtn = document.getElementById('btn-guru-presensi-drive');
+
+  function buildGuruPresensiTodayPdf() {
+    const EXP = root.MDTA_EXPORT;
+    if (!EXP || typeof EXP.buildOfficialTablePDF !== 'function') {
+      throw new Error('Modul ekspor PDF belum termuat.');
+    }
+    const list = getCombinedTodayPresensi();
+    if (list.length === 0) {
+      throw new Error('Belum ada data presensi hari ini untuk diekspor ke PDF.');
+    }
+    const tanggal = UI.todayISO();
+    const kelasList = getGuruKelasAmpu();
+    const guruName = (guruSession && (guruSession.nama_lengkap || guruSession.username)) || 'Guru Pengampu';
+    return EXP.buildOfficialTablePDF({
+      filename: `Laporan-Presensi-Harian-${tanggal}.pdf`,
+      title: 'LAPORAN PRESENSI SANTRI HARIAN',
+      metaLines: [
+        `Tanggal: ${UI.formatDateShort(tanggal)} | Kelas Ampu: ${kelasList.join(', ') || '-'}`,
+        `Total Tercatat: ${list.length} santri`,
+      ],
+      guruName,
+      columns: [
+        { label: 'No', width: 10, align: 'center' },
+        { label: 'Nama Santri', width: 58, align: 'left' },
+        { label: 'Kelas', width: 32, align: 'left' },
+        { label: 'Status', width: 22, align: 'center' },
+        { label: 'Waktu', width: 24, align: 'center' },
+        { label: 'Keterangan', width: 40, align: 'left' },
+      ],
+      rows: list.map((item, idx) => [
+        idx + 1,
+        item.nama_santri || item.santri || '-',
+        item.kelas || '-',
+        item.status || 'Hadir',
+        item.waktu || '-',
+        item.catatan || '-',
+      ]),
+    });
+  }
+
+  if (guruPresensiPdfBtn) {
+    guruPresensiPdfBtn.addEventListener('click', () => {
+      try {
+        const pdfRes = buildGuruPresensiTodayPdf();
+        pdfRes.download();
+        UI.toast(`PDF Presensi Harian (${pdfRes.filename}) berhasil diunduh.`, 'success');
+      } catch (err) {
+        UI.toast(err.message, 'warn');
+      }
+    });
+  }
+
+  if (guruPresensiDriveBtn) {
+    guruPresensiDriveBtn.addEventListener('click', async () => {
+      UI.setButtonLoading(guruPresensiDriveBtn, true, 'Mengunggah...');
+      try {
+        const pdfRes = buildGuruPresensiTodayPdf();
+        const guruName = (guruSession && (guruSession.nama_lengkap || guruSession.username)) || 'Guru';
+        const res = await root.MDTA_EXPORT.backupPdfToDrive(pdfRes, {
+          judul: pdfRes.filename.replace(/\.pdf$/i, ''),
+          diunggah_oleh: guruName,
+        });
+        UI.toast(`Backup PDF Presensi tersimpan ke Drive (ID: ${(res && res.id_dokumen) || '-'}).`, 'success');
+      } catch (err) {
+        UI.toast(err.message, 'error');
+      } finally {
+        UI.setButtonLoading(guruPresensiDriveBtn, false);
+      }
+    });
+  }
 
   if (modeQrBtn) modeQrBtn.addEventListener('click', () => closeManualPresensiModal());
   if (modeManualBtn) modeManualBtn.addEventListener('click', () => openManualPresensiModal());

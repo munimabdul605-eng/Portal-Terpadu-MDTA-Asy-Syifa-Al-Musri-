@@ -1,6 +1,6 @@
 /* ==========================================================================
    Sistem Madrasah (MDTA) - MDTA ASY SYIFA AL MUSRI'
-   Design Tokens: Luminous Cream-Lime & Botanical Olive Palette
+   Design Tokens: Editorial Web & Mobile (Coinview-Inspired Pastel Bento)
    Semua pasangan teks memenuhi WCAG AA >= 4.5:1 (termasuk Light & Dark Mode)
    ========================================================================== */
 
@@ -8,105 +8,112 @@
 html.light {
   color-scheme: light;
 
-  /* Permukaan & Latar Mesh Palet Lime-Chartreuse Lembut + Kaca Transparan Berbintik */
-  --bg-canvas: #f2fed8;
-  --bg-mesh-gradient:
-    radial-gradient(54% 46% at 84% 12%, rgba(176, 246, 38, 0.62) 0%, rgba(193, 250, 85, 0.38) 38%, rgba(214, 252, 141, 0.14) 66%, rgba(242, 254, 216, 0) 84%),
-    radial-gradient(48% 48% at 10% 48%, rgba(102, 224, 1, 0.44) 0%, rgba(153, 235, 0, 0.30) 36%, rgba(209, 250, 118, 0.14) 64%, rgba(242, 254, 216, 0) 82%),
-    radial-gradient(58% 48% at 74% 88%, rgba(127, 228, 0, 0.48) 0%, rgba(173, 241, 60, 0.34) 38%, rgba(230, 254, 144, 0.18) 66%, rgba(242, 254, 216, 0) 84%),
-    radial-gradient(46% 42% at 22% 14%, rgba(214, 252, 141, 0.50) 0%, rgba(248, 255, 219, 0) 76%),
-    linear-gradient(160deg, #f8ffdb 0%, #f2fed8 52%, #e9fdbe 100%);
-  --bg-band: rgba(248, 255, 224, 0.96);
-  --bg-surface: #f8fde8;
-  --bg-subsurface: #edfad0;
-  --bg-subsurface-hover: #e0f7b2;
-  --bg-header: rgba(248, 255, 224, 0.96);
-  --bg-hover: rgba(15, 31, 5, 0.06);
+  /* Referensi Exact Tokens (Light) */
+  --canvas-bg: #EBF3FE;
+  --shell-dark: #181A1F;
+  --sheet-bg: #FFFFFF;
+  --muted-bg: #F5F7FB;
+  --sky-card: #E8F2FE;
+  --sky-line: #6BA6F7;
+  --sky-text: #2463B5;
+  --sky-cta: #CCE0FF;
+  --lavender-card: #EAE4F7;
+  --lavender-text: #7B61FF;
+  --mint-card: #DEF2E4;
+  --mint-text: #279B59;
+  --butter-card: #FBF2D8;
+  --butter-text: #B98916;
+  --cream-logo: #F6F1DE;
+  --danger-bg: #FDECEB;
+  --danger-text: #D13B30;
+  --text-main: #111317;
+  --text-sub: #747A86;
+  --border: #EEF0F5;
+  --input-bg: #F7F8FC;
 
-  /* Token Permukaan Solid Semi-Transparan Ringan GPU (Light) */
+  /* Permukaan & Latar Bersih MDTA */
+  --bg-canvas: #EBF3FE;
+  --bg-mesh-gradient: none;
+  --bg-band: #FFFFFF;
+  --bg-surface: #FFFFFF;
+  --bg-subsurface: #F5F7FB;
+  --bg-subsurface-hover: #EEF0F5;
+  --bg-header: #FFFFFF;
+  --bg-hover: rgba(17, 19, 23, 0.04);
+
+  /* Token Permukaan Solid Ringan GPU */
   --glass-card-bg: rgba(255, 255, 255, 0.96);
-  --glass-subcard-bg: rgba(255, 255, 252, 0.94);
-  --glass-subcard-hover: rgba(248, 255, 224, 0.96);
-  --glass-control-bg: rgba(255, 255, 255, 0.94);
-  --glass-input-bg: rgba(255, 255, 255, 0.96);
-  --glass-table-bg: rgba(255, 255, 255, 0.96);
-  --glass-table-head-bg: rgba(242, 254, 216, 0.96);
-  --glass-border: rgba(47, 99, 10, 0.22);
-  --glass-inner-border: rgba(47, 99, 10, 0.16);
-  --glass-card-sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.58) 0%, rgba(242, 254, 216, 0.14) 48%, rgba(160, 237, 0, 0.14) 100%);
-  --glass-grain-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.92' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.20'/%3E%3C/svg%3E");
+  --glass-subcard-bg: #F5F7FB;
+  --glass-subcard-hover: #EEF0F5;
+  --glass-control-bg: #FFFFFF;
+  --glass-input-bg: #F7F8FC;
+  --glass-table-bg: #FFFFFF;
+  --glass-table-head-bg: #FFFFFF;
+  --glass-border: #EEF0F5;
+  --glass-inner-border: #EEF0F5;
+  --glass-card-sheen: none;
+  --glass-grain-image: none;
 
-  /* Teks & Kontras Tinggi (WCAG >= 4.5:1 di atas kaca transparan & mesh lime) */
-  --text-primary: #0f1f05;
-  --text-secondary: #1d330c;
-  --text-muted: #2c4914;
+  /* Teks & Kontras Tinggi */
+  --text-primary: #111317;
+  --text-secondary: #747A86;
+  --text-muted: #9BA1AD;
 
-  /* Garis & Batas Kontrol (>= 3:1 non-teks) */
-  --border-subtle: rgba(15, 31, 5, 0.14);
-  --border-strong: rgba(15, 31, 5, 0.26);
-  --border-control: #3b5e1d;
-  --border-hover: rgba(29, 59, 8, 0.48);
+  /* Garis & Batas Kontrol */
+  --border-subtle: #EEF0F5;
+  --border-strong: #DCE0EA;
+  --border-control: #E2E6EF;
+  --border-hover: #6BA6F7;
 
-  /* Tombol Utama & Aksen Botanical Olive + Electric Lime */
-  --btn-primary-bg: #1d3b08;
-  --btn-primary-text: #ffffff;
-  --btn-primary-hover: #2a520d;
+  /* Tombol Utama & Aksen */
+  --btn-primary-bg: #181A1F;
+  --btn-primary-text: #FFFFFF;
+  --btn-primary-hover: #2A2D36;
 
-  --accent-brand: #2f630a;
-  --accent-brand-hover: #234b07;
-  --accent-brand-text: #ffffff;
-  --accent-brand-soft: #e9fdc4;
-  --accent-brand-ink: #1d3b08;
-  --accent-brand-border: #7ad90b;
-  --accent-lime: #99eb00;
+  --accent-brand: #2463B5;
+  --accent-brand-hover: #1E549B;
+  --accent-brand-text: #FFFFFF;
+  --accent-brand-soft: #E8F2FE;
+  --accent-brand-ink: #2463B5;
+  --accent-brand-border: #CCE0FF;
+  --accent-lime: #CCE0FF;
 
-  --focus-ring: #1d3b08;
+  --focus-ring: #6BA6F7;
 
   /* Status Presensi & Penilaian Semantik */
-  --status-hadir-fg: #065f46;
-  --status-hadir-bg: #ecfdf5;
-  --status-hadir-bd: #a7f3d0;
+  --status-hadir-fg: #279B59;
+  --status-hadir-bg: #DEF2E4;
+  --status-hadir-bd: #B6E3C6;
 
-  --status-izin-fg: #1e40af;
-  --status-izin-bg: #eff6ff;
-  --status-izin-bd: #bfdbfe;
+  --status-izin-fg: #2463B5;
+  --status-izin-bg: #E8F2FE;
+  --status-izin-bd: #CCE0FF;
 
-  --status-sakit-fg: #92400e;
-  --status-sakit-bg: #fffbeb;
-  --status-sakit-bd: #fde68a;
+  --status-sakit-fg: #B98916;
+  --status-sakit-bg: #FBF2D8;
+  --status-sakit-bd: #F3DF9E;
 
-  --status-alpa-fg: #991b1b;
-  --status-alpa-bg: #fef2f2;
-  --status-alpa-bd: #fecaca;
+  --status-alpa-fg: #D13B30;
+  --status-alpa-bg: #FDECEB;
+  --status-alpa-bd: #F9C6C2;
 
-  /* Modal, Sorot & Bayangan */
-  --modal-backdrop: rgba(12, 22, 4, 0.78);
-  --shadow-card:
-    0 12px 30px rgba(29, 59, 8, 0.11),
-    0 2px 8px rgba(29, 59, 8, 0.06),
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.88),
-    inset 1px 0 0 rgba(255, 255, 255, 0.56),
-    inset 0 -1px 0 rgba(47, 99, 10, 0.10);
-  --shadow-card-hover:
-    0 18px 40px rgba(29, 59, 8, 0.15),
-    0 4px 12px rgba(29, 59, 8, 0.08),
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.94),
-    inset 1px 0 0 rgba(255, 255, 255, 0.68);
-  --shadow-subcard:
-    0 4px 14px rgba(29, 59, 8, 0.07),
-    inset 0 1px 0 rgba(255, 255, 255, 0.72);
-  --shadow-modal: 0 24px 64px rgba(12, 22, 4, 0.28);
-  --spotlight-color: rgba(255, 255, 255, 0.42);
+  /* Modal & Bayangan */
+  --modal-backdrop: rgba(15, 18, 25, 0.56);
+  --shadow-card: 0 2px 10px rgba(17, 24, 39, 0.03);
+  --shadow-card-hover: 0 8px 24px rgba(17, 24, 39, 0.07);
+  --shadow-subcard: 0 1px 4px rgba(17, 24, 39, 0.03);
+  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.25);
+  --spotlight-color: rgba(204, 224, 255, 0.22);
 
   /* Skala Font, Radius & Spasi */
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-display: 'Montserrat', 'Plus Jakarta Sans', sans-serif;
-  --font-mono: 'Montserrat', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Montserrat', sans-serif;
+  --font-mono: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
-  --radius-sm: 8px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 22px;
+  --radius-xl: 26px;
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
@@ -118,99 +125,109 @@ html.light {
   --dur-base: 240ms;
   --dur-smooth: 340ms;
   --ripple-light: rgba(255, 255, 255, 0.34);
-  --ripple-dark: rgba(29, 59, 8, 0.16);
-  --focus-halo: rgba(29, 59, 8, 0.16);
+  --ripple-dark: rgba(17, 19, 23, 0.14);
+  --focus-halo: rgba(107, 166, 247, 0.20);
 }
 
 html.dark {
   color-scheme: dark;
 
-  /* Permukaan & Latar Mesh Gelap Olive + Sorot Electric Lime */
-  --bg-canvas: #0c1604;
-  --bg-mesh-gradient:
-    radial-gradient(56% 48% at 84% 10%, rgba(176, 246, 38, 0.24) 0%, rgba(153, 235, 0, 0.14) 38%, rgba(20, 36, 7, 0) 76%),
-    radial-gradient(52% 52% at 8% 48%, rgba(102, 224, 1, 0.22) 0%, rgba(127, 228, 0, 0.12) 40%, rgba(20, 36, 7, 0) 76%),
-    radial-gradient(60% 48% at 76% 90%, rgba(193, 250, 85, 0.20) 0%, rgba(160, 237, 0, 0.10) 40%, rgba(20, 36, 7, 0) 76%),
-    radial-gradient(50% 48% at 16% 12%, rgba(97, 212, 0, 0.18) 0%, rgba(12, 22, 4, 0) 72%),
-    linear-gradient(155deg, #0c1604 0%, #142407 52%, #0e1a05 100%);
-  --bg-band: rgba(13, 24, 5, 0.96);
-  --bg-surface: #122106;
-  --bg-subsurface: #1a2f09;
-  --bg-subsurface-hover: #24400e;
-  --bg-header: rgba(13, 24, 5, 0.96);
-  --bg-hover: rgba(246, 253, 230, 0.10);
+  /* Referensi Exact Tokens (Dark — True Tonal Inversion) */
+  --canvas-bg: #1A2438;
+  --shell-dark: #E8EFFA;
+  --sheet-bg: #12151E;
+  --muted-bg: #1E2433;
+  --sky-card: #172640;
+  --sky-line: #60A5FA;
+  --sky-text: #93C5FD;
+  --sky-cta: #2563EB;
+  --lavender-card: #231E38;
+  --lavender-text: #C4B5FD;
+  --mint-card: #152D23;
+  --mint-text: #6EE7B7;
+  --butter-card: #322916;
+  --butter-text: #FCD34D;
+  --cream-logo: #2A261B;
+  --danger-bg: #361A1E;
+  --danger-text: #FDA4AF;
+  --text-main: #F3F5F9;
+  --text-sub: #9CA3B4;
+  --border: #2C3448;
+  --input-bg: #161B26;
 
-  /* Token Permukaan Solid Semi-Transparan Ringan GPU (Dark) */
-  --glass-card-bg: rgba(16, 29, 7, 0.96);
-  --glass-subcard-bg: rgba(21, 38, 9, 0.94);
-  --glass-subcard-hover: rgba(30, 52, 13, 0.96);
-  --glass-control-bg: rgba(20, 36, 8, 0.94);
-  --glass-input-bg: rgba(14, 26, 6, 0.96);
-  --glass-table-bg: rgba(16, 29, 7, 0.96);
-  --glass-table-head-bg: rgba(24, 42, 10, 0.96);
-  --glass-border: rgba(176, 246, 38, 0.24);
-  --glass-inner-border: rgba(176, 246, 38, 0.16);
-  --glass-card-sheen: linear-gradient(135deg, rgba(193, 250, 85, 0.10) 0%, rgba(242, 254, 216, 0.03) 48%, rgba(127, 228, 0, 0.09) 100%);
-  --glass-grain-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.92' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.18'/%3E%3C/svg%3E");
+  /* Permukaan & Latar Dark MDTA */
+  --bg-canvas: #1A2438;
+  --bg-mesh-gradient: none;
+  --bg-band: #12151E;
+  --bg-surface: #12151E;
+  --bg-subsurface: #1E2433;
+  --bg-subsurface-hover: #283044;
+  --bg-header: #12151E;
+  --bg-hover: rgba(255, 255, 255, 0.05);
 
-  /* Teks & Kontras Tinggi Gelap (WCAG >= 4.5:1) */
-  --text-primary: #f6fde6;
-  --text-secondary: #dcf2b5;
-  --text-muted: #b7d689;
+  --glass-card-bg: #1A1F2C;
+  --glass-subcard-bg: #1E2433;
+  --glass-subcard-hover: #283044;
+  --glass-control-bg: #1E2433;
+  --glass-input-bg: #161B26;
+  --glass-table-bg: #1A1F2C;
+  --glass-table-head-bg: #1A1F2C;
+  --glass-border: #2C3448;
+  --glass-inner-border: #2C3448;
+  --glass-card-sheen: none;
+  --glass-grain-image: none;
 
-  /* Garis & Batas Kontrol Gelap (>= 3:1 non-teks) */
-  --border-subtle: rgba(220, 242, 181, 0.15);
-  --border-strong: rgba(220, 242, 181, 0.26);
-  --border-control: #8ab352;
-  --border-hover: rgba(176, 246, 38, 0.50);
+  /* Teks & Kontras Tinggi Gelap */
+  --text-primary: #F3F5F9;
+  --text-secondary: #9CA3B4;
+  --text-muted: #7D869B;
 
-  /* Tombol Utama & Aksen Electric Lime (Dark) */
-  --btn-primary-bg: #b0f626;
-  --btn-primary-text: #0e1d04;
-  --btn-primary-hover: #c7fa5e;
+  /* Garis & Batas Kontrol Gelap */
+  --border-subtle: #2C3448;
+  --border-strong: #3B4660;
+  --border-control: #3B4660;
+  --border-hover: #60A5FA;
 
-  --accent-brand: #99eb00;
-  --accent-brand-hover: #b8f53e;
-  --accent-brand-text: #0e1d04;
-  --accent-brand-soft: #1b3309;
-  --accent-brand-ink: #c1fa55;
-  --accent-brand-border: rgba(176, 246, 38, 0.36);
-  --accent-lime: #b0f626;
+  /* Tombol Utama & Aksen Dark (Inverted Pill CTA) */
+  --btn-primary-bg: #E8EFFA;
+  --btn-primary-text: #111317;
+  --btn-primary-hover: #FFFFFF;
 
-  --focus-ring: #c1fa55;
+  --accent-brand: #60A5FA;
+  --accent-brand-hover: #93C5FD;
+  --accent-brand-text: #080A0F;
+  --accent-brand-soft: #172640;
+  --accent-brand-ink: #93C5FD;
+  --accent-brand-border: #2563EB;
+  --accent-lime: #2563EB;
+
+  --focus-ring: #60A5FA;
 
   /* Status Presensi & Penilaian Semantik Gelap */
-  --status-hadir-fg: #6ee7b7;
-  --status-hadir-bg: #052e22;
-  --status-hadir-bd: #065f46;
+  --status-hadir-fg: #6EE7B7;
+  --status-hadir-bg: #152D23;
+  --status-hadir-bd: #1E4735;
 
-  --status-izin-fg: #93c5fd;
-  --status-izin-bg: #102347;
-  --status-izin-bd: #1e3a8a;
+  --status-izin-fg: #93C5FD;
+  --status-izin-bg: #172640;
+  --status-izin-bd: #243C66;
 
-  --status-sakit-fg: #fcd34d;
-  --status-sakit-bg: #332005;
-  --status-sakit-bd: #78350f;
+  --status-sakit-fg: #FCD34D;
+  --status-sakit-bg: #322916;
+  --status-sakit-bd: #4F4020;
 
-  --status-alpa-fg: #fca5a5;
-  --status-alpa-bg: #351014;
-  --status-alpa-bd: #7f1d1d;
+  --status-alpa-fg: #FDA4AF;
+  --status-alpa-bg: #361A1E;
+  --status-alpa-bd: #56262C;
 
-  /* Modal, Sorot & Bayangan Gelap */
-  --modal-backdrop: rgba(4, 8, 2, 0.86);
-  --shadow-card:
-    0 14px 36px rgba(0, 0, 0, 0.48),
-    inset 0 1px 0 rgba(176, 246, 38, 0.20),
-    inset 1px 0 0 rgba(255, 255, 255, 0.08);
-  --shadow-card-hover:
-    0 20px 46px rgba(0, 0, 0, 0.62),
-    inset 0 1px 0 rgba(176, 246, 38, 0.32);
-  --shadow-subcard:
-    0 6px 16px rgba(0, 0, 0, 0.30),
-    inset 0 1px 0 rgba(176, 246, 38, 0.14);
-  --shadow-modal: 0 28px 72px rgba(0, 0, 0, 0.88);
-  --spotlight-color: rgba(176, 246, 38, 0.10);
-  --ripple-light: rgba(14, 29, 4, 0.28);
-  --ripple-dark: rgba(193, 250, 85, 0.20);
-  --focus-halo: rgba(193, 250, 85, 0.22);
+  /* Modal & Bayangan Gelap */
+  --modal-backdrop: rgba(4, 6, 10, 0.78);
+  --shadow-card: 0 4px 18px rgba(0, 0, 0, 0.30);
+  --shadow-card-hover: 0 10px 28px rgba(0, 0, 0, 0.45);
+  --shadow-subcard: 0 2px 8px rgba(0, 0, 0, 0.24);
+  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.65);
+  --spotlight-color: rgba(96, 165, 250, 0.08);
+  --ripple-light: rgba(255, 255, 255, 0.24);
+  --ripple-dark: rgba(96, 165, 250, 0.18);
+  --focus-halo: rgba(96, 165, 250, 0.22);
 }
