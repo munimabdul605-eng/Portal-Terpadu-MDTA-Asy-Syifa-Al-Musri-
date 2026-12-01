@@ -103,8 +103,10 @@
       'Kelas 6 MDTA',
     ],
     MAPEL_OPTIONS: [
-      "Al-Qur'an Hadits",
-      'Aqidah Akhlak',
+      "Al-Qur'an",
+      'Hadits',
+      'Aqidah',
+      'Akhlak',
       'Fiqih',
       'Tarikh Islam',
       'Bahasa Arab',
