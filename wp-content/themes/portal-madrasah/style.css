@@ -1,0 +1,115 @@
+/*
+Theme Name: Portal Madrasah MDTA
+Theme URI: https://mdta-asysyifa.local/
+Author: Tim IT MDTA Asy Syifa Al Musri'
+Author URI: https://mdta-asysyifa.local/
+Description: Custom WordPress Theme untuk Portal Digital Madrasah MDTA Asy Syifa Al Musri' dengan backend MySQL ($wpdb) dan WP REST API (namespace mdta/v1) yang berjalan lokal di XAMPP + WordPress.
+Version: 1.0.0
+Requires at least: 6.0
+Tested up to: 6.7
+Requires PHP: 8.0
+License: GNU General Public License v2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+Text Domain: portal-madrasah
+*/
+
+/* Penyesuaian kompatibilitas WordPress (Admin Bar & wp_nav_menu) */
+body.admin-bar .site-header {
+  top: 32px;
+}
+
+body.admin-bar .nav-drawer {
+  top: 32px;
+  height: calc(100vh - 32px);
+  height: calc(100dvh - 32px);
+}
+
+@media screen and (max-width: 782px) {
+  body.admin-bar .site-header {
+    top: 46px;
+  }
+  body.admin-bar .nav-drawer {
+    top: 46px;
+    height: calc(100vh - 46px);
+    height: calc(100dvh - 46px);
+  }
+}
+
+.header-logo-frame .custom-logo-link {
+  display: flex;
+  width: 100%;
+  height: 100%;
+}
+
+.header-logo-frame .custom-logo-link img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+.wp-portal-nav {
+  display: inline-flex;
+  align-items: center;
+}
+
+.wp-portal-nav-list {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.wp-portal-nav-list a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 600;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+
+.wp-portal-nav-list a:hover,
+.wp-portal-nav-list a:focus-visible {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.wp-footer-nav {
+  display: inline-flex;
+  align-items: center;
+}
+
+.wp-footer-nav-list {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.wp-footer-nav-list a {
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.wp-footer-nav-list a:hover,
+.wp-footer-nav-list a:focus-visible {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
+
+@media screen and (max-width: 768px) {
+  .wp-portal-nav {
+    display: none;
+  }
+}

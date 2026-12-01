@@ -45,11 +45,14 @@
     kepsekReportMode: 'absensi',
     kepsekModeLocked: false,
     kepsekProgramFilter: '',
-    rekapHasSearched: false,
+    hideOffScheduleGurus: false,
     rekapSearchQuery: '',
     rekapProgramFilter: '',
     rekapMode: 'santri',
     rekapGuruRows: [],
+    rekapExpandedClasses: new Set(),
+    rekapExpandedInitialized: false,
+    rekapClassPages: new Map(),
     editingUserId: null,
     editingUserOriginalUsername: '',
     editingSantriId: null,
@@ -144,6 +147,24 @@
     return getOfficialClasses()
       .filter((k) => includeInactive || k.status !== 'nonaktif')
       .map((k) => k.nama_kelas);
+  }
+
+  function getStrictOfficialClasses(includeInactive) {
+    if (!Array.isArray(STATE.kelas) || STATE.kelas.length === 0) return [];
+    return STATE.kelas
+      .map(API.normalizeKelas)
+      .filter((k) => k.nama_kelas && (includeInactive || k.status !== 'nonaktif'))
+      .sort((a, b) => compareClassOrder(a.nama_kelas, b.nama_kelas));
+  }
+
+  function syncChipGroupActive(containerSelector, attrName, activeVal) {
+    const targetVal = String(activeVal || '');
+    document.querySelectorAll(`${containerSelector} .filter-chip`).forEach((chip) => {
+      const chipVal = chip.getAttribute(attrName) || '';
+      const isMatch = chipVal === targetVal;
+      chip.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+      if (chip.classList) chip.classList.toggle('is-active', isMatch);
+    });
   }
 
   function getGurusForClass(kelasName) {
@@ -259,7 +280,10 @@
       el.value = cur;
     } else if (cfg.defaultToFirst && list.length > 0 && cfg.firstLabel === undefined) {
       el.value = list[0];
+    } else {
+      el.value = cfg.firstValue || '';
     }
+    if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(el);
   }
 
   // =========================================================================
@@ -705,9 +729,18 @@
     }
   }
 
+  function guruLogStatusBadgeClass(statusText) {
+    const s = String(statusText || '').toLowerCase();
+    if (s.includes('hadir')) return 'status-hadir';
+    if (s.includes('izin') || s.includes('tugas')) return 'status-izin';
+    if (s.includes('sakit')) return 'status-sakit';
+    return 'status-alpa';
+  }
+
   function renderKepsekMonitoringGuru() {
     const container = document.getElementById('kepsek-guru-container');
     const countEl = document.getElementById('kepsek-guru-count');
+    const toggleOffBtn = document.getElementById('btn-toggle-offschedule-guru');
     const activeGurus = (STATE.users || []).filter(
       (u) => String(u.role || '').toLowerCase() === 'guru' && String(u.status_aktif || 'aktif').toLowerCase() === 'aktif'
     );
@@ -727,6 +760,7 @@
     if (!container) return;
 
     if (activeGurus.length === 0 && filteredAllLogs.length === 0) {
+      if (toggleOffBtn) toggleOffBtn.hidden = true;
       container.innerHTML = UI.renderStateBox({
         type: 'empty',
         title: 'Belum ada data guru aktif',
@@ -736,10 +770,20 @@
       return;
     }
 
-    const cards = [];
+    const wibNow =
+      typeof API.getWibDateParts === 'function'
+        ? API.getWibDateParts(new Date())
+        : { isoDate: UI.todayISO(), weekdayShort: 'Sen' };
+    const todayIso = wibNow.isoDate;
+    const todayDayShort = wibNow.weekdayShort;
+
+    const officialMap = new Map();
+    getOfficialClasses().forEach((k) => {
+      if (k && k.nama_kelas) officialMap.set(String(k.nama_kelas).trim().toLowerCase(), k);
+    });
+
     const logByGuruId = new Map();
     const logByGuruName = new Map();
-    const consumedLogs = new Set();
 
     filteredAllLogs.forEach((log) => {
       const gid = String(log.id_guru || '').trim();
@@ -760,13 +804,74 @@
       return typeof API.normalizeDriveImageUrl === 'function' ? API.normalizeDriveImageUrl(raw) : raw;
     };
 
+    const pendingCards = [];
+    const doneCards = [];
+    const offScheduleCards = [];
+
     activeGurus.forEach((g) => {
       const gid = String(g.id_user || '').trim();
       const uname = String(g.username || '').trim().toLowerCase();
       const displayName = g.nama_lengkap || g.username || 'Guru';
       const dKey = displayName.trim().toLowerCase();
       const matchedLogs = (gid && logByGuruId.get(gid)) || logByGuruName.get(dKey) || logByGuruName.get(uname) || [];
-      matchedLogs.forEach((l) => consumedLogs.add(l));
+
+      const logsByClass = new Map();
+      matchedLogs.forEach((log) => {
+        const ck = String(log.kelas || '').trim().toLowerCase();
+        if (!logsByClass.has(ck)) logsByClass.set(ck, []);
+        logsByClass.get(ck).push(log);
+      });
+
+      const matchingAmpu = (g.kelas_ampu || []).filter((clsName) => {
+        const clsLower = String(clsName || '').trim().toLowerCase();
+        if (activeKelasLower && clsLower !== activeKelasLower) return false;
+        const kat = resolveClassKategori(clsName);
+        if (progFilter && kat !== progFilter) return false;
+        return true;
+      });
+
+      // Skip guru jika filter kelas atau program aktif tetapi guru tidak mengampu dan tidak punya log cocok
+      if ((activeKelasLower || progFilter) && matchingAmpu.length === 0 && matchedLogs.length === 0) {
+        return;
+      }
+
+      const activeItems = [];
+      const offItems = [];
+      const coveredClasses = new Set();
+
+      matchingAmpu.forEach((clsName) => {
+        const clsLower = String(clsName || '').trim().toLowerCase();
+        coveredClasses.add(clsLower);
+        const clsObj = officialMap.get(clsLower) || {
+          nama_kelas: clsName,
+          kategori_program: resolveClassKategori(clsName),
+          status: 'aktif',
+        };
+        const sched =
+          typeof API.isClassScheduledOnDate === 'function'
+            ? API.isClassScheduledOnDate(clsObj, todayIso, todayDayShort)
+            : { scheduled: true, reason: 'fixed', hariLabel: 'Sen - Jum', jamMulai: '', jamSelesai: '', catatan: '' };
+        const clsLogs = logsByClass.get(clsLower) || [];
+        const katProg = clsObj.kategori_program || resolveClassKategori(clsName);
+
+        if (clsLogs.length > 0) {
+          clsLogs.forEach((log) => {
+            activeItems.push({ kelas: clsName, kategori: katProg, sched, logged: true, log });
+          });
+        } else if (sched.scheduled) {
+          activeItems.push({ kelas: clsName, kategori: katProg, sched, logged: false, log: null });
+        } else {
+          offItems.push({ kelas: clsName, kategori: katProg, sched });
+        }
+      });
+
+      matchedLogs.forEach((log) => {
+        const clsName = String(log.kelas || '').trim();
+        const clsLower = clsName.toLowerCase();
+        if (coveredClasses.has(clsLower)) return;
+        const katProg = log.kategori_program || resolveClassKategori(clsName);
+        activeItems.push({ kelas: clsName || '-', kategori: katProg, sched: null, logged: true, log });
+      });
 
       const avatarHtml =
         typeof UI.buildAvatarInnerHtml === 'function'
@@ -779,39 +884,63 @@
                 : UI.esc(initials);
             })();
 
-      if (matchedLogs.length === 0) {
-        if (activeKelas && !API.isKelasAllowed(activeKelas, g.kelas_ampu || [])) return;
-        if (progFilter) {
-          const hasProgramClass = (g.kelas_ampu || []).some((k) => resolveClassKategori(k) === progFilter);
-          if (!hasProgramClass) return;
-        }
-        cards.push(`
-          <article class="guru-monitor-card">
+      const pendingCount = activeItems.filter((it) => !it.logged).length;
+
+      if (activeItems.length === 0) {
+        const reasonSummary = offItems.length > 0
+          ? offItems
+              .map((o) => {
+                if (o.sched && o.sched.reason === 'Libur') {
+                  return `${o.kelas} (Diliburkan${o.sched.catatan ? `: ${o.sched.catatan}` : ''})`;
+                }
+                const hariTxt = (o.sched && o.sched.hariLabel) || '-';
+                return `${o.kelas} (Jadwal ${hariTxt})`;
+              })
+              .join(', ')
+          : 'Belum ada jadwal kelas pada hari ini';
+
+        offScheduleCards.push(`
+          <article class="guru-monitor-card is-off-schedule">
             <div class="guru-monitor-head">
               <div class="user-avatar-circle guru-monitor-avatar">${avatarHtml}</div>
               <div style="min-width:0;flex:1;">
                 <strong style="display:block;">${UI.esc(displayName)}</strong>
                 <div class="text-muted" style="font-size:0.78rem;">${UI.esc((g.kelas_ampu || []).join(', ') || 'Belum ada kelas ampu')}</div>
               </div>
-              <span class="status-badge status-sakit">Belum Absen</span>
+              <span class="status-badge status-neutral">Tidak Ada Jadwal Hari Ini</span>
             </div>
-            <div class="text-muted" style="font-size:0.82rem;">Belum mengirim absen mengajar dan laporan materi hari ini.</div>
+            <div class="text-muted" style="font-size:0.8rem;">${UI.esc(reasonSummary)}</div>
           </article>
         `);
         return;
       }
 
-      matchedLogs.forEach((log) => {
+      if (activeItems.length === 1 && !activeItems[0].logged) {
+        const only = activeItems[0];
+        const jamInfo = only.sched && only.sched.jamMulai && only.sched.jamSelesai
+          ? `Jadwal hari ini ${only.sched.jamMulai} - ${only.sched.jamSelesai} WIB`
+          : 'Terjadwal mengajar hari ini';
+        pendingCards.push(`
+          <article class="guru-monitor-card">
+            <div class="guru-monitor-head">
+              <div class="user-avatar-circle guru-monitor-avatar">${avatarHtml}</div>
+              <div style="min-width:0;flex:1;">
+                <strong style="display:block;">${UI.esc(displayName)}</strong>
+                <div class="text-muted" style="font-size:0.78rem;">${UI.esc(only.kelas)} · ${UI.esc(only.kategori)}</div>
+              </div>
+              <span class="status-badge status-sakit">Belum Absen</span>
+            </div>
+            <div class="text-muted" style="font-size:0.82rem;">${UI.esc(jamInfo)} · Belum mengirim absen mengajar dan laporan materi hari ini.</div>
+          </article>
+        `);
+        return;
+      }
+
+      if (activeItems.length === 1 && activeItems[0].logged) {
+        const log = activeItems[0].log;
         const isChecked = String(log.status_cek || '').toLowerCase() === 'sudah dicek';
-        const stCls =
-          log.status === 'Hadir Mengajar'
-            ? 'status-hadir'
-            : log.status === 'Izin'
-              ? 'status-izin'
-              : log.status === 'Sakit'
-                ? 'status-sakit'
-                : 'status-alpa';
-        cards.push(`
+        const stCls = guruLogStatusBadgeClass(log.status);
+        doneCards.push(`
           <article class="guru-monitor-card" data-absen-guru-id="${UI.esc(log.id_absen_guru)}">
             <div class="guru-monitor-head">
               <div class="user-avatar-circle guru-monitor-avatar">${avatarHtml}</div>
@@ -835,20 +964,113 @@
             </div>
           </article>
         `);
-      });
+        return;
+      }
+
+      // Multi-kelas terjadwal / lintas program pada hari yang sama: tampilkan status per kelas
+      const headBadgeCls = pendingCount > 0 ? 'status-sakit' : 'status-hadir';
+      const headBadgeText = pendingCount > 0 ? `Belum Absen (${pendingCount}/${activeItems.length})` : `${activeItems.length} Kelas Terabsen`;
+      const targetBucket = pendingCount > 0 ? pendingCards : doneCards;
+      const itemsHtml = activeItems
+        .map((it) => {
+          if (!it.logged) {
+            const jamTxt = it.sched && it.sched.jamMulai && it.sched.jamSelesai
+              ? `${it.sched.jamMulai} - ${it.sched.jamSelesai} WIB`
+              : 'Terjadwal hari ini';
+            return `
+              <div class="guru-class-status-item is-pending">
+                <div class="guru-class-status-top">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <strong>${UI.esc(it.kelas)}</strong>
+                    <span class="status-badge status-izin">${UI.esc(it.kategori)}</span>
+                  </div>
+                  <span class="status-badge status-sakit">Belum Absen</span>
+                </div>
+                <div class="text-muted" style="font-size:0.78rem;">${UI.esc(jamTxt)} · Belum mengirim absen &amp; materi kelas ini.</div>
+              </div>
+            `;
+          }
+          const log = it.log;
+          const isChecked = String(log.status_cek || '').toLowerCase() === 'sudah dicek';
+          const stCls = guruLogStatusBadgeClass(log.status);
+          return `
+            <div class="guru-class-status-item" data-absen-guru-id="${UI.esc(log.id_absen_guru)}">
+              <div class="guru-class-status-top">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <strong>${UI.esc(log.kelas)}</strong>
+                  <span class="status-badge status-izin">${UI.esc(it.kategori)}</span>
+                  <span class="text-muted mono-num" style="font-size:0.76rem;">Jam ${UI.esc(log.waktu_masuk || '-')}</span>
+                </div>
+                <span class="status-badge ${stCls}">${UI.esc(log.status)}</span>
+              </div>
+              <div class="guru-monitor-materi" style="padding:8px 10px;">
+                <span class="detail-label">Materi</span>
+                <p style="margin:3px 0 0;font-size:0.84rem;line-height:1.45;">${UI.esc(log.materi_diajarkan || '-')}</p>
+                ${log.keterangan ? `<p class="text-muted" style="margin:3px 0 0;font-size:0.76rem;">Keterangan: ${UI.esc(log.keterangan)}</p>` : ''}
+              </div>
+              <div class="guru-monitor-verify">
+                <input type="text" class="input-control" data-kepsek-catatan="${UI.esc(log.id_absen_guru)}" value="${UI.esc(log.catatan_kepsek || '')}" placeholder="Catatan Kepala Madrasah..." />
+                <button type="button" class="btn ${isChecked ? 'btn-secondary' : 'btn-accent'} btn-sm" data-verifikasi-guru="${UI.esc(log.id_absen_guru)}">
+                  <i data-lucide="check-check" aria-hidden="true"></i>
+                  <span>${isChecked ? 'Sudah Dicek' : 'Tandai Sudah Dicek'}</span>
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      targetBucket.push(`
+        <article class="guru-monitor-card">
+          <div class="guru-monitor-head">
+            <div class="user-avatar-circle guru-monitor-avatar">${avatarHtml}</div>
+            <div style="min-width:0;flex:1;">
+              <strong style="display:block;">${UI.esc(displayName)}</strong>
+              <div class="text-muted" style="font-size:0.78rem;">${UI.esc(activeItems.map((it) => it.kelas).join(', '))}</div>
+            </div>
+            <span class="status-badge ${headBadgeCls}">${UI.esc(headBadgeText)}</span>
+          </div>
+          <div class="guru-class-status-list">${itemsHtml}</div>
+        </article>
+      `);
     });
 
-    if (cards.length === 0) {
+    if (toggleOffBtn) {
+      const hasOff = offScheduleCards.length > 0;
+      toggleOffBtn.hidden = !hasOff;
+      if (hasOff) {
+        const isHidden = Boolean(localState.hideOffScheduleGurus);
+        toggleOffBtn.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
+        toggleOffBtn.innerHTML = `<i data-lucide="${isHidden ? 'eye' : 'eye-off'}" aria-hidden="true"></i><span>${
+          isHidden ? `Tampilkan Tanpa Jadwal (${offScheduleCards.length})` : `Sembunyikan Tanpa Jadwal (${offScheduleCards.length})`
+        }</span>`;
+        UI.refreshIcons(toggleOffBtn);
+      }
+    }
+
+    const visibleCards = pendingCards.concat(doneCards);
+    if (!localState.hideOffScheduleGurus && offScheduleCards.length > 0) {
+      if (visibleCards.length > 0) {
+        visibleCards.push(
+          `<div class="guru-offschedule-divider" style="grid-column:1 / -1;">Guru Tanpa Jadwal Mengajar Hari Ini (${offScheduleCards.length})</div>`
+        );
+      }
+      offScheduleCards.forEach((c) => visibleCards.push(c));
+    }
+
+    if (visibleCards.length === 0) {
       container.innerHTML = UI.renderStateBox({
         type: 'empty',
-        title: 'Tidak ada data guru pada filter ini',
-        message: 'Pilih program atau kelas lain, atau ubah filter tanggal untuk melihat monitoring guru.',
+        title: offScheduleCards.length > 0 ? 'Semua guru terjadwal hari ini sudah tampil' : 'Tidak ada data guru pada filter ini',
+        message: offScheduleCards.length > 0
+          ? 'Guru yang sedang tidak memiliki jadwal hari ini sedang disembunyikan.'
+          : 'Pilih program atau kelas lain untuk melihat monitoring guru.',
       });
       UI.refreshIcons(container);
       return;
     }
 
-    container.innerHTML = cards.join('');
+    container.innerHTML = visibleCards.join('');
     if (typeof UI.bindAvatarFallbacks === 'function') {
       UI.bindAvatarFallbacks(container);
     } else {
@@ -942,7 +1164,14 @@
     const container = document.getElementById('kepsek-absensi-container');
     const overviewSec = document.getElementById('kepsek-overview-section');
     const riwayatSec = document.getElementById('kepsek-riwayat-section');
+    const clearDailyBtn = document.getElementById('btn-admin-clear-presensi-harian');
     localState.absensiBlocksToday = Array.isArray(absensiBlocks) ? absensiBlocks : [];
+
+    const totalPresensi = localState.absensiBlocksToday.reduce(
+      (sum, blk) => sum + Number((blk && blk.agregat_absensi && blk.agregat_absensi.total) || 0),
+      0
+    );
+    if (clearDailyBtn) clearDailyBtn.hidden = totalPresensi <= 0;
 
     if (overviewSec) overviewSec.hidden = localState.absensiBlocksToday.length === 0;
     if (localState.absensiBlocksToday.length === 0 && riwayatSec) {
@@ -1480,7 +1709,7 @@
         }
       });
     });
-
+   
     UI.refreshIcons(tbody);
   }
 
@@ -1488,15 +1717,26 @@
     const sel = document.getElementById('kepsek-filter-kelas');
     if (!sel) return [];
     const prev = sel.value;
-    const set = new Set(getOfficialClassNames(false));
-    (Array.isArray(classesFromServer) ? classesFromServer : []).forEach((k) => {
-      if (k) set.add(k);
-    });
-    const sorted = Array.from(set).sort((a, b) => a.localeCompare(b));
+    const progFilter = localState.kepsekProgramFilter || '';
+    const officialList = getStrictOfficialClasses(false);
+    let names = [];
+    if (officialList.length > 0) {
+      names = officialList
+        .filter((k) => !progFilter || (k.kategori_program || resolveClassKategori(k.nama_kelas)) === progFilter)
+        .map((k) => k.nama_kelas);
+    } else {
+      const set = new Set(getOfficialClassNames(false));
+      (Array.isArray(classesFromServer) ? classesFromServer : []).forEach((k) => {
+        if (k) set.add(k);
+      });
+      names = Array.from(set).filter((k) => !progFilter || resolveClassKategori(k) === progFilter);
+    }
+    const sorted = Array.from(new Set(names)).sort(compareClassOrder);
     sel.innerHTML =
       '<option value="">Semua Kelas</option>' +
       sorted.map((k) => `<option value="${UI.esc(k)}">${UI.esc(k)}</option>`).join('');
-    if (prev && sorted.includes(prev)) sel.value = prev;
+    sel.value = prev && sorted.includes(prev) ? prev : '';
+    if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(sel);
     return sorted;
   }
 
@@ -1618,9 +1858,10 @@
       { Hadir: 0, Sakit: 0, Izin: 0, Alpa: 0 }
     );
     const totalToday = todayAgregat.Hadir + todayAgregat.Sakit + todayAgregat.Izin + todayAgregat.Alpa;
+    const hasKepsekFilters = Boolean(activeKelas || progFilter);
     renderDashboardStats(
-      totalToday > 0 ? todayAgregat : (abs.agregat || {}),
-      totalToday > 0 ? totalToday : (abs.agregat ? abs.agregat.total : 0)
+      totalToday > 0 || hasKepsekFilters ? todayAgregat : (abs.agregat || {}),
+      totalToday > 0 || hasKepsekFilters ? totalToday : (abs.agregat ? abs.agregat.total : 0)
     );
 
     localState.laporanPerKelas = absensiBlocksToday;
@@ -1749,6 +1990,7 @@
 
   async function loadDashboard(showToastOnDone, opts) {
     const force = Boolean((opts && opts.force) || showToastOnDone);
+    if (force && typeof API.clearResponseCache === 'function') API.clearResponseCache();
     const CACHE = root.MDTA_CACHE;
     const refreshBtn = document.getElementById('btn-refresh-dashboard');
     const riwayatTbody = document.getElementById('admin-riwayat-tbody');
@@ -1923,6 +2165,7 @@
   async function refreshUsersOnly() {
     const CACHE = root.MDTA_CACHE;
     const btn = document.getElementById('btn-refresh-users');
+    if (typeof API.clearResponseCache === 'function') API.clearResponseCache();
     UI.setButtonLoading(btn, true, 'Memuat...');
     try {
       const res = await API.getUsers();
@@ -1942,6 +2185,7 @@
   async function refreshKelasOnly() {
     const CACHE = root.MDTA_CACHE;
     const btn = document.getElementById('btn-refresh-kelas');
+    if (typeof API.clearResponseCache === 'function') API.clearResponseCache();
     UI.setButtonLoading(btn, true, 'Memuat...');
     try {
       const [kRes, uRes] = await Promise.allSettled([API.getKelas(), API.getUsers()]);
@@ -2477,8 +2721,11 @@
     if (closeSantriMapBtn) closeSantriMapBtn.addEventListener('click', closeKelasSantriModal);
     if (cancelSantriMapBtn) cancelSantriMapBtn.addEventListener('click', closeKelasSantriModal);
     if (santriMapSearch) {
+      const debouncedSantriMapSearch = UI.debounce((val) => {
+        renderKelasSantriChecklist(val);
+      }, 250);
       santriMapSearch.addEventListener('input', (e) => {
-        renderKelasSantriChecklist(e.target.value || '');
+        debouncedSantriMapSearch(e.target.value || '');
       });
     }
 
@@ -2903,23 +3150,36 @@
         applyKepsekReportMode(btn.dataset.kepsekMode || 'absensi');
       });
     });
-    document.querySelectorAll('#kepsek-program-pills .filter-chip').forEach((chip) => {
-      chip.addEventListener('click', () => {
-        localState.kepsekProgramFilter = chip.dataset.programFilter || '';
-        document.querySelectorAll('#kepsek-program-pills .filter-chip').forEach((c) => {
-          c.setAttribute('aria-pressed', c === chip ? 'true' : 'false');
-        });
+    const kepsekProgramGroup = document.getElementById('kepsek-program-pills');
+    if (kepsekProgramGroup) {
+      kepsekProgramGroup.addEventListener('click', (e) => {
+        const chip = e.target && typeof e.target.closest === 'function' ? e.target.closest('.filter-chip') : null;
+        if (!chip) return;
+        const nextProg = chip.dataset.programFilter || '';
+        localState.kepsekProgramFilter = nextProg;
+        syncChipGroupActive('#kepsek-program-pills', 'data-program-filter', nextProg);
+        syncKepsekClassFilter(STATE.rekapKepsek ? STATE.rekapKepsek.daftar_kelas : []);
         if (STATE.rekapKepsek) {
           renderKepsekBlockFromData(STATE.rekapKepsek, UI.todayISO());
         }
         renderKepsekMonitoringGuru();
       });
-    });
+    }
+    const toggleOffSchedBtn = document.getElementById('btn-toggle-offschedule-guru');
+    if (toggleOffSchedBtn) {
+      toggleOffSchedBtn.addEventListener('click', () => {
+        localState.hideOffScheduleGurus = !localState.hideOffScheduleGurus;
+        renderKepsekMonitoringGuru();
+      });
+    }
     if (refreshUsersBtn) refreshUsersBtn.addEventListener('click', refreshUsersOnly);
     if (usersSearchInput) {
-      usersSearchInput.addEventListener('input', (e) => {
-        localState.usersQuery = e.target.value || '';
+      const debouncedUsersSearch = UI.debounce((val) => {
+        localState.usersQuery = val;
         renderUsersTable();
+      }, 250);
+      usersSearchInput.addEventListener('input', (e) => {
+        debouncedUsersSearch(e.target.value || '');
       });
     }
     if (usersRoleFilter) {
@@ -2940,9 +3200,12 @@
     if (tutupDetailRekapBtn) tutupDetailRekapBtn.addEventListener('click', () => UI.closeModal('modal-detail-rekap'));
 
     if (searchInput) {
-      searchInput.addEventListener('input', (e) => {
-        localState.riwayatQuery = e.target.value || '';
+      const debouncedRiwayatSearch = UI.debounce((val) => {
+        localState.riwayatQuery = val;
         renderRiwayatTable();
+      }, 250);
+      searchInput.addEventListener('input', (e) => {
+        debouncedRiwayatSearch(e.target.value || '');
       });
     }
 
@@ -3057,17 +3320,35 @@
     return `QR-MDTA-S${stamp}`;
   }
 
+  function syncRekapClassFilterOptions() {
+    const rekapFilter = document.getElementById('rekap-kelas-filter');
+    if (!rekapFilter) return;
+    const progFilter = localState.rekapProgramFilter || '';
+    const officialList = getStrictOfficialClasses(false);
+    const baseList =
+      officialList.length > 0
+        ? officialList
+        : getOfficialClasses().filter((k) => k.status !== 'nonaktif');
+    const filteredNames = baseList
+      .filter((k) => !progFilter || (k.kategori_program || resolveClassKategori(k.nama_kelas)) === progFilter)
+      .map((k) => k.nama_kelas);
+    populateClassSelect(rekapFilter, Array.from(new Set(filteredNames)).sort(compareClassOrder), {
+      firstLabel: 'Semua Kelas',
+      firstValue: '',
+    });
+  }
+
   function syncClassFilterOptions() {
     const santriFilter = document.getElementById('santri-kelas-filter');
-    const rekapFilter = document.getElementById('rekap-kelas-filter');
     const modalSantriKelas = document.getElementById('santri-kelas');
     const bulkTargetSelect = document.getElementById('santri-bulk-target-kelas');
     const moveTargetSelect = document.getElementById('move-target-kelas');
 
-    const officialNames = getOfficialClassNames(false);
+    const strictOfficial = getStrictOfficialClasses(false).map((k) => k.nama_kelas);
+    const officialNames = strictOfficial.length > 0 ? strictOfficial : getOfficialClassNames(false);
 
     populateClassSelect(santriFilter, officialNames, { firstLabel: 'Semua Kelas', firstValue: '' });
-    populateClassSelect(rekapFilter, officialNames, { firstLabel: 'Semua Kelas', firstValue: '' });
+    syncRekapClassFilterOptions();
     populateClassSelect(modalSantriKelas, officialNames, { defaultToFirst: true });
     populateClassSelect(bulkTargetSelect, officialNames, { defaultToFirst: true });
     populateClassSelect(moveTargetSelect, officialNames, { defaultToFirst: true });
@@ -3175,8 +3456,16 @@
           <strong class="detail-value">${UI.esc(s.kelas || '-')}</strong>
         </div>
         <div class="detail-field">
+          <span class="detail-label">Jenis Kelamin</span>
+          <strong class="detail-value">${UI.esc(s.jenis_kelamin || '-')}</strong>
+        </div>
+        <div class="detail-field detail-field-full">
           <span class="detail-label">Tempat &amp; Tanggal Lahir</span>
           <strong class="detail-value">${UI.esc(ttlText || '-')}</strong>
+        </div>
+        <div class="detail-field detail-field-full">
+          <span class="detail-label">Alamat</span>
+          <strong class="detail-value">${UI.esc(s.alamat || '-')}</strong>
         </div>
         <div class="detail-field detail-field-full">
           <span class="detail-label">No. WhatsApp Orang Tua</span>
@@ -3227,19 +3516,20 @@
     UI.refreshIcons(bodyEl);
   }
 
-  function renderSantriTable() {
-    const tbody = document.getElementById('admin-santri-tbody');
-    const countEl = document.getElementById('santri-count-label');
-    if (!tbody) return;
+  const SANTRI_PAGE_SIZE = 25;
 
+  function getFilteredSantriList() {
     const q = localState.santriQuery.trim().toLowerCase();
     const kelasF = localState.santriKelasFilter;
-    const filtered = STATE.santri.filter((s) => {
+    return STATE.santri.filter((s) => {
       const matchKelas = !kelasF || API.isKelasAllowed(kelasF, API.parseKelasAmpu(s.kelas));
       const matchQ =
         !q ||
         s.nama_lengkap.toLowerCase().includes(q) ||
         (s.nama_ayah_kandung || '').toLowerCase().includes(q) ||
+        (s.jenis_kelamin || '').toLowerCase().includes(q) ||
+        (s.jk_short || '').toLowerCase() === q ||
+        (s.alamat || '').toLowerCase().includes(q) ||
         s.id_santri.toLowerCase().includes(q) ||
         (s.nis || '').toLowerCase().includes(q) ||
         (s.nik || '').toLowerCase().includes(q) ||
@@ -3251,12 +3541,86 @@
         s.qr_token.toLowerCase().includes(q);
       return matchKelas && matchQ;
     });
+  }
+
+  function exportSantriCSV() {
+    const list = getFilteredSantriList();
+    if (!list || list.length === 0) {
+      UI.toast('Belum ada data santri untuk diekspor ke CSV.', 'warn');
+      return;
+    }
+    const escapeCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const headers = [
+      'No',
+      'ID Santri',
+      'NIS',
+      'NIK',
+      'Nama Lengkap',
+      'Jenis Kelamin',
+      'Tempat Lahir',
+      'Tanggal Lahir',
+      'Nama Ayah Kandung',
+      'Alamat',
+      'Kelas',
+      'No. WA Ortu',
+      'Status',
+      'Token QR',
+    ];
+    const lines = [headers.map(escapeCsv).join(',')];
+    list.forEach((s, idx) => {
+      lines.push(
+        [
+          idx + 1,
+          s.id_santri || '',
+          s.nis || '',
+          s.nik || '',
+          s.nama_lengkap || '',
+          s.jenis_kelamin || '',
+          s.tempat_lahir || '',
+          s.tanggal_lahir || '',
+          s.nama_ayah_kandung || '',
+          s.alamat || '',
+          s.kelas || '',
+          s.no_wa_ortu || '',
+          s.status || 'aktif',
+          s.qr_token || '',
+        ]
+          .map(escapeCsv)
+          .join(',')
+      );
+    });
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const kelasSuffix = localState.santriKelasFilter
+      ? `-${localState.santriKelasFilter.replace(/[^a-zA-Z0-9]+/g, '_')}`
+      : '';
+    a.href = url;
+    a.download = `Data-Santri-MDTA${kelasSuffix}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    UI.toast(`File CSV Data Santri (${list.length} santri) berhasil diunduh.`, 'success');
+  }
+
+  function renderSantriTable() {
+    const tbody = document.getElementById('admin-santri-tbody');
+    const countEl = document.getElementById('santri-count-label');
+    const paginationEl = document.getElementById('santri-pagination');
+    if (!tbody) return;
+
+    const filtered = getFilteredSantriList();
 
     if (countEl) {
       countEl.textContent = `Menampilkan ${filtered.length} dari ${STATE.santri.length} santri`;
     }
 
     if (filtered.length === 0) {
+      if (paginationEl) {
+        paginationEl.hidden = true;
+        paginationEl.innerHTML = '';
+      }
       updateBulkSantriBar(filtered);
       tbody.innerHTML = `
         <tr class="table-state-row">
@@ -3276,10 +3640,19 @@
       return;
     }
 
-    tbody.innerHTML = filtered
+    const totalPages = Math.max(1, Math.ceil(filtered.length / SANTRI_PAGE_SIZE));
+    if (!localState.santriPage || localState.santriPage < 1) localState.santriPage = 1;
+    if (localState.santriPage > totalPages) localState.santriPage = totalPages;
+    const startIdx = (localState.santriPage - 1) * SANTRI_PAGE_SIZE;
+    const pageItems = filtered.slice(startIdx, startIdx + SANTRI_PAGE_SIZE);
+
+    tbody.innerHTML = pageItems
       .map((s) => {
         const sid = s.id_santri || s.qr_token;
         const isChecked = s.id_santri && localState.selectedSantriIds.has(s.id_santri);
+        const jkShort = s.jk_short || (s.jenis_kelamin === 'Laki-laki' ? 'L' : s.jenis_kelamin === 'Perempuan' ? 'P' : '-');
+        const jkTitle = s.jenis_kelamin || '-';
+        const alamatText = s.alamat || '-';
         return `
         <tr class="clickable-row" data-santri-row="${UI.esc(sid)}" tabindex="0">
           <td class="snt-check" data-label="Pilih">
@@ -3291,26 +3664,18 @@
               <i data-lucide="chevron-right" class="row-chevron-hint" aria-hidden="true"></i>
             </div>
           </td>
-          <td class="snt-ayah" data-label="Nama Ayah Kandung">${UI.esc(s.nama_ayah_kandung || '-')}</td>
-          <td class="snt-kelas" data-label="Kelas">${UI.esc(s.kelas || '-')}</td>
-          <td class="snt-status" data-label="Status">
-            <span class="status-badge ${s.status === 'aktif' ? 'status-hadir' : 'status-sakit'}">
-              ${s.status === 'aktif' ? 'Aktif' : UI.esc(s.status)}
-            </span>
+          <td class="snt-jk" data-label="JK" title="${UI.esc(jkTitle)}">
+            <span class="status-badge ${jkShort === 'L' ? 'status-izin' : jkShort === 'P' ? 'status-hadir' : ''}">${UI.esc(jkShort)}</span>
           </td>
+          <td class="snt-alamat" data-label="Alamat" title="${UI.esc(alamatText)}">
+            <span class="snt-alamat-text">${UI.esc(alamatText)}</span>
+          </td>
+          <td class="snt-kelas" data-label="Kelas">${UI.esc(s.kelas || '-')}</td>
           <td class="snt-actions" data-label="Aksi">
             <div class="table-actions-cell">
-              <button type="button" class="btn btn-secondary btn-sm" data-detail-santri="${UI.esc(sid)}" aria-label="Detail santri ${UI.esc(s.nama_lengkap)}">
-                <i data-lucide="eye" aria-hidden="true"></i>
-                <span>Detail</span>
-              </button>
               <button type="button" class="btn btn-secondary btn-sm" data-qr-santri="${UI.esc(sid)}">
                 <i data-lucide="qr-code" aria-hidden="true"></i>
                 <span>QR</span>
-              </button>
-              <button type="button" class="btn btn-secondary btn-icon-sm" data-edit-santri="${UI.esc(sid)}" aria-label="Edit santri ${UI.esc(s.nama_lengkap)}">
-                <i data-lucide="pencil" aria-hidden="true"></i>
-                <span class="mobile-only-btn-label">Edit</span>
               </button>
               <i data-lucide="chevron-right" class="snt-mobile-chevron" aria-hidden="true"></i>
             </div>
@@ -3319,6 +3684,19 @@
       `;
       })
       .join('');
+
+    if (paginationEl && typeof UI.renderPaginationBar === 'function') {
+      UI.renderPaginationBar(paginationEl, {
+        page: localState.santriPage,
+        pageSize: SANTRI_PAGE_SIZE,
+        totalItems: filtered.length,
+        label: 'santri',
+        onPageChange: (nextPage) => {
+          localState.santriPage = nextPage;
+          renderSantriTable();
+        },
+      });
+    }
 
     updateBulkSantriBar(filtered);
 
@@ -3351,27 +3729,11 @@
       });
     });
 
-    tbody.querySelectorAll('button[data-detail-santri]').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const s = findSantri(btn.dataset.detailSantri);
-        if (s) openSantriDetailModal(s);
-      });
-    });
-
     tbody.querySelectorAll('button[data-qr-santri]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const s = findSantri(btn.dataset.qrSantri);
         if (s) openQRModal(s);
-      });
-    });
-
-    tbody.querySelectorAll('button[data-edit-santri]').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const s = findSantri(btn.dataset.editSantri);
-        if (s) openSantriModal(s);
       });
     });
 
@@ -3391,7 +3753,7 @@
       syncClassFilterOptions();
       renderSantriTable();
     } else if (tbody) {
-      tbody.innerHTML = UI.renderSkeletonRows(5, 6);
+      tbody.innerHTML = UI.renderSkeletonRows(4, 6);
     }
 
     if (!force && (STATE.loaded.santri || STATE.loaded.bootstrap) && hasCache) {
@@ -3418,7 +3780,7 @@
       if (showToast) UI.toast(`${STATE.santri.length} data santri dimuat.`, 'success');
     } catch (err) {
       if (!hasCache && tbody) {
-        tbody.innerHTML = `<tr class="table-state-row"><td colspan="6">${UI.renderStateBox({
+        tbody.innerHTML = `<tr class="table-state-row"><td colspan="4">${UI.renderStateBox({
           type: 'error',
           title: 'Gagal memuat database santri',
           message: err.message,
@@ -3455,6 +3817,7 @@
   async function refreshUsersOnly() {
     const CACHE = root.MDTA_CACHE;
     const btn = document.getElementById('btn-refresh-users');
+    if (typeof API.clearResponseCache === 'function') API.clearResponseCache();
     UI.setButtonLoading(btn, true, 'Memuat...');
     try {
       const res = await API.getUsers();
@@ -3474,6 +3837,7 @@
   async function refreshKelasOnly() {
     const CACHE = root.MDTA_CACHE;
     const btn = document.getElementById('btn-refresh-kelas');
+    if (typeof API.clearResponseCache === 'function') API.clearResponseCache();
     UI.setButtonLoading(btn, true, 'Memuat...');
     try {
       const [kRes, uRes] = await Promise.allSettled([API.getKelas(), API.getUsers()]);
@@ -3524,11 +3888,18 @@
     const nikEl = document.getElementById('santri-nik');
     const tmpEl = document.getElementById('santri-tempat-lahir');
     const tglEl = document.getElementById('santri-tanggal-lahir');
+    const jkEl = document.getElementById('santri-jenis-kelamin');
+    const alamatEl = document.getElementById('santri-alamat');
     if (ayahEl) ayahEl.value = santri ? (santri.nama_ayah_kandung || '') : '';
     if (nisEl) nisEl.value = santri ? (santri.nis || '') : '';
     if (nikEl) nikEl.value = santri ? (santri.nik || '') : '';
     if (tmpEl) tmpEl.value = santri ? (santri.tempat_lahir || '') : '';
     if (tglEl) tglEl.value = santri ? API.normalizeISODate(santri.tanggal_lahir || '') : '';
+    if (jkEl) {
+      jkEl.value = santri ? (santri.jenis_kelamin || '') : '';
+      if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(jkEl);
+    }
+    if (alamatEl) alamatEl.value = santri ? (santri.alamat || '') : '';
     document.getElementById('santri-hp').value = santri ? (santri.no_wa_ortu || '') : '';
     document.getElementById('santri-qr-token').value =
       santri && santri.qr_token ? santri.qr_token : '';
@@ -3946,38 +4317,25 @@
     const printQrBtn = document.getElementById('btn-print-qr-card');
 
     if (searchInput) {
-      searchInput.addEventListener('input', (e) => {
-        localState.santriQuery = e.target.value || '';
+      const debouncedSantriSearch = UI.debounce((val) => {
+        localState.santriQuery = val;
+        localState.santriPage = 1;
         renderSantriTable();
+      }, 250);
+      searchInput.addEventListener('input', (e) => {
+        debouncedSantriSearch(e.target.value || '');
       });
     }
     if (kelasSelect) {
       kelasSelect.addEventListener('change', (e) => {
         localState.santriKelasFilter = e.target.value || '';
+        localState.santriPage = 1;
         renderSantriTable();
       });
     }
     if (selectAllEl) {
       selectAllEl.addEventListener('change', () => {
-        const q = localState.santriQuery.trim().toLowerCase();
-        const kelasF = localState.santriKelasFilter;
-        const visible = STATE.santri.filter((s) => {
-          const matchKelas = !kelasF || API.isKelasAllowed(kelasF, API.parseKelasAmpu(s.kelas));
-          const matchQ =
-            !q ||
-            s.nama_lengkap.toLowerCase().includes(q) ||
-            (s.nama_ayah_kandung || '').toLowerCase().includes(q) ||
-            s.id_santri.toLowerCase().includes(q) ||
-            (s.nis || '').toLowerCase().includes(q) ||
-            (s.nik || '').toLowerCase().includes(q) ||
-            (s.tempat_lahir || '').toLowerCase().includes(q) ||
-            (s.tanggal_lahir || '').toLowerCase().includes(q) ||
-            (s.ttl || '').toLowerCase().includes(q) ||
-            s.kelas.toLowerCase().includes(q) ||
-            s.no_wa_ortu.toLowerCase().includes(q) ||
-            s.qr_token.toLowerCase().includes(q);
-          return matchKelas && matchQ;
-        });
+        const visible = getFilteredSantriList();
         visible.forEach((s) => {
           if (!s.id_santri) return;
           if (selectAllEl.checked) localState.selectedSantriIds.add(s.id_santri);
@@ -4038,7 +4396,14 @@
       });
     }
 
-    if (refreshBtn) refreshBtn.addEventListener('click', () => loadSantri(true, { force: true }));
+    const exportSantriCsvBtn = document.getElementById('btn-export-santri-csv');
+    if (exportSantriCsvBtn) exportSantriCsvBtn.addEventListener('click', exportSantriCSV);
+    if (refreshBtn) {
+      refreshBtn.addEventListener('click', () => {
+        if (typeof API.clearResponseCache === 'function') API.clearResponseCache();
+        loadSantri(true, { force: true });
+      });
+    }
     if (addBtn) addBtn.addEventListener('click', () => openSantriModal(null));
     if (closeSantriBtn) closeSantriBtn.addEventListener('click', closeSantriModal);
     if (cancelSantriBtn) cancelSantriBtn.addEventListener('click', closeSantriModal);
@@ -4060,6 +4425,8 @@
         const nik = (document.getElementById('santri-nik')?.value || '').replace(/\s+/g, '').trim();
         const tempatLahir = (document.getElementById('santri-tempat-lahir')?.value || '').trim();
         const tanggalLahir = (document.getElementById('santri-tanggal-lahir')?.value || '').trim();
+        const jenisKelamin = (document.getElementById('santri-jenis-kelamin')?.value || '').trim();
+        const alamat = (document.getElementById('santri-alamat')?.value || '').trim();
         const kelas = document.getElementById('santri-kelas').value.trim();
         const noWaOrtu = document.getElementById('santri-hp').value.trim();
         const qrToken = document.getElementById('santri-qr-token').value.trim();
@@ -4083,6 +4450,8 @@
           id_santri: idSantri,
           nama_lengkap: namaLengkap,
           nama_ayah_kandung: namaAyahKandung,
+          jenis_kelamin: jenisKelamin,
+          alamat,
           nis,
           nik,
           tempat_lahir: tempatLahir,
@@ -4197,41 +4566,6 @@
         totalAlpa,
         avgPct,
       };
-    });
-  }
-
-  function renderRekapSubtabs() {
-    const bar = document.getElementById('rekap-kelas-subtabs');
-    const kelasSelect = document.getElementById('rekap-kelas-filter');
-    if (!bar) return;
-
-    const activeKelas = kelasSelect ? kelasSelect.value : '';
-    const searchedRows = getFilteredRekapRows('');
-    const allGroups = groupRekapByClass(searchedRows);
-    const nameSet = new Set(getOfficialClassNames(false));
-    allGroups.forEach((g) => nameSet.add(g.kelas));
-    const names = Array.from(nameSet).sort(compareClassOrder);
-
-    const buttons = [
-      `<button type="button" class="kelas-subtab" data-rekap-subtab="" aria-pressed="${!activeKelas ? 'true' : 'false'}">Semua Kelas (${searchedRows.length} santri)</button>`,
-    ];
-    names.forEach((k) => {
-      const grp = allGroups.find((g) => g.kelas.toLowerCase() === k.toLowerCase());
-      const cnt = grp ? grp.rows.length : 0;
-      const pressed = activeKelas && activeKelas.toLowerCase() === k.toLowerCase();
-      buttons.push(
-        `<button type="button" class="kelas-subtab" data-rekap-subtab="${UI.esc(k)}" aria-pressed="${pressed ? 'true' : 'false'}">${UI.esc(k)} (${cnt})</button>`
-      );
-    });
-
-    bar.innerHTML = buttons.join('');
-    bar.querySelectorAll('button[data-rekap-subtab]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (kelasSelect) {
-          kelasSelect.value = btn.dataset.rekapSubtab || '';
-          renderRekapTable();
-        }
-      });
     });
   }
 
@@ -4352,34 +4686,41 @@
     UI.refreshIcons(bodyEl);
   }
 
+  function updateRekapResetVisibility() {
+    const resetWrap = document.getElementById('rekap-reset-wrap');
+    const resetBtn = document.getElementById('btn-reset-rekap');
+    const kelasVal = (document.getElementById('rekap-kelas-filter')?.value || '').trim();
+    const searchVal = (localState.rekapSearchQuery || '').trim();
+    const shouldShow = Boolean(kelasVal || searchVal);
+    if (resetWrap) resetWrap.hidden = !shouldShow;
+    if (resetBtn) resetBtn.hidden = !shouldShow;
+  }
+
+  function closeRekapExportMenu() {
+    const btn = document.getElementById('btn-rekap-export-menu');
+    const menu = document.getElementById('rekap-export-menu');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+    if (menu) menu.hidden = true;
+  }
+
+  function syncRekapSearchContextUI() {
+    const lbl = document.getElementById('rekap-search-label');
+    const inp = document.getElementById('rekap-search-input');
+    const isGuru = localState.rekapMode === 'guru';
+    if (lbl) lbl.textContent = isGuru ? 'Cari Guru' : 'Cari Santri';
+    if (inp) {
+      inp.placeholder = isGuru ? 'Ketik nama guru atau materi...' : 'Ketik nama atau ID santri...';
+    }
+  }
+
   function renderRekapTable() {
     const container = document.getElementById('admin-rekap-grouped-container');
     const periodEl = document.getElementById('rekap-period-label');
-    const subtabsBar = document.getElementById('rekap-kelas-subtabs');
     const actionsWrap = document.getElementById('rekap-toolbar-actions');
-    const resetBtn = document.getElementById('btn-reset-rekap');
     if (!container) return;
 
-    if (!localState.rekapHasSearched) {
-      if (subtabsBar) {
-        subtabsBar.hidden = true;
-        subtabsBar.innerHTML = '';
-      }
-      if (actionsWrap) actionsWrap.hidden = true;
-      if (resetBtn) resetBtn.hidden = true;
-      if (periodEl) {
-        periodEl.textContent = 'Gunakan pencarian atau filter di bawah untuk menampilkan rekap presensi bulanan.';
-      }
-      container.innerHTML = UI.renderStateBox({
-        type: 'empty',
-        title: 'Belum ada pencarian atau filter diterapkan',
-        message: 'Pilih bulan, tahun, kelas, atau ketik nama santri, lalu klik "Tampilkan Rekap".',
-      });
-      UI.refreshIcons(container);
-      return;
-    }
-
-    if (resetBtn) resetBtn.hidden = false;
+    updateRekapResetVisibility();
+    syncRekapSearchContextUI();
 
     const bulan = Number(document.getElementById('rekap-bulan').value) || 1;
     const tahun = Number(document.getElementById('rekap-tahun').value) || new Date().getFullYear();
@@ -4387,11 +4728,9 @@
     const rows = getFilteredRekapRows();
     const grouped = groupRekapByClass(rows);
 
-    if (actionsWrap) actionsWrap.hidden = rows.length === 0;
-    if (subtabsBar) {
-      subtabsBar.hidden = STATE.rekap.length === 0;
-      if (!subtabsBar.hidden) renderRekapSubtabs();
-      else subtabsBar.innerHTML = '';
+    if (actionsWrap) {
+      actionsWrap.hidden = rows.length === 0;
+      if (rows.length === 0) closeRekapExportMenu();
     }
 
     if (periodEl) {
@@ -4412,15 +4751,49 @@
       return;
     }
 
+    const REKAP_PAGE_SIZE = 25;
+    const hasSearchQuery = Boolean((localState.rekapSearchQuery || '').trim());
+    const kelasKeys = grouped.map((g) => g.kelas);
+    if (!localState.rekapExpandedInitialized || (localState.rekapExpandedClasses.size === 0 && kelasKeys.length > 0)) {
+      localState.rekapExpandedClasses = new Set(kelasKeys.length > 0 ? [kelasKeys[0]] : []);
+      localState.rekapExpandedInitialized = true;
+    } else {
+      const validSet = new Set(kelasKeys);
+      const stillOpen = [];
+      localState.rekapExpandedClasses.forEach((k) => {
+        if (validSet.has(k)) stillOpen.push(k);
+      });
+      if (stillOpen.length === 0 && kelasKeys.length > 0) {
+        stillOpen.push(kelasKeys[0]);
+      }
+      localState.rekapExpandedClasses = new Set(stillOpen);
+    }
+
     container.innerHTML = grouped
-      .map(
-        (grp) => `
-        <article class="rekap-kelas-card">
-          <div class="rekap-kelas-header">
+      .map((grp, grpIdx) => {
+        const isExpanded =
+          grouped.length === 1 || hasSearchQuery || localState.rekapExpandedClasses.has(grp.kelas);
+        const totalRows = grp.rows.length;
+        const totalPages = Math.max(1, Math.ceil(totalRows / REKAP_PAGE_SIZE));
+        let curPage = Number(localState.rekapClassPages.get(grp.kelas)) || 1;
+        if (curPage > totalPages) curPage = totalPages;
+        if (curPage < 1) curPage = 1;
+        localState.rekapClassPages.set(grp.kelas, curPage);
+        const startIdx = (curPage - 1) * REKAP_PAGE_SIZE;
+        const visibleRows = isExpanded ? grp.rows.slice(startIdx, startIdx + REKAP_PAGE_SIZE) : [];
+
+        return `
+        <article class="rekap-kelas-card${isExpanded ? ' is-open' : ''}" data-rekap-card-kelas="${UI.esc(grp.kelas)}">
+          <button
+            type="button"
+            class="rekap-kelas-header rekap-accordion-btn"
+            data-rekap-toggle="${UI.esc(grp.kelas)}"
+            aria-expanded="${isExpanded ? 'true' : 'false'}"
+          >
             <div class="kelas-header-main">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <h3 class="heading-md">${UI.esc(grp.kelas)}</h3>
-                <span class="status-badge status-izin mono-num">${grp.rows.length} santri</span>
+                <span class="status-badge status-izin mono-num">${totalRows} santri</span>
                 <span class="status-badge mono-num ${grp.avgPct >= 80 ? 'status-hadir' : grp.avgPct >= 60 ? 'status-sakit' : 'status-alpa'}">
                   Kehadiran: ${grp.avgPct}%
                 </span>
@@ -4431,57 +4804,92 @@
                 <span class="text-muted">· H: ${grp.totalHadir} · S: ${grp.totalSakit} · I: ${grp.totalIzin} · A: ${grp.totalAlpa}</span>
               </div>
             </div>
-            <div class="toolbar-actions kelas-header-actions">
-              <button type="button" class="btn btn-secondary btn-sm" data-export-rekap-kelas="${UI.esc(grp.kelas)}">
-                <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
-                <span>CSV Kelas</span>
-              </button>
-              <button type="button" class="btn btn-secondary btn-sm" data-print-rekap-kelas="${UI.esc(grp.kelas)}">
-                <i data-lucide="printer" aria-hidden="true"></i>
-                <span>Cetak PDF Kelas</span>
-              </button>
-            </div>
-          </div>
+            <span class="rekap-accordion-chevron" aria-hidden="true">
+              <i data-lucide="${isExpanded ? 'chevron-up' : 'chevron-down'}"></i>
+            </span>
+          </button>
 
-          <div class="table-scroll mobile-cards-wrap">
-            <table class="data-table mobile-cards-table mobile-cards-rekap">
-              <thead>
-                <tr>
-                  <th style="width:48px;">No</th>
-                  <th>Nama Santri</th>
-                  <th>Kelas</th>
-                  <th>Kehadiran</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${grp.rows
-            .map(
-              (r, idx) => `
-                  <tr class="clickable-row" data-rekap-kelas="${UI.esc(grp.kelas)}" data-rekap-idx="${idx}" tabindex="0">
-                    <td class="mono-num rkp-no" data-label="No">${idx + 1}</td>
-                    <td class="rkp-nama" data-label="Nama Santri">
-                      <div class="row-primary-with-hint">
-                        <strong>${UI.esc(r.nama_lengkap)}</strong>
-                        <i data-lucide="chevron-right" class="row-chevron-hint" aria-hidden="true"></i>
-                      </div>
-                    </td>
-                    <td class="rkp-kelas" data-label="Kelas">${UI.esc(r.kelas)}</td>
-                    <td class="rkp-pct" data-label="Kehadiran">
-                      <span class="status-badge mono-num ${r.persentase >= 80 ? 'status-hadir' : r.persentase >= 60 ? 'status-sakit' : 'status-alpa'}">
-                        ${r.persentase}%
-                      </span>
-                    </td>
+          <div class="rekap-accordion-body"${isExpanded ? '' : ' hidden'}>
+            ${
+              isExpanded
+                ? `
+            <div class="table-scroll mobile-cards-wrap">
+              <table class="data-table mobile-cards-table mobile-cards-rekap">
+                <thead>
+                  <tr>
+                    <th style="width:48px;">No</th>
+                    <th>Nama Santri</th>
+                    <th>Kelas</th>
+                    <th>Kehadiran</th>
                   </tr>
-                `
-            )
-            .join('')}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  ${visibleRows
+                    .map((r, i) => {
+                      const realIdx = startIdx + i;
+                      return `
+                    <tr class="clickable-row" data-rekap-kelas="${UI.esc(grp.kelas)}" data-rekap-idx="${realIdx}" tabindex="0">
+                      <td class="mono-num rkp-no" data-label="No">${realIdx + 1}</td>
+                      <td class="rkp-nama" data-label="Nama Santri">
+                        <div class="row-primary-with-hint">
+                          <strong>${UI.esc(r.nama_lengkap)}</strong>
+                          <i data-lucide="chevron-right" class="row-chevron-hint" aria-hidden="true"></i>
+                        </div>
+                      </td>
+                      <td class="rkp-kelas" data-label="Kelas">${UI.esc(r.kelas)}</td>
+                      <td class="rkp-pct" data-label="Kehadiran">
+                        <span class="status-badge mono-num ${r.persentase >= 80 ? 'status-hadir' : r.persentase >= 60 ? 'status-sakit' : 'status-alpa'}">
+                          ${r.persentase}%
+                        </span>
+                      </td>
+                    </tr>
+                  `;
+                    })
+                    .join('')}
+                </tbody>
+              </table>
+            </div>
+            <div class="table-pagination" data-rekap-pagination="${UI.esc(grp.kelas)}" data-rekap-grp-idx="${grpIdx}" hidden></div>
+            `
+                : ''
+            }
           </div>
         </article>
-      `
-      )
+      `;
+      })
       .join('');
+
+    container.querySelectorAll('button[data-rekap-toggle]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const kelasKey = btn.dataset.rekapToggle || '';
+        if (!kelasKey) return;
+        if (localState.rekapExpandedClasses.has(kelasKey)) {
+          localState.rekapExpandedClasses.delete(kelasKey);
+        } else {
+          localState.rekapExpandedClasses.add(kelasKey);
+        }
+        renderRekapTable();
+      });
+    });
+
+    container.querySelectorAll('[data-rekap-pagination]').forEach((pagEl) => {
+      const kelasKey = pagEl.dataset.rekapPagination || '';
+      const grp = grouped.find((g) => g.kelas === kelasKey);
+      if (!grp || grp.rows.length <= REKAP_PAGE_SIZE) return;
+      const curPage = Number(localState.rekapClassPages.get(kelasKey)) || 1;
+      if (typeof UI.renderPaginationBar === 'function') {
+        UI.renderPaginationBar(pagEl, {
+          page: curPage,
+          pageSize: REKAP_PAGE_SIZE,
+          totalItems: grp.rows.length,
+          itemLabel: 'santri',
+          onPageChange: (nextPage) => {
+            localState.rekapClassPages.set(kelasKey, nextPage);
+            renderRekapTable();
+          },
+        });
+      }
+    });
 
     container.querySelectorAll('tr[data-rekap-kelas]').forEach((tr) => {
       const openRow = () => {
@@ -4501,27 +4909,19 @@
       });
     });
 
-    container.querySelectorAll('button[data-export-rekap-kelas]').forEach((btn) => {
-      btn.addEventListener('click', () => exportRekapCSV(btn.dataset.exportRekapKelas));
-    });
-
-    container.querySelectorAll('button[data-print-rekap-kelas]').forEach((btn) => {
-      btn.addEventListener('click', () => printRekapPDF(btn.dataset.printRekapKelas));
-    });
-
     if (typeof UI.bindAvatarFallbacks === 'function') UI.bindAvatarFallbacks(container);
     UI.refreshIcons(container);
   }
 
   async function loadRekapLaporan(showToast, opts) {
     const force = Boolean((opts && opts.force) || showToast);
+    if (force && typeof API.clearResponseCache === 'function') API.clearResponseCache();
     const CACHE = root.MDTA_CACHE;
     const container = document.getElementById('admin-rekap-grouped-container');
-    const fetchBtn = document.getElementById('btn-fetch-rekap');
     const bulan = document.getElementById('rekap-bulan').value;
     const tahun = document.getElementById('rekap-tahun').value;
 
-    localState.rekapHasSearched = true;
+    updateRekapResetVisibility();
 
     if (CACHE && STATE.rekap.length === 0) {
       const c = CACHE.read('rekap');
@@ -4541,16 +4941,17 @@
       renderRekapTable();
       if (!force && STATE.loaded.rekap) return;
     } else if (container) {
+      const actionsWrap = document.getElementById('rekap-toolbar-actions');
+      if (actionsWrap) {
+        actionsWrap.hidden = true;
+        closeRekapExportMenu();
+      }
       container.innerHTML = UI.renderStateBox({
         type: 'loading',
         title: 'Memuat Rekap Laporan Bulanan',
         message: 'Mengambil rekap presensi santri dan mengelompokkan per kelas...',
       });
       UI.refreshIcons(container);
-    }
-
-    if (force || !hasCache) {
-      UI.setButtonLoading(fetchBtn, true, 'Memuat...');
     }
 
     try {
@@ -4567,6 +4968,11 @@
     } catch (err) {
       if (!hasCache) {
         STATE.rekap = [];
+        const actionsWrap = document.getElementById('rekap-toolbar-actions');
+        if (actionsWrap) {
+          actionsWrap.hidden = true;
+          closeRekapExportMenu();
+        }
         if (container) {
           container.innerHTML = UI.renderStateBox({
             type: 'error',
@@ -4581,13 +4987,12 @@
         }
       }
       if (force || !hasCache) UI.toast(err.message, 'error');
-    } finally {
-      UI.setButtonLoading(fetchBtn, false);
     }
   }
 
   function exportRekapCSV(onlyKelas) {
-    const rows = getFilteredRekapRows(onlyKelas);
+    const selectedKelas = onlyKelas !== undefined ? onlyKelas : (document.getElementById('rekap-kelas-filter')?.value || '');
+    const rows = getFilteredRekapRows(selectedKelas);
     if (rows.length === 0) {
       UI.toast('Belum ada data rekap untuk diekspor ke CSV.', 'warn');
       return;
@@ -4641,21 +5046,23 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    const suffix = onlyKelas ? `-${onlyKelas.replace(/[^a-zA-Z0-9]+/g, '-')}` : '';
-    a.download = `Rekap-Presensi-MDTA${suffix}-${bulanNama}-${tahun}.csv`;
+    const progSuffix = localState.rekapProgramFilter ? `-${localState.rekapProgramFilter}` : '';
+    const kelasSuffix = selectedKelas ? `-${selectedKelas.replace(/[^a-zA-Z0-9]+/g, '-')}` : '';
+    a.download = `Rekap-Presensi-MDTA${progSuffix}${kelasSuffix}-${bulanNama}-${tahun}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    UI.toast(`File CSV Rekap ${onlyKelas ? `${onlyKelas} ` : ''}${bulanNama} ${tahun} berhasil diunduh.`, 'success');
+    UI.toast(`File CSV Rekap ${selectedKelas ? `${selectedKelas} ` : ''}${bulanNama} ${tahun} berhasil diunduh.`, 'success');
   }
 
   function printRekapPDF(onlyKelas) {
     const printContainer = document.getElementById('rekap-print-pages');
     if (!printContainer) return;
 
+    const selectedKelas = onlyKelas !== undefined ? onlyKelas : (document.getElementById('rekap-kelas-filter')?.value || '');
     const bulan = Number(document.getElementById('rekap-bulan').value) || 1;
     const tahun = document.getElementById('rekap-tahun').value;
     const bulanNama = CONFIG.MONTH_NAMES[bulan - 1] || String(bulan);
-    const rows = getFilteredRekapRows(onlyKelas);
+    const rows = getFilteredRekapRows(selectedKelas);
     const grouped = groupRekapByClass(rows);
 
     if (grouped.length === 0) {
@@ -4787,13 +5194,476 @@
     return dataUri.includes(',') ? dataUri.split(',')[1] : dataUri;
   }
 
+  function getFilteredRekapGuruRows() {
+    const progF = localState.rekapProgramFilter || '';
+    const kelasF = (document.getElementById('rekap-kelas-filter')?.value || '').trim().toLowerCase();
+    const q = (localState.rekapSearchQuery || '').trim().toLowerCase();
+    return (localState.rekapGuruRows || [])
+      .filter((r) => {
+        const rProg = r.kategori_program || resolveClassKategori(r.kelas);
+        if (progF && rProg !== progF) return false;
+        if (kelasF && String(r.kelas || '').trim().toLowerCase() !== kelasF) return false;
+        if (!q) return true;
+        return (
+          String(r.nama_guru || '').toLowerCase().includes(q) ||
+          String(r.kelas || '').toLowerCase().includes(q) ||
+          String(r.materi_diajarkan || '').toLowerCase().includes(q) ||
+          String(r.status || '').toLowerCase().includes(q)
+        );
+      })
+      .slice()
+      .sort((a, b) => {
+        const dCmp = String(a.tanggal || '').localeCompare(String(b.tanggal || ''));
+        if (dCmp !== 0) return dCmp;
+        const tCmp = String(a.waktu_masuk || '').localeCompare(String(b.waktu_masuk || ''));
+        if (tCmp !== 0) return tCmp;
+        return String(a.nama_guru || '').localeCompare(String(b.nama_guru || ''), 'id');
+      });
+  }
+
+  function aggregateRekapGuruSummary(rows) {
+    const byGuru = new Map();
+    (Array.isArray(rows) ? rows : []).forEach((r) => {
+      const idPart = String(r.id_guru || '').trim();
+      const namePart = String(r.nama_guru || 'Guru').trim();
+      const key = idPart ? `ID:${idPart.toLowerCase()}` : `NM:${namePart.toLowerCase()}`;
+      if (!byGuru.has(key)) {
+        byGuru.set(key, {
+          nama_guru: namePart,
+          kelasMap: new Set(),
+          hadir: 0,
+          izin: 0,
+          sakit: 0,
+          tugasLuar: 0,
+          totalSesi: 0,
+        });
+      }
+      const g = byGuru.get(key);
+      if (r.kelas) {
+        const kat = r.kategori_program || resolveClassKategori(r.kelas);
+        g.kelasMap.add(`${r.kelas} (${kat})`);
+      }
+      const s = String(r.status || '').toLowerCase();
+      if (s.includes('hadir')) g.hadir += 1;
+      else if (s.includes('izin')) g.izin += 1;
+      else if (s.includes('sakit')) g.sakit += 1;
+      else if (s.includes('tugas')) g.tugasLuar += 1;
+      g.totalSesi += 1;
+    });
+
+    return Array.from(byGuru.values())
+      .map((g) => {
+        const persentase = g.totalSesi > 0 ? Math.round((g.hadir / g.totalSesi) * 1000) / 10 : 0;
+        return {
+          nama_guru: g.nama_guru,
+          kelasProgramText: Array.from(g.kelasMap).join(', ') || '-',
+          hadir: g.hadir,
+          izin: g.izin,
+          sakit: g.sakit,
+          tugasLuar: g.tugasLuar,
+          totalSesi: g.totalSesi,
+          persentase,
+        };
+      })
+      .sort((a, b) => a.nama_guru.localeCompare(b.nama_guru, 'id'));
+  }
+
+  function renderRekapGuruTable() {
+    const guruCont = document.getElementById('admin-rekap-guru-container');
+    const periodEl = document.getElementById('rekap-period-label');
+    const actionsWrap = document.getElementById('rekap-toolbar-actions');
+    const bulanSelect = document.getElementById('rekap-bulan');
+    const tahunInput = document.getElementById('rekap-tahun');
+    if (!guruCont) return;
+
+    updateRekapResetVisibility();
+    syncRekapSearchContextUI();
+
+    const bulan = Number(bulanSelect ? bulanSelect.value : 1) || 1;
+    const tahun = tahunInput ? tahunInput.value : new Date().getFullYear();
+    const bulanNama = CONFIG.MONTH_NAMES[bulan - 1] || String(bulan);
+    const rows = getFilteredRekapGuruRows();
+    const summaryList = aggregateRekapGuruSummary(rows);
+
+    if (actionsWrap) {
+      actionsWrap.hidden = rows.length === 0;
+      if (rows.length === 0) closeRekapExportMenu();
+    }
+    if (periodEl) {
+      periodEl.textContent = `Rekap Kehadiran & Materi Guru · Periode: ${bulanNama} ${tahun} (${summaryList.length} guru, ${rows.length} sesi)`;
+    }
+
+    if (rows.length === 0) {
+      guruCont.innerHTML = UI.renderStateBox({
+        type: 'empty',
+        title: 'Belum ada rekap kehadiran guru',
+        message: 'Tidak ditemukan catatan absen & materi guru untuk periode dan filter yang dipilih.',
+      });
+      UI.refreshIcons(guruCont);
+      return;
+    }
+
+    const summaryRowsHtml = summaryList
+      .map((s) => {
+        const pctCls = s.persentase >= 80 ? 'status-hadir' : s.persentase >= 60 ? 'status-sakit' : 'status-alpa';
+        return `
+          <tr>
+            <td class="mc-primary" data-label="Nama Guru"><strong>${UI.esc(s.nama_guru)}</strong></td>
+            <td data-label="Kelas &amp; Program">${UI.esc(s.kelasProgramText)}</td>
+            <td class="mono-num" data-label="Hadir">${s.hadir}</td>
+            <td class="mono-num" data-label="Izin">${s.izin}</td>
+            <td class="mono-num" data-label="Sakit">${s.sakit}</td>
+            <td class="mono-num" data-label="Tugas Luar">${s.tugasLuar}</td>
+            <td class="mono-num" data-label="Total Sesi"><strong>${s.totalSesi}</strong></td>
+            <td class="mc-status" data-label="Kehadiran (%)"><span class="status-badge mono-num ${pctCls}">${s.persentase}%</span></td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    const journalRowsHtml = rows
+      .map((r) => {
+        const cekText = `${r.status_cek || 'Belum Dicek'}${r.catatan_kepsek ? ` · ${r.catatan_kepsek}` : ''}`;
+        return `
+          <tr>
+            <td class="mono-num" data-label="Tanggal &amp; Jam">${UI.esc(r.tanggal || '-')} <span class="text-muted">${UI.esc(r.waktu_masuk || '')}</span></td>
+            <td class="mc-primary" data-label="Nama Guru"><strong>${UI.esc(r.nama_guru || '-')}</strong></td>
+            <td data-label="Kelas &amp; Program">${UI.esc(r.kelas || '-')} <span class="status-badge status-izin">${UI.esc(r.kategori_program || resolveClassKategori(r.kelas))}</span></td>
+            <td class="mc-status" data-label="Status"><span class="status-badge ${guruLogStatusBadgeClass(r.status)}">${UI.esc(r.status || '-')}</span></td>
+            <td data-label="Materi Diajarkan">${UI.esc(r.materi_diajarkan || '-')}</td>
+            <td data-label="Keterangan">${UI.esc(r.keterangan || '-')}</td>
+            <td data-label="Cek &amp; Catatan Kepsek">${UI.esc(cekText)}</td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    guruCont.innerHTML = `
+      <section class="sub-surface stack-gap rekap-guru-section-card" style="gap:10px;">
+        <div class="section-toolbar" style="margin-bottom:0;">
+          <h3 class="heading-md">Ringkasan Kehadiran Per Guru</h3>
+          <span class="status-badge status-izin mono-num">${summaryList.length} guru</span>
+        </div>
+        <div class="table-scroll mobile-cards-wrap">
+          <table class="data-table mobile-cards-table mobile-cards-generic">
+            <thead>
+              <tr>
+                <th>Nama Guru</th>
+                <th>Kelas &amp; Program</th>
+                <th>Hadir</th>
+                <th>Izin</th>
+                <th>Sakit</th>
+                <th>Tugas Luar</th>
+                <th>Total Sesi</th>
+                <th>Kehadiran (%)</th>
+              </tr>
+            </thead>
+            <tbody>${summaryRowsHtml}</tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sub-surface stack-gap rekap-guru-section-card" style="gap:10px;">
+        <div class="section-toolbar" style="margin-bottom:0;">
+          <h3 class="heading-md">Jurnal Riwayat Materi Harian</h3>
+          <span class="status-badge status-hadir mono-num">${rows.length} sesi tercatat</span>
+        </div>
+        <div class="table-scroll mobile-cards-wrap">
+          <table class="data-table mobile-cards-table mobile-cards-generic">
+            <thead>
+              <tr>
+                <th>Tanggal &amp; Jam</th>
+                <th>Nama Guru</th>
+                <th>Kelas &amp; Program</th>
+                <th>Status</th>
+                <th>Materi Diajarkan</th>
+                <th>Keterangan</th>
+                <th>Cek &amp; Catatan Kepsek</th>
+              </tr>
+            </thead>
+            <tbody>${journalRowsHtml}</tbody>
+          </table>
+        </div>
+      </section>
+    `;
+    UI.refreshIcons(guruCont);
+  }
+
+  async function loadRekapGuru(showToastMsg) {
+    const guruCont = document.getElementById('admin-rekap-guru-container');
+    const actionsWrap = document.getElementById('rekap-toolbar-actions');
+    const bulanSelect = document.getElementById('rekap-bulan');
+    const tahunInput = document.getElementById('rekap-tahun');
+    const bulan = bulanSelect ? bulanSelect.value : String(new Date().getMonth() + 1);
+    const tahun = tahunInput ? tahunInput.value : String(new Date().getFullYear());
+    if (!guruCont) return;
+    updateRekapResetVisibility();
+    syncRekapSearchContextUI();
+    if (actionsWrap) {
+      actionsWrap.hidden = true;
+      closeRekapExportMenu();
+    }
+
+    guruCont.innerHTML = UI.renderStateBox({ type: 'loading', title: 'Memuat rekap kehadiran guru...' });
+    UI.refreshIcons(guruCont);
+    try {
+      const res = await API.getMonitoringGuru({ bulan, tahun });
+      const d = (res && res.data) || res || {};
+      localState.rekapGuruRows = Array.isArray(d.absensi_guru) ? d.absensi_guru : [];
+      renderRekapGuruTable();
+      if (showToastMsg) {
+        const bNama = CONFIG.MONTH_NAMES[Number(bulan) - 1] || String(bulan);
+        UI.toast(`Rekap kehadiran guru ${bNama} ${tahun} dimuat.`, 'success');
+      }
+    } catch (err) {
+      if (actionsWrap) {
+        actionsWrap.hidden = true;
+        closeRekapExportMenu();
+      }
+      guruCont.innerHTML = UI.renderStateBox({ type: 'error', title: 'Gagal memuat rekap guru', message: err.message });
+      UI.refreshIcons(guruCont);
+      if (showToastMsg) UI.toast(err.message, 'error');
+    }
+  }
+
+  function exportRekapGuruCSV() {
+    const rows = getFilteredRekapGuruRows();
+    if (rows.length === 0) {
+      UI.toast('Belum ada data rekap guru untuk diekspor ke CSV.', 'warn');
+      return;
+    }
+    const summaryList = aggregateRekapGuruSummary(rows);
+    const bulan = Number(document.getElementById('rekap-bulan')?.value || 1) || 1;
+    const tahun = document.getElementById('rekap-tahun')?.value || new Date().getFullYear();
+    const bulanNama = CONFIG.MONTH_NAMES[bulan - 1] || String(bulan);
+    const escapeCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+
+    const lines = [];
+    lines.push([`RINGKASAN KEHADIRAN PER GURU (${bulanNama} ${tahun})`].map(escapeCsv).join(','));
+    lines.push(['No', 'Nama Guru', 'Kelas & Program', 'Hadir', 'Izin', 'Sakit', 'Tugas Luar', 'Total Sesi', 'Kehadiran (%)'].map(escapeCsv).join(','));
+    summaryList.forEach((s, idx) => {
+      lines.push([
+        idx + 1,
+        s.nama_guru,
+        s.kelasProgramText,
+        s.hadir,
+        s.izin,
+        s.sakit,
+        s.tugasLuar,
+        s.totalSesi,
+        `${s.persentase}%`,
+      ].map(escapeCsv).join(','));
+    });
+
+    lines.push('');
+    lines.push([`JURNAL RIWAYAT MATERI HARIAN (${bulanNama} ${tahun})`].map(escapeCsv).join(','));
+    lines.push(['No', 'Tanggal', 'Jam Masuk', 'Nama Guru', 'Kelas', 'Program', 'Status', 'Materi Diajarkan', 'Keterangan', 'Cek Kepsek', 'Catatan Kepsek'].map(escapeCsv).join(','));
+    rows.forEach((r, idx) => {
+      lines.push([
+        idx + 1,
+        r.tanggal || '-',
+        r.waktu_masuk || '-',
+        r.nama_guru || '-',
+        r.kelas || '-',
+        r.kategori_program || resolveClassKategori(r.kelas),
+        r.status || '-',
+        r.materi_diajarkan || '-',
+        r.keterangan || '-',
+        r.status_cek || 'Belum Dicek',
+        r.catatan_kepsek || '-',
+      ].map(escapeCsv).join(','));
+    });
+
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const progSuffix = localState.rekapProgramFilter ? `-${localState.rekapProgramFilter}` : '';
+    const kelasVal = (document.getElementById('rekap-kelas-filter')?.value || '').trim();
+    const kelasSuffix = kelasVal ? `-${kelasVal.replace(/[^a-zA-Z0-9]+/g, '-')}` : '';
+    a.download = `Rekap-Kehadiran-Guru-MDTA${progSuffix}${kelasSuffix}-${bulanNama}-${tahun}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    UI.toast(`File CSV Rekap Guru ${bulanNama} ${tahun} berhasil diunduh.`, 'success');
+  }
+
+  function printRekapGuruPDF() {
+    const printContainer = document.getElementById('rekap-print-pages');
+    if (!printContainer) return;
+    const rows = getFilteredRekapGuruRows();
+    if (rows.length === 0) {
+      UI.toast('Belum ada data rekap guru untuk dicetak.', 'warn');
+      return;
+    }
+    const summaryList = aggregateRekapGuruSummary(rows);
+    const bulan = Number(document.getElementById('rekap-bulan')?.value || 1) || 1;
+    const tahun = document.getElementById('rekap-tahun')?.value || new Date().getFullYear();
+    const bulanNama = CONFIG.MONTH_NAMES[bulan - 1] || String(bulan);
+
+    printContainer.innerHTML = `
+      <div class="print-class-page">
+        <div class="print-kop">
+          <div>
+            <h2 class="print-kop-title">${UI.esc(CONFIG.INSTITUTION_NAME)}</h2>
+            <p class="print-kop-sub">Rekap Kehadiran &amp; Jurnal Materi Mengajar Guru (${UI.esc(CONFIG.INSTITUTION_LOCATION)})</p>
+            <p class="print-kop-sub">Periode: <strong>${UI.esc(bulanNama)} ${UI.esc(tahun)}</strong> | ${summaryList.length} Guru | ${rows.length} Sesi</p>
+          </div>
+        </div>
+
+        <h3 style="margin:10px 0 6px;font-size:11pt;">1. Ringkasan Kehadiran Per Guru</h3>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width:32px;">No</th>
+              <th>Nama Guru</th>
+              <th>Kelas &amp; Program</th>
+              <th>Hadir</th>
+              <th>Izin</th>
+              <th>Sakit</th>
+              <th>Tugas Luar</th>
+              <th>Total Sesi</th>
+              <th>Kehadiran</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${summaryList.map((s, idx) => `
+              <tr>
+                <td>${idx + 1}</td>
+                <td><strong>${UI.esc(s.nama_guru)}</strong></td>
+                <td>${UI.esc(s.kelasProgramText)}</td>
+                <td>${s.hadir}</td>
+                <td>${s.izin}</td>
+                <td>${s.sakit}</td>
+                <td>${s.tugasLuar}</td>
+                <td>${s.totalSesi}</td>
+                <td>${s.persentase}%</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+
+        <h3 style="margin:14px 0 6px;font-size:11pt;">2. Jurnal Riwayat Materi Harian</h3>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width:32px;">No</th>
+              <th>Tanggal &amp; Jam</th>
+              <th>Nama Guru</th>
+              <th>Kelas &amp; Program</th>
+              <th>Status</th>
+              <th>Materi Diajarkan</th>
+              <th>Keterangan</th>
+              <th>Cek Kepsek</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map((r, idx) => `
+              <tr>
+                <td>${idx + 1}</td>
+                <td>${UI.esc(r.tanggal || '-')} ${UI.esc(r.waktu_masuk || '')}</td>
+                <td><strong>${UI.esc(r.nama_guru || '-')}</strong></td>
+                <td>${UI.esc(r.kelas || '-')} (${UI.esc(r.kategori_program || resolveClassKategori(r.kelas))})</td>
+                <td>${UI.esc(r.status || '-')}</td>
+                <td>${UI.esc(r.materi_diajarkan || '-')}</td>
+                <td>${UI.esc(r.keterangan || '-')}</td>
+                <td>${UI.esc(r.status_cek || 'Belum Dicek')}${r.catatan_kepsek ? ` (${UI.esc(r.catatan_kepsek)})` : ''}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+        <div class="print-signatures">
+          <div class="print-sign-box">
+            <div>${UI.esc(CONFIG.INSTITUTION_LOCATION)}</div>
+            <div>Kepala Madrasah MDTA</div>
+            <div class="print-sign-space"></div>
+            <div><strong>( ____________________ )</strong></div>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.classList.add('printing-rekap');
+    window.print();
+    setTimeout(() => document.body.classList.remove('printing-rekap'), 300);
+  }
+
+  function generateRekapGuruPDFBase64(bulanNama, tahun) {
+    if (!root.jspdf || typeof root.jspdf.jsPDF !== 'function') {
+      throw new Error('Library jsPDF belum termuat. Gunakan opsi unggah berkas PDF dari perangkat Anda.');
+    }
+    const rows = getFilteredRekapGuruRows();
+    const summaryList = aggregateRekapGuruSummary(rows);
+    const doc = new root.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const drawHeader = (subTitle) => {
+      doc.setFontSize(14);
+      doc.text(CONFIG.INSTITUTION_NAME, 14, 18);
+      doc.setFontSize(11);
+      doc.text(`Rekap Kehadiran & Materi Guru: ${bulanNama} ${tahun}`, 14, 25);
+      doc.setFontSize(9);
+      doc.text(`${subTitle} | Dicetak: ${UI.formatDateShort(new Date())}`, 14, 31);
+      return 40;
+    };
+
+    let y = drawHeader('1. Ringkasan Kehadiran Per Guru');
+    doc.text('Nama Guru', 14, y);
+    doc.text('Kelas & Program', 60, y);
+    doc.text('H', 128, y);
+    doc.text('I', 138, y);
+    doc.text('S', 148, y);
+    doc.text('TL', 158, y);
+    doc.text('Sesi', 170, y);
+    doc.text('%', 184, y);
+    doc.line(14, y + 2, 196, y + 2);
+    y += 8;
+
+    summaryList.forEach((s) => {
+      if (y > 275) {
+        doc.addPage();
+        y = drawHeader('1. Ringkasan Kehadiran Per Guru (Lanjutan)');
+      }
+      doc.text(String(s.nama_guru).slice(0, 22), 14, y);
+      doc.text(String(s.kelasProgramText).slice(0, 32), 60, y);
+      doc.text(String(s.hadir), 128, y);
+      doc.text(String(s.izin), 138, y);
+      doc.text(String(s.sakit), 148, y);
+      doc.text(String(s.tugasLuar), 158, y);
+      doc.text(String(s.totalSesi), 170, y);
+      doc.text(`${s.persentase}%`, 184, y);
+      y += 7;
+    });
+
+    doc.addPage();
+    y = drawHeader('2. Jurnal Riwayat Materi Harian');
+    doc.text('Tanggal', 14, y);
+    doc.text('Nama Guru', 40, y);
+    doc.text('Kelas', 78, y);
+    doc.text('Status', 104, y);
+    doc.text('Materi', 132, y);
+    doc.line(14, y + 2, 196, y + 2);
+    y += 8;
+    rows.forEach((r) => {
+      if (y > 275) {
+        doc.addPage();
+        y = drawHeader('2. Jurnal Riwayat Materi Harian (Lanjutan)');
+      }
+      doc.text(String(r.tanggal || '-').slice(0, 10), 14, y);
+      doc.text(String(r.nama_guru || '-').slice(0, 18), 40, y);
+      doc.text(String(r.kelas || '-').slice(0, 13), 78, y);
+      doc.text(String(r.status || '-').slice(0, 13), 104, y);
+      doc.text(String(r.materi_diajarkan || '-').slice(0, 32), 132, y);
+      y += 7;
+    });
+    const dataUri = doc.output('datauristring');
+    return dataUri.includes(',') ? dataUri.split(',')[1] : dataUri;
+  }
+
   function bindRekapEvents() {
     const bulanSelect = document.getElementById('rekap-bulan');
     const tahunInput = document.getElementById('rekap-tahun');
     const kelasSelect = document.getElementById('rekap-kelas-filter');
     const searchInput = document.getElementById('rekap-search-input');
     const resetBtn = document.getElementById('btn-reset-rekap');
-    const fetchBtn = document.getElementById('btn-fetch-rekap');
+    const exportMenuBtn = document.getElementById('btn-rekap-export-menu');
+    const exportMenu = document.getElementById('rekap-export-menu');
     const csvBtn = document.getElementById('btn-export-rekap-csv');
     const printBtn = document.getElementById('btn-print-rekap-pdf');
     const openUploadBtn = document.getElementById('btn-open-upload-pdf');
@@ -4807,6 +5677,7 @@
     const now = new Date();
     if (bulanSelect) bulanSelect.value = String(now.getMonth() + 1);
     if (tahunInput) tahunInput.value = String(now.getFullYear());
+    if (bulanSelect && typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(bulanSelect);
 
     let searchDebounce = null;
     function isCurrentRekapLoaded() {
@@ -4820,269 +5691,41 @@
       );
     }
 
-    function getFilteredRekapGuruRows() {
-      const progF = localState.rekapProgramFilter || '';
-      const kelasF = (kelasSelect ? kelasSelect.value : '') || '';
-      const q = (localState.rekapSearchQuery || '').trim().toLowerCase();
-      return (localState.rekapGuruRows || []).filter((r) => {
-        const rProg = r.kategori_program || resolveClassKategori(r.kelas);
-        if (progF && rProg !== progF) return false;
-        if (kelasF && String(r.kelas || '').trim().toLowerCase() !== kelasF.trim().toLowerCase()) return false;
-        if (!q) return true;
-        return (
-          String(r.nama_guru || '').toLowerCase().includes(q) ||
-          String(r.kelas || '').toLowerCase().includes(q) ||
-          String(r.materi_diajarkan || '').toLowerCase().includes(q) ||
-          String(r.status || '').toLowerCase().includes(q)
-        );
-      });
-    }
-
-    function guruStatusBadgeClass(st) {
-      const s = String(st || '').toLowerCase();
-      if (s.includes('hadir')) return 'status-hadir';
-      if (s.includes('izin') || s.includes('tugas')) return 'status-izin';
-      if (s.includes('sakit')) return 'status-sakit';
-      return 'status-alpa';
-    }
-
-    function renderRekapGuruTable() {
-      const guruCont = document.getElementById('admin-rekap-guru-container');
-      const periodEl = document.getElementById('rekap-period-label');
-      const subtabsBar = document.getElementById('rekap-kelas-subtabs');
-      const actionsWrap = document.getElementById('rekap-toolbar-actions');
-      if (subtabsBar) subtabsBar.hidden = true;
-      if (!guruCont) return;
-
-      const bulan = Number(bulanSelect ? bulanSelect.value : 1) || 1;
-      const tahun = (tahunInput ? tahunInput.value : new Date().getFullYear());
-      const bulanNama = CONFIG.MONTH_NAMES[bulan - 1] || String(bulan);
-      const rows = getFilteredRekapGuruRows();
-
-      if (actionsWrap) actionsWrap.hidden = rows.length === 0;
-      if (periodEl) {
-        periodEl.textContent = `Rekap Kehadiran & Materi Guru · Periode: ${bulanNama} ${tahun} (${rows.length} catatan)`;
-      }
-
-      if (rows.length === 0) {
-        guruCont.innerHTML = UI.renderStateBox({
-          type: 'empty',
-          title: 'Belum ada rekap kehadiran guru',
-          message: 'Tidak ditemukan catatan absen & materi guru untuk periode dan filter yang dipilih.',
-        });
-        UI.refreshIcons(guruCont);
-        return;
-      }
-      guruCont.innerHTML = `
-        <div class="table-scroll mobile-cards-wrap">
-          <table class="data-table mobile-cards-table mobile-cards-generic">
-            <thead>
-              <tr>
-                <th>Tanggal</th>
-                <th>Nama Guru</th>
-                <th>Kelas &amp; Program</th>
-                <th>Status</th>
-                <th>Materi Diajarkan</th>
-                <th>Cek Kepsek</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${rows
-                .map(
-                  (r) => `
-                <tr>
-                  <td class="mono-num" data-label="Tanggal">${UI.esc(r.tanggal)} <span class="text-muted">${UI.esc(r.waktu_masuk || '')}</span></td>
-                  <td class="mc-primary" data-label="Nama Guru"><strong>${UI.esc(r.nama_guru)}</strong></td>
-                  <td data-label="Kelas &amp; Program">${UI.esc(r.kelas)} <span class="status-badge status-izin">${UI.esc(r.kategori_program || resolveClassKategori(r.kelas))}</span></td>
-                  <td class="mc-status" data-label="Status"><span class="status-badge ${guruStatusBadgeClass(r.status)}">${UI.esc(r.status)}</span></td>
-                  <td data-label="Materi">${UI.esc(r.materi_diajarkan || '-')}</td>
-                  <td data-label="Cek Kepsek">${UI.esc(r.status_cek || 'Belum Dicek')}${r.catatan_kepsek ? ` · ${UI.esc(r.catatan_kepsek)}` : ''}</td>
-                </tr>`
-                )
-                .join('')}
-            </tbody>
-          </table>
-        </div>
-      `;
-    }
-
-    async function loadRekapGuru(showToastMsg) {
-      const guruCont = document.getElementById('admin-rekap-guru-container');
-      const bulan = bulanSelect ? bulanSelect.value : String(new Date().getMonth() + 1);
-      const tahun = tahunInput ? tahunInput.value : String(new Date().getFullYear());
-      if (!guruCont) return;
-      guruCont.innerHTML = UI.renderStateBox({ type: 'loading', title: 'Memuat rekap kehadiran guru...' });
-      UI.refreshIcons(guruCont);
-      try {
-        const res = await API.getMonitoringGuru({ bulan, tahun });
-        const d = (res && res.data) || res || {};
-        localState.rekapGuruRows = Array.isArray(d.absensi_guru) ? d.absensi_guru : [];
-        renderRekapGuruTable();
-        if (showToastMsg) {
-          const bNama = CONFIG.MONTH_NAMES[Number(bulan) - 1] || String(bulan);
-          UI.toast(`Rekap kehadiran guru ${bNama} ${tahun} dimuat.`, 'success');
+    if (exportMenuBtn && exportMenu) {
+      exportMenuBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = !exportMenu.hidden;
+        if (isOpen) {
+          closeRekapExportMenu();
+        } else {
+          exportMenu.hidden = false;
+          exportMenuBtn.setAttribute('aria-expanded', 'true');
         }
-      } catch (err) {
-        guruCont.innerHTML = UI.renderStateBox({ type: 'error', title: 'Gagal memuat rekap guru', message: err.message });
-        UI.refreshIcons(guruCont);
-        if (showToastMsg) UI.toast(err.message, 'error');
-      }
-    }
-
-    function exportRekapGuruCSV() {
-      const rows = getFilteredRekapGuruRows();
-      if (rows.length === 0) {
-        UI.toast('Belum ada data rekap guru untuk diekspor ke CSV.', 'warn');
-        return;
-      }
-      const bulan = Number(bulanSelect ? bulanSelect.value : 1) || 1;
-      const tahun = tahunInput ? tahunInput.value : new Date().getFullYear();
-      const bulanNama = CONFIG.MONTH_NAMES[bulan - 1] || String(bulan);
-      const escapeCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const headers = ['No', 'Tanggal', 'Jam Masuk', 'Nama Guru', 'Kelas', 'Program', 'Status', 'Materi Diajarkan', 'Keterangan', 'Cek Kepsek', 'Catatan Kepsek'];
-      const lines = [headers.map(escapeCsv).join(',')];
-      rows.forEach((r, idx) => {
-        lines.push([
-          idx + 1,
-          r.tanggal || '-',
-          r.waktu_masuk || '-',
-          r.nama_guru || '-',
-          r.kelas || '-',
-          r.kategori_program || resolveClassKategori(r.kelas),
-          r.status || '-',
-          r.materi_diajarkan || '-',
-          r.keterangan || '-',
-          r.status_cek || 'Belum Dicek',
-          r.catatan_kepsek || '-',
-        ].map(escapeCsv).join(','));
       });
-      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `Rekap-Kehadiran-Guru-MDTA-${bulanNama}-${tahun}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-      UI.toast(`File CSV Rekap Guru ${bulanNama} ${tahun} berhasil diunduh.`, 'success');
-    }
-
-    function printRekapGuruPDF() {
-      const printContainer = document.getElementById('rekap-print-pages');
-      if (!printContainer) return;
-      const rows = getFilteredRekapGuruRows();
-      if (rows.length === 0) {
-        UI.toast('Belum ada data rekap guru untuk dicetak.', 'warn');
-        return;
-      }
-      const bulan = Number(bulanSelect ? bulanSelect.value : 1) || 1;
-      const tahun = tahunInput ? tahunInput.value : new Date().getFullYear();
-      const bulanNama = CONFIG.MONTH_NAMES[bulan - 1] || String(bulan);
-
-      printContainer.innerHTML = `
-        <div class="print-class-page">
-          <div class="print-kop">
-            <div>
-              <h2 class="print-kop-title">${UI.esc(CONFIG.INSTITUTION_NAME)}</h2>
-              <p class="print-kop-sub">Rekap Kehadiran &amp; Materi Mengajar Guru (${UI.esc(CONFIG.INSTITUTION_LOCATION)})</p>
-              <p class="print-kop-sub">Periode: <strong>${UI.esc(bulanNama)} ${UI.esc(tahun)}</strong> | Total Catatan: ${rows.length}</p>
-            </div>
-          </div>
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th style="width:36px;">No</th>
-                <th>Tanggal</th>
-                <th>Nama Guru</th>
-                <th>Kelas</th>
-                <th>Status</th>
-                <th>Materi Diajarkan</th>
-                <th>Status Cek</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${rows.map((r, idx) => `
-                <tr>
-                  <td>${idx + 1}</td>
-                  <td>${UI.esc(r.tanggal)} ${UI.esc(r.waktu_masuk || '')}</td>
-                  <td><strong>${UI.esc(r.nama_guru)}</strong></td>
-                  <td>${UI.esc(r.kelas)} (${UI.esc(r.kategori_program || resolveClassKategori(r.kelas))})</td>
-                  <td>${UI.esc(r.status)}</td>
-                  <td>${UI.esc(r.materi_diajarkan || '-')}</td>
-                  <td>${UI.esc(r.status_cek || 'Belum Dicek')}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-          <div class="print-signatures">
-            <div class="print-sign-box">
-              <div>${UI.esc(CONFIG.INSTITUTION_LOCATION)}</div>
-              <div>Kepala Madrasah MDTA</div>
-              <div class="print-sign-space"></div>
-              <div><strong>( ____________________ )</strong></div>
-            </div>
-          </div>
-        </div>
-      `;
-      document.body.classList.add('printing-rekap');
-      window.print();
-      setTimeout(() => document.body.classList.remove('printing-rekap'), 300);
-    }
-
-    function generateRekapGuruPDFBase64(bulanNama, tahun) {
-      if (!root.jspdf || typeof root.jspdf.jsPDF !== 'function') {
-        throw new Error('Library jsPDF belum termuat. Gunakan opsi unggah berkas PDF dari perangkat Anda.');
-      }
-      const rows = getFilteredRekapGuruRows();
-      const doc = new root.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-      const drawHeader = () => {
-        doc.setFontSize(14);
-        doc.text(CONFIG.INSTITUTION_NAME, 14, 18);
-        doc.setFontSize(11);
-        doc.text(`Rekap Kehadiran & Materi Guru: ${bulanNama} ${tahun}`, 14, 25);
-        doc.setFontSize(9);
-        doc.text(`Dicetak: ${UI.formatDateShort(new Date())}`, 14, 31);
-        const y = 40;
-        doc.text('No', 14, y);
-        doc.text('Tanggal', 23, y);
-        doc.text('Nama Guru', 48, y);
-        doc.text('Kelas', 86, y);
-        doc.text('Status', 112, y);
-        doc.text('Materi', 140, y);
-        doc.line(14, y + 2, 196, y + 2);
-        return y + 8;
-      };
-      let y = drawHeader();
-      rows.forEach((r, idx) => {
-        if (y > 275) {
-          doc.addPage();
-          y = drawHeader();
+      document.addEventListener('click', (e) => {
+        if (exportMenu.hidden) return;
+        const drop = exportMenuBtn.parentElement;
+        if (drop && e.target && typeof drop.contains === 'function' && drop.contains(e.target)) return;
+        closeRekapExportMenu();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !exportMenu.hidden) {
+          closeRekapExportMenu();
+          if (typeof exportMenuBtn.focus === 'function') exportMenuBtn.focus();
         }
-        doc.text(String(idx + 1), 14, y);
-        doc.text(String(r.tanggal || '-').slice(0, 10), 23, y);
-        doc.text(String(r.nama_guru || '-').slice(0, 18), 48, y);
-        doc.text(String(r.kelas || '-').slice(0, 13), 86, y);
-        doc.text(String(r.status || '-').slice(0, 14), 112, y);
-        doc.text(String(r.materi_diajarkan || '-').slice(0, 28), 140, y);
-        y += 7;
       });
-      const dataUri = doc.output('datauristring');
-      return dataUri.includes(',') ? dataUri.split(',')[1] : dataUri;
     }
 
     if (kelasSelect) {
       kelasSelect.addEventListener('change', () => {
+        updateRekapResetVisibility();
         if (localState.rekapMode === 'guru') {
           renderRekapGuruTable();
           return;
         }
-        if (kelasSelect.value) {
-          localState.rekapHasSearched = true;
-          if (!isCurrentRekapLoaded()) {
-            loadRekapLaporan(false);
-            return;
-          }
-        }
-        if (localState.rekapHasSearched) {
+        if (!isCurrentRekapLoaded()) {
+          loadRekapLaporan(false);
+        } else {
           renderRekapTable();
         }
       });
@@ -5092,55 +5735,62 @@
       btn.addEventListener('click', () => {
         const nextMode = btn.dataset.rekapMode === 'guru' ? 'guru' : 'santri';
         localState.rekapMode = nextMode;
+        closeRekapExportMenu();
         document.querySelectorAll('#rekap-mode-tabs .report-mode-btn').forEach((b) => {
           b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
         });
+        syncRekapSearchContextUI();
+        updateRekapResetVisibility();
         const santriCont = document.getElementById('admin-rekap-grouped-container');
         const guruCont = document.getElementById('admin-rekap-guru-container');
-        const subtabsBar = document.getElementById('rekap-kelas-subtabs');
-        const actionsWrap = document.getElementById('rekap-toolbar-actions');
         if (santriCont) santriCont.hidden = nextMode !== 'santri';
         if (guruCont) guruCont.hidden = nextMode !== 'guru';
         if (nextMode === 'guru') {
-          if (subtabsBar) subtabsBar.hidden = true;
-          if (actionsWrap) actionsWrap.hidden = true;
           loadRekapGuru(false);
         } else {
-          renderRekapTable();
+          loadRekapLaporan(false);
         }
       });
     });
 
-    document.querySelectorAll('#rekap-program-pills .filter-chip').forEach((chip) => {
-      chip.addEventListener('click', () => {
-        localState.rekapProgramFilter = chip.dataset.rekapProgram || '';
-        document.querySelectorAll('#rekap-program-pills .filter-chip').forEach((c) => {
-          c.setAttribute('aria-pressed', c === chip ? 'true' : 'false');
-        });
-        if (localState.rekapMode === 'guru') renderRekapGuruTable();
-        else if (localState.rekapHasSearched) renderRekapTable();
+    const rekapProgramGroup = document.getElementById('rekap-program-pills');
+    if (rekapProgramGroup) {
+      rekapProgramGroup.addEventListener('click', (e) => {
+        const chip = e.target && typeof e.target.closest === 'function' ? e.target.closest('.filter-chip') : null;
+        if (!chip) return;
+        const nextProg = chip.dataset.rekapProgram || '';
+        localState.rekapProgramFilter = nextProg;
+        syncChipGroupActive('#rekap-program-pills', 'data-rekap-program', nextProg);
+        syncRekapClassFilterOptions();
+        updateRekapResetVisibility();
+        if (localState.rekapMode === 'guru') {
+          renderRekapGuruTable();
+        } else if (!isCurrentRekapLoaded()) {
+          loadRekapLaporan(false);
+        } else {
+          renderRekapTable();
+        }
       });
-    });
+    }
 
     if (searchInput) {
       searchInput.addEventListener('input', (e) => {
         const val = e.target.value || '';
         localState.rekapSearchQuery = val;
+        localState.rekapClassPages.clear();
+        updateRekapResetVisibility();
         if (searchDebounce) clearTimeout(searchDebounce);
-        if (localState.rekapMode === 'guru') {
-          renderRekapGuruTable();
-          return;
-        }
-        if (val.trim()) {
-          localState.rekapHasSearched = true;
-          if (!isCurrentRekapLoaded()) {
-            searchDebounce = setTimeout(() => loadRekapLaporan(false), 260);
+        searchDebounce = setTimeout(() => {
+          if (localState.rekapMode === 'guru') {
+            renderRekapGuruTable();
             return;
           }
-        }
-        if (localState.rekapHasSearched) {
+          if (!isCurrentRekapLoaded()) {
+            loadRekapLaporan(false);
+            return;
+          }
           renderRekapTable();
-        }
+        }, 250);
       });
       searchInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
@@ -5157,7 +5807,7 @@
         el.addEventListener('change', () => {
           if (localState.rekapMode === 'guru') {
             loadRekapGuru(false);
-          } else if (localState.rekapHasSearched) {
+          } else {
             loadRekapLaporan(false);
           }
         });
@@ -5167,32 +5817,28 @@
     if (resetBtn) {
       resetBtn.addEventListener('click', () => {
         if (searchDebounce) clearTimeout(searchDebounce);
-        localState.rekapHasSearched = false;
         localState.rekapSearchQuery = '';
         if (searchInput) searchInput.value = '';
-        if (kelasSelect) kelasSelect.value = '';
-        const dNow = new Date();
-        if (bulanSelect) bulanSelect.value = String(dNow.getMonth() + 1);
-        if (tahunInput) tahunInput.value = String(dNow.getFullYear());
-        if (localState.rekapMode === 'guru') loadRekapGuru(false);
+        if (kelasSelect) {
+          kelasSelect.value = '';
+          if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(kelasSelect);
+        }
+        updateRekapResetVisibility();
+        if (localState.rekapMode === 'guru') renderRekapGuruTable();
         else renderRekapTable();
       });
     }
 
-    if (fetchBtn) {
-      fetchBtn.addEventListener('click', () => {
-        if (localState.rekapMode === 'guru') loadRekapGuru(true);
-        else loadRekapLaporan(true);
-      });
-    }
     if (csvBtn) {
       csvBtn.addEventListener('click', () => {
+        closeRekapExportMenu();
         if (localState.rekapMode === 'guru') exportRekapGuruCSV();
         else exportRekapCSV();
       });
     }
     if (printBtn) {
       printBtn.addEventListener('click', () => {
+        closeRekapExportMenu();
         if (localState.rekapMode === 'guru') printRekapGuruPDF();
         else printRekapPDF();
       });
@@ -5200,6 +5846,7 @@
 
     if (openUploadBtn) {
       openUploadBtn.addEventListener('click', () => {
+        closeRekapExportMenu();
         const bulan = Number(bulanSelect.value) || 1;
         const tahun = tahunInput.value;
         const bulanNama = CONFIG.MONTH_NAMES[bulan - 1] || String(bulan);
@@ -5315,9 +5962,6 @@
     const raportPanel = document.getElementById('admin-panel-raport');
     if (uasPanel) uasPanel.hidden = true;
     if (raportPanel) raportPanel.hidden = true;
-    document.querySelectorAll('#admin-calc-switcher .admin-calc-btn').forEach((btn) => {
-      btn.setAttribute('aria-pressed', 'false');
-    });
   }
 
   function openAdminCalculator(calcType) {
@@ -5329,10 +5973,6 @@
     const raportPanel = document.getElementById('admin-panel-raport');
     if (uasPanel) uasPanel.hidden = target !== 'uas';
     if (raportPanel) raportPanel.hidden = target !== 'raport';
-
-    document.querySelectorAll('#admin-calc-switcher .admin-calc-btn').forEach((btn) => {
-      btn.setAttribute('aria-pressed', btn.dataset.adminCalc === target ? 'true' : 'false');
-    });
 
     if (target === 'uas') {
       root.MDTA_CALC.mountUAS(document.getElementById('admin-uas-mount'), {
@@ -5571,8 +6211,8 @@
 
   function init(session) {
     adminSession = session || {};
-    localState.rekapHasSearched = false;
     localState.rekapSearchQuery = '';
+    localState.hideOffScheduleGurus = false;
     localState.localSyncTs = STATE.localSyncTs || null;
     checkAdminDayRollover({ skipLoad: true });
     localState.activeDateWib = UI.todayISO();
@@ -5582,6 +6222,10 @@
     if (rekapSearchInp) rekapSearchInp.value = '';
     const rekapKelasSel = document.getElementById('rekap-kelas-filter');
     if (rekapKelasSel) rekapKelasSel.value = '';
+    syncChipGroupActive('#kepsek-program-pills', 'data-program-filter', localState.kepsekProgramFilter);
+    syncChipGroupActive('#rekap-program-pills', 'data-rekap-program', localState.rekapProgramFilter);
+    syncRekapSearchContextUI();
+    updateRekapResetVisibility();
 
     const tablist = document.getElementById('admin-tablist');
 
@@ -5604,6 +6248,7 @@
 
       tabController = UI.initSlidingTabs(tablist, (tabName) => {
         closeAdminCalculators();
+        closeRekapExportMenu();
         if (tabName === 'dashboard') {
           if (!checkAdminDayRollover() && (!STATE.loaded.bootstrap || !STATE.rekapKepsek)) {
             loadDashboard(false, { force: false });
@@ -5617,8 +6262,11 @@
             loadSantri(false);
           }
         } else if (tabName === 'rekap') {
-          syncClassFilterOptions();
-          renderRekapTable();
+          syncRekapClassFilterOptions();
+          syncRekapSearchContextUI();
+          updateRekapResetVisibility();
+          if (localState.rekapMode === 'guru') loadRekapGuru(false);
+          else loadRekapLaporan(false);
         } else if (tabName === 'kelas') {
           renderKelasManagement();
           if (!STATE.loaded.bootstrap && (STATE.kelas || []).length === 0) {
@@ -5646,5 +6294,8 @@
     loadDashboard,
     loadSantri,
     loadRekapLaporan,
+    openCalculator: openAdminCalculator,
+    renderKepsekMonitoringGuru,
+    aggregateRekapGuruSummary,
   };
 })(window);

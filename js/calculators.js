@@ -176,6 +176,9 @@
     const schemeOptions = CONFIG.UAS_SCHEMES.map(
       (s) => `<option value="${UI.esc(s.id)}">${UI.esc(s.label)}</option>`
     ).join('');
+    const uasMapelOptions = (CONFIG.MAPEL_OPTIONS || [])
+      .map((m) => `<option value="${UI.esc(m)}">${UI.esc(m)}</option>`)
+      .join('');
 
     container.innerHTML = `
       <div class="stack-gap">
@@ -199,6 +202,17 @@
             <div class="field-group">
               <label class="field-label" for="${scope}-uas-kelas">Kelas</label>
               <select id="${scope}-uas-kelas" class="select-control"></select>
+              <div id="${scope}-uas-kelas-static" class="static-kelas-badge" hidden>
+                <i data-lucide="book-open" aria-hidden="true"></i>
+                <span id="${scope}-uas-kelas-static-text">-</span>
+              </div>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="${scope}-uas-mapel">Mata Pelajaran (Mapel)</label>
+              <select id="${scope}-uas-mapel" class="select-control">
+                <option value="">Semua / Umum</option>
+                ${uasMapelOptions}
+              </select>
             </div>
             <div class="field-group">
               <label class="field-label" for="${scope}-uas-semester">Semester</label>
@@ -277,6 +291,7 @@
               <tbody id="${scope}-uas-tbody"></tbody>
             </table>
           </div>
+          <div id="${scope}-uas-pagination" class="table-pagination" hidden></div>
 
           <div id="${scope}-uas-summary" class="summary-bar">
             <div class="summary-metrics">
@@ -296,6 +311,10 @@
             <button type="button" id="${scope}-uas-send-raport-all" class="btn btn-secondary">
               <i data-lucide="arrow-right-circle" aria-hidden="true"></i>
               <span>Salin Semua ke Kalkulator Raport</span>
+            </button>
+            <button type="button" id="${scope}-uas-export-csv" class="btn btn-secondary">
+              <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
+              <span>Ekspor CSV</span>
             </button>
           </div>
         </section>
@@ -329,6 +348,7 @@
     UI.bindSpotlights(container);
 
     const kelasInput = document.getElementById(`${scope}-uas-kelas`);
+    const mapelSelect = document.getElementById(`${scope}-uas-mapel`);
     const semSelect = document.getElementById(`${scope}-uas-semester`);
     const tahunInput = document.getElementById(`${scope}-uas-tahun`);
     const skemaSelect = document.getElementById(`${scope}-uas-skema`);
@@ -345,13 +365,18 @@
     const editTextEl = document.getElementById(`${scope}-uas-edit-text`);
     const cancelEditBtn = document.getElementById(`${scope}-uas-cancel-edit`);
     const tbody = document.getElementById(`${scope}-uas-tbody`);
+    const paginationEl = document.getElementById(`${scope}-uas-pagination`);
     const resetBtn = document.getElementById(`${scope}-uas-reset`);
     const saveAllBtn = document.getElementById(`${scope}-uas-save-all`);
     const sendRaportAllBtn = document.getElementById(`${scope}-uas-send-raport-all`);
+    const exportCsvBtn = document.getElementById(`${scope}-uas-export-csv`);
     const clearSessionBtn = document.getElementById(`${scope}-uas-clear-session`);
     const refreshHistBtn = document.getElementById(`${scope}-uas-refresh-hist`);
 
     const CACHE = root.MDTA_CACHE;
+    const UAS_PAGE_SIZE = 25;
+    let uasPage = 1;
+    let uasUserPickedAll = false;
     const uasDraftMap = new Map();
     const hiddenHistoryKeys = new Set();
     let lastSavedUasBatch = [];
@@ -450,10 +475,16 @@
       if (!kelasInput) return;
       const cur = kelasInput.value;
       const allowed = getAllowedClasses(scope, getScopeSession(scope));
+      const staticBadge = document.getElementById(`${scope}-uas-kelas-static`);
+      const staticText = document.getElementById(`${scope}-uas-kelas-static-text`);
       if (scope === 'guru' && allowed.length === 0) {
         kelasInput.innerHTML = '<option value="">Belum ada kelas ampu</option>';
         kelasInput.value = '';
         kelasInput.disabled = true;
+        kelasInput.hidden = false;
+        if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(kelasInput);
+        if (staticBadge) staticBadge.hidden = true;
+        if (staticText) staticText.textContent = '-';
         return;
       }
       kelasInput.disabled = false;
@@ -461,9 +492,19 @@
       if (cur && allowed.some((k) => normKelasKey(k) === normKelasKey(cur))) {
         const exact = allowed.find((k) => normKelasKey(k) === normKelasKey(cur));
         if (exact) kelasInput.value = exact;
-      } else if (scope === 'guru' && allowed.length > 0) {
+      } else if (uasUserPickedAll && scope !== 'guru') {
+        kelasInput.value = '';
+      } else if (allowed.length > 0) {
         kelasInput.value = allowed[0];
       }
+      const isSingleGuru = scope === 'guru' && allowed.length === 1;
+      kelasInput.hidden = isSingleGuru;
+      if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(kelasInput);
+      if (staticBadge) {
+        staticBadge.hidden = !isSingleGuru;
+        if (isSingleGuru) UI.refreshIcons(staticBadge);
+      }
+      if (staticText) staticText.textContent = isSingleGuru ? allowed[0] : '-';
     }
 
     function getActiveScheme() {
@@ -635,6 +676,10 @@
       const scheme = getActiveScheme();
 
       if (roster.length === 0) {
+        if (paginationEl) {
+          paginationEl.hidden = true;
+          paginationEl.innerHTML = '';
+        }
         const emptyMsg =
           scope === 'guru' && allowed.length === 0
             ? 'Akun guru ini belum dipetakan ke kelas mana pun oleh Administrator.'
@@ -655,14 +700,22 @@
         return;
       }
 
-      tbody.innerHTML = roster
+      const isAllClassMode = kelasInput && !String(kelasInput.value || '').trim();
+      const usePagination = Boolean(isAllClassMode && roster.length > UAS_PAGE_SIZE);
+      const totalPages = usePagination ? Math.max(1, Math.ceil(roster.length / UAS_PAGE_SIZE)) : 1;
+      if (uasPage > totalPages) uasPage = totalPages;
+      if (uasPage < 1) uasPage = 1;
+      const startIdx = usePagination ? (uasPage - 1) * UAS_PAGE_SIZE : 0;
+      const pageRoster = usePagination ? roster.slice(startIdx, startIdx + UAS_PAGE_SIZE) : roster;
+
+      tbody.innerHTML = pageRoster
         .map((s, idx) => {
           const sKey = getSantriRowKey(s);
           const draft = getRowDraft(sKey);
           const calc = computeRowUAS(draft, scheme);
           return `
             <tr data-uas-key="${UI.esc(sKey)}">
-              <td class="mono-num uas-no" data-label="No">${idx + 1}</td>
+              <td class="mono-num uas-no" data-label="No">${startIdx + idx + 1}</td>
               <td class="uas-nama" data-label="Nama Santri">
                 <strong>${UI.esc(s.nama_lengkap)}</strong>
                 <div class="text-muted" style="font-size:0.76rem;">${UI.esc(s.kelas || '-')}${s.id_santri ? ` · ${UI.esc(s.id_santri)}` : ''}</div>
@@ -701,6 +754,24 @@
         inp.addEventListener('change', syncRowInput);
       });
 
+      if (paginationEl) {
+        if (usePagination && typeof UI.renderPaginationBar === 'function') {
+          UI.renderPaginationBar(paginationEl, {
+            page: uasPage,
+            pageSize: UAS_PAGE_SIZE,
+            totalItems: roster.length,
+            label: 'santri',
+            onPageChange: (nextPage) => {
+              uasPage = nextPage;
+              renderUASRoster();
+            },
+          });
+        } else {
+          paginationEl.hidden = true;
+          paginationEl.innerHTML = '';
+        }
+      }
+
       UI.refreshIcons(tbody);
       recalculateAllUASRows();
     }
@@ -725,6 +796,17 @@
           (o) => normKelasKey(o.value) === normKelasKey(item.kelas)
         );
         if (matchOpt) kelasInput.value = matchOpt.value;
+      }
+      if (mapelSelect) {
+        const itemMapel = String(item.mapel || '').trim();
+        if (itemMapel && !Array.from(mapelSelect.options || []).some((o) => o.value === itemMapel)) {
+          const extra = document.createElement('option');
+          extra.value = itemMapel;
+          extra.textContent = itemMapel;
+          mapelSelect.appendChild(extra);
+        }
+        mapelSelect.value = itemMapel;
+        if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(mapelSelect);
       }
       const perStr = String(item.periode || '').trim();
       const perMatch = perStr.match(/^(Ganjil|Genap)(?:\s+(.+))?$/i);
@@ -777,7 +859,15 @@
         scope === 'guru'
           ? API.filterByGuruScope(STATE.nilaiUAS || [], activeSess, 'kelas')
           : STATE.nilaiUAS || [];
-      const historyPool = historyPoolRaw.filter((item) => !hiddenHistoryKeys.has(makeHistoryItemKey(item)));
+      const activeMapelFilter = mapelSelect ? String(mapelSelect.value || '').trim().toLowerCase() : '';
+      const historyPool = historyPoolRaw.filter((item) => {
+        if (hiddenHistoryKeys.has(makeHistoryItemKey(item))) return false;
+        if (activeMapelFilter) {
+          const itemM = String(item.mapel || '').trim().toLowerCase();
+          if (itemM !== activeMapelFilter) return false;
+        }
+        return true;
+      });
 
       if (historyPool.length === 0) {
         const hasHiddenOnly = historyPoolRaw.length > 0;
@@ -805,7 +895,7 @@
             <div class="sub-surface uas-history-item">
               <div class="uas-history-main">
                 <div class="uas-history-name">${namaEsc}</div>
-                <div class="text-muted uas-history-meta">${UI.esc(item.kelas || '-')} · ${UI.esc(item.skema_soal)}</div>
+                <div class="text-muted uas-history-meta">${UI.esc(item.kelas || '-')}${item.mapel ? ` · ${UI.esc(item.mapel)}` : ''} · ${UI.esc(item.skema_soal)}</div>
               </div>
               <div class="uas-history-right">
                 <span class="status-badge ${pred.cls} mono-num">${UI.esc(item.nilai_uas)} (${pred.code})</span>
@@ -947,6 +1037,7 @@
 
       const periode = `${semSelect.value} ${tahunInput.value.trim()}`;
       const activeKelasFilter = kelasInput ? String(kelasInput.value || '').trim() : '';
+      const activeMapel = mapelSelect ? String(mapelSelect.value || '').trim() : '';
       const batchPayloads = [];
 
       evalState.roster.forEach((s) => {
@@ -970,6 +1061,7 @@
           kelas: targetKelas,
           kategori_program: resolveClassKategori(targetKelas),
           periode,
+          mapel: activeMapel,
           skema_soal: evalState.scheme.label,
           pg_benar: calc.pgVal,
           essay_benar: calc.essayVal,
@@ -1007,7 +1099,8 @@
           return (
             x.nama_santri.trim().toLowerCase() === normalized.nama_santri.trim().toLowerCase() &&
             normKelasKey(x.kelas) === normKelasKey(normalized.kelas) &&
-            String(x.periode || '').trim() === String(normalized.periode || '').trim()
+            String(x.periode || '').trim() === String(normalized.periode || '').trim() &&
+            String(x.mapel || '').trim().toLowerCase() === String(normalized.mapel || '').trim().toLowerCase()
           );
         });
         if (existIdx >= 0) {
@@ -1037,9 +1130,97 @@
     [kelasInput].forEach((sel) => {
       if (!sel) return;
       sel.addEventListener('change', () => {
+        uasUserPickedAll = !String(sel.value || '').trim();
+        uasPage = 1;
         renderUASRoster();
       });
     });
+
+    if (mapelSelect) {
+      mapelSelect.addEventListener('change', () => {
+        renderUASHistory();
+      });
+    }
+
+    if (exportCsvBtn) {
+      exportCsvBtn.addEventListener('click', () => {
+        const evalState = recalculateAllUASRows();
+        const activeMapel = mapelSelect ? String(mapelSelect.value || '').trim() : '';
+        const periode = `${semSelect.value} ${tahunInput.value.trim()}`;
+        const activeKelasFilter = kelasInput ? String(kelasInput.value || '').trim() : '';
+        const escapeCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+
+        const rowsToExport = [];
+        evalState.roster.forEach((s) => {
+          const sKey = getSantriRowKey(s);
+          const draft = getRowDraft(sKey);
+          const calc = computeRowUAS(draft, evalState.scheme);
+          if (!calc.hasValue) return;
+          rowsToExport.push({
+            id_santri: s.id_santri || '',
+            nama_santri: s.nama_lengkap,
+            kelas: activeKelasFilter || s.kelas || '-',
+            mapel: activeMapel || 'Umum',
+            periode,
+            skema_soal: evalState.scheme.label,
+            pg_benar: calc.pgVal,
+            essay_benar: calc.essayVal,
+            setengah_benar: calc.halfVal,
+            nilai_uas: calc.nilaiAkhir.toFixed(1),
+            predikat: `${calc.pred.code} (${calc.pred.label})`,
+          });
+        });
+
+        if (rowsToExport.length === 0) {
+          const activeSess = getScopeSession(scope);
+          const histRaw = scope === 'guru'
+            ? API.filterByGuruScope(STATE.nilaiUAS || [], activeSess, 'kelas')
+            : STATE.nilaiUAS || [];
+          const activeMapelLow = activeMapel.toLowerCase();
+          histRaw.forEach((h) => {
+            if (activeKelasFilter && normKelasKey(h.kelas) !== normKelasKey(activeKelasFilter)) return;
+            if (activeMapelLow && String(h.mapel || '').trim().toLowerCase() !== activeMapelLow) return;
+            const pred = getPredicate(h.nilai_uas);
+            rowsToExport.push({
+              id_santri: h.id_santri || '',
+              nama_santri: h.nama_santri || '-',
+              kelas: h.kelas || '-',
+              mapel: h.mapel || activeMapel || 'Umum',
+              periode: h.periode || periode,
+              skema_soal: h.skema_soal || '-',
+              pg_benar: h.pg_benar ?? 0,
+              essay_benar: h.essay_benar ?? 0,
+              setengah_benar: h.setengah_benar ?? 0,
+              nilai_uas: Number(h.nilai_uas || 0).toFixed(1),
+              predikat: `${pred.code} (${pred.label})`,
+            });
+          });
+        }
+
+        if (rowsToExport.length === 0) {
+          UI.toast('Belum ada nilai UAS untuk diekspor ke CSV.', 'warn');
+          return;
+        }
+
+        const headers = ['No', 'ID Santri', 'Nama Santri', 'Kelas', 'Mapel', 'Periode', 'Skema Soal', 'PG Benar', 'Essay Benar', 'Setengah Benar', 'Skor UAS', 'Predikat'];
+        const lines = [headers.map(escapeCsv).join(',')];
+        rowsToExport.forEach((r, i) => {
+          lines.push([i + 1, r.id_santri, r.nama_santri, r.kelas, r.mapel, r.periode, r.skema_soal, r.pg_benar, r.essay_benar, r.setengah_benar, r.nilai_uas, r.predikat].map(escapeCsv).join(','));
+        });
+        const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const mapelSlug = activeMapel ? `-${activeMapel.replace(/[^a-zA-Z0-9]+/g, '_')}` : '';
+        const kelasSlug = activeKelasFilter ? `-${activeKelasFilter.replace(/[^a-zA-Z0-9]+/g, '_')}` : '';
+        a.href = url;
+        a.download = `Nilai-UAS-MDTA${kelasSlug}${mapelSlug}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        UI.toast(`CSV Nilai UAS (${rowsToExport.length} santri${activeMapel ? ` · ${activeMapel}` : ''}) berhasil diunduh.`, 'success');
+      });
+    }
 
     [skemaSelect, cPgMax, cEsMax, cPgW, cEsW].forEach((el) => {
       if (!el) return;
@@ -1093,6 +1274,7 @@
       refreshHistBtn.addEventListener('click', () => {
         hiddenHistoryKeys.clear();
         persistHiddenHistoryKeys();
+        if (typeof API.clearResponseCache === 'function') API.clearResponseCache();
         loadUASHistory(false, { force: true });
       });
     }
@@ -1140,6 +1322,11 @@
         }
 
         const copiedCount = injectUASBatchToRaport(scope, entries);
+        const chosenMapel = mapelSelect ? String(mapelSelect.value || '').trim() : '';
+        const raportMapelEl = document.getElementById(`${scope}-raport-mapel`);
+        if (chosenMapel && raportMapelEl) {
+          raportMapelEl.value = chosenMapel;
+        }
         UI.toast(`${copiedCount} nilai UAS berhasil disalin ke Kalkulator Raport dan Nilai Akhir dihitung ulang.`, 'success');
       });
     }
@@ -1628,6 +1815,10 @@
                     : `<option value="">Semua Kelas</option>${kelasOptions}`
                 }
               </select>
+              <div id="${scope}-raport-kelas-static" class="static-kelas-badge" hidden>
+                <i data-lucide="book-open" aria-hidden="true"></i>
+                <span id="${scope}-raport-kelas-static-text">-</span>
+              </div>
             </div>
             <div class="field-group">
               <label class="field-label" for="${scope}-raport-semester">Semester</label>
@@ -1646,10 +1837,14 @@
         <!-- Toolbar Aksi Tabel -->
         <div class="section-toolbar no-print" style="margin-bottom:0;">
           <div class="toolbar-actions">
-            <button type="button" id="${scope}-raport-add-row" class="btn btn-secondary">
+            ${
+              scope !== 'guru'
+                ? `<button type="button" id="${scope}-raport-add-row" class="btn btn-secondary">
               <i data-lucide="plus" aria-hidden="true"></i>
               <span>Tambah Baris</span>
-            </button>
+            </button>`
+                : ''
+            }
             <button type="button" id="${scope}-raport-copy-wa" class="btn btn-secondary">
               <i data-lucide="copy" aria-hidden="true"></i>
               <span>Salin Format WA</span>
@@ -1691,6 +1886,7 @@
             <tbody id="${scope}-raport-tbody"></tbody>
           </table>
         </div>
+        <div id="${scope}-raport-pagination" class="table-pagination no-print" hidden></div>
 
         <!-- Ringkasan Statistik Kelas -->
         <div id="${scope}-raport-summary" class="summary-bar">
@@ -1745,8 +1941,12 @@
     const clearSessionBtn = document.getElementById(`${scope}-raport-clear-session`);
     const saveBtn = document.getElementById(`${scope}-raport-save-sheets`);
     const tbody = document.getElementById(`${scope}-raport-tbody`);
+    const raportPaginationEl = document.getElementById(`${scope}-raport-pagination`);
 
     const CACHE_REF = root.MDTA_CACHE;
+    const RAPORT_PAGE_SIZE = 25;
+    let raportPage = 1;
+    let raportUserPickedAll = false;
     let raportSyncSeq = 0;
     let raportSessionReset = Boolean(CACHE_REF && CACHE_REF.read(`raportSessionReset_${scope}`)?.data);
     let lastRaportUserKey = String((session && (session.id_user || session.username)) || '');
@@ -1762,12 +1962,18 @@
     function syncRaportClassFilterOptions() {
       const sess = getScopeSession(scope);
       const cur = kelasFilter.value;
+      const staticBadge = document.getElementById(`${scope}-raport-kelas-static`);
+      const staticText = document.getElementById(`${scope}-raport-kelas-static-text`);
       if (scope === 'guru') {
         const allowed = getAllowedClasses(scope, sess);
         if (allowed.length === 0) {
           kelasFilter.innerHTML = '<option value="">Belum ada kelas ampu</option>';
           kelasFilter.value = '';
           kelasFilter.disabled = true;
+          kelasFilter.hidden = false;
+          if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(kelasFilter);
+          if (staticBadge) staticBadge.hidden = true;
+          if (staticText) staticText.textContent = '-';
           return;
         }
         kelasFilter.disabled = false;
@@ -1778,6 +1984,14 @@
         } else {
           kelasFilter.value = allowed[0];
         }
+        const isSingleGuru = allowed.length === 1;
+        kelasFilter.hidden = isSingleGuru;
+        if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(kelasFilter);
+        if (staticBadge) {
+          staticBadge.hidden = !isSingleGuru;
+          if (isSingleGuru) UI.refreshIcons(staticBadge);
+        }
+        if (staticText) staticText.textContent = isSingleGuru ? allowed[0] : '-';
         return;
       }
 
@@ -1792,8 +2006,17 @@
       });
       const allSorted = Array.from(set);
       kelasFilter.disabled = false;
+      kelasFilter.hidden = false;
+      if (staticBadge) staticBadge.hidden = true;
       kelasFilter.innerHTML = buildGroupedClassOptionsHtml(allSorted, 'admin', 'Belum ada kelas', true);
-      if (cur && set.has(cur)) kelasFilter.value = cur;
+      if (cur && set.has(cur)) {
+        kelasFilter.value = cur;
+      } else if (raportUserPickedAll) {
+        kelasFilter.value = '';
+      } else if (allSorted.length > 0) {
+        kelasFilter.value = allSorted[0];
+      }
+      if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(kelasFilter);
     }
 
     function getVisibleRaportRows() {
@@ -1917,6 +2140,10 @@
       const visible = getVisibleRaportRows();
 
       if (visible.length === 0) {
+        if (raportPaginationEl) {
+          raportPaginationEl.hidden = true;
+          raportPaginationEl.innerHTML = '';
+        }
         const emptyMsg =
           scope === 'guru' && allowed.length === 0
             ? 'Akun guru ini belum dipetakan ke kelas mana pun oleh Administrator.'
@@ -1937,13 +2164,21 @@
         return;
       }
 
-      tbody.innerHTML = visible
+      const isAllClassRaport = !String(kelasFilter.value || '').trim();
+      const useRaportPagination = Boolean(isAllClassRaport && visible.length > RAPORT_PAGE_SIZE);
+      const totalRaportPages = useRaportPagination ? Math.max(1, Math.ceil(visible.length / RAPORT_PAGE_SIZE)) : 1;
+      if (raportPage > totalRaportPages) raportPage = totalRaportPages;
+      if (raportPage < 1) raportPage = 1;
+      const startRowIdx = useRaportPagination ? (raportPage - 1) * RAPORT_PAGE_SIZE : 0;
+      const pageVisible = useRaportPagination ? visible.slice(startRowIdx, startRowIdx + RAPORT_PAGE_SIZE) : visible;
+
+      tbody.innerHTML = pageVisible
         .map((row, idx) => {
           const finalScore = computeRowScore(row, w);
           const pred = getPredicate(finalScore);
           return `
             <tr data-row-uid="${UI.esc(row.uid)}">
-              <td class="mono-num rc-no" data-label="No">${idx + 1}</td>
+              <td class="mono-num rc-no" data-label="No">${startRowIdx + idx + 1}</td>
               <td class="rc-nama" data-label="Nama Santri">
                 <input type="text" list="${scope}-raport-santri-list" class="table-input table-input-name" data-field="nama_santri" value="${UI.esc(row.nama_santri)}" aria-label="Nama santri baris ${idx + 1}" placeholder="Nama santri" />
               </td>
@@ -2052,6 +2287,24 @@
           UI.toast(`Baris nilai "${label}" dihapus dari workspace.`, 'info');
         });
       });
+
+      if (raportPaginationEl) {
+        if (useRaportPagination && typeof UI.renderPaginationBar === 'function') {
+          UI.renderPaginationBar(raportPaginationEl, {
+            page: raportPage,
+            pageSize: RAPORT_PAGE_SIZE,
+            totalItems: visible.length,
+            label: 'santri',
+            onPageChange: (nextPage) => {
+              raportPage = nextPage;
+              renderRows();
+            },
+          });
+        } else {
+          raportPaginationEl.hidden = true;
+          raportPaginationEl.innerHTML = '';
+        }
+      }
 
       UI.refreshIcons(tbody);
       updateSummaryAndScores();
@@ -2436,10 +2689,15 @@
     });
 
     kelasFilter.addEventListener('change', () => {
+      raportUserPickedAll = !String(kelasFilter.value || '').trim();
+      raportPage = 1;
       renderRows();
     });
 
-    syncBtn.addEventListener('click', () => syncSantriAndKehadiran(false, { force: true }));
+    syncBtn.addEventListener('click', () => {
+      if (typeof API.clearResponseCache === 'function') API.clearResponseCache();
+      syncSantriAndKehadiran(false, { force: true });
+    });
 
     if (clearSessionBtn) {
       clearSessionBtn.addEventListener('click', async () => {
@@ -2457,31 +2715,33 @@
       });
     }
 
-    addRowBtn.addEventListener('click', () => {
-      const sess = getScopeSession(scope);
-      const allowed = getAllowedClasses(scope, sess);
-      if (scope === 'guru' && allowed.length === 0) {
-        UI.toast('Akun guru ini belum dipetakan ke kelas mana pun oleh Administrator.', 'warn');
-        return;
-      }
-      STATE.raportRows.push({
-        uid: `row-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        id_raport: '',
-        id_santri: '',
-        nama_santri: '',
-        kelas: kelasFilter.value || (allowed[0] || ''),
-        n_harian: 0,
-        n_uas: 0,
-        n_kehadiran: 100,
-        _dirty: true,
-        _isNewManualDraft: true,
+    if (addRowBtn) {
+      addRowBtn.addEventListener('click', () => {
+        const sess = getScopeSession(scope);
+        const allowed = getAllowedClasses(scope, sess);
+        if (scope === 'guru' && allowed.length === 0) {
+          UI.toast('Akun guru ini belum dipetakan ke kelas mana pun oleh Administrator.', 'warn');
+          return;
+        }
+        STATE.raportRows.push({
+          uid: `row-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          id_raport: '',
+          id_santri: '',
+          nama_santri: '',
+          kelas: kelasFilter.value || (allowed[0] || ''),
+          n_harian: 0,
+          n_uas: 0,
+          n_kehadiran: 100,
+          _dirty: true,
+          _isNewManualDraft: true,
+        });
+        persistValidRaportRows();
+        renderRows();
+        const inputs = tbody.querySelectorAll('input[data-field="nama_santri"]');
+        const last = inputs[inputs.length - 1];
+        if (last) last.focus();
       });
-      persistValidRaportRows();
-      renderRows();
-      const inputs = tbody.querySelectorAll('input[data-field="nama_santri"]');
-      const last = inputs[inputs.length - 1];
-      if (last) last.focus();
-    });
+    }
 
     aiBtn.addEventListener('click', () => {
       activeRaportScope = scope;

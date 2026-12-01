@@ -27,20 +27,26 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./css/tokens.css?v=20261123-39" />
-  <link rel="stylesheet" href="./css/style.css?v=20261123-39" />
+  <link rel="stylesheet" href="./css/tokens.css?v=20261126-42" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lenis@1.3.11/dist/lenis.css" />
+  <link rel="stylesheet" href="./css/style.css?v=20261126-42" />
 
   <script defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script defer src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/motion@12.23.24/dist/motion.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/lenis@1.3.11/dist/lenis.min.js"></script>
 
-  <script defer src="./js/config.js?v=20261123-39"></script>
-  <script defer src="./js/api.js?v=20261123-39"></script>
-  <script defer src="./js/calculators.js?v=20261123-39"></script>
-  <script defer src="./js/admin.js?v=20261123-39"></script>
-  <script defer src="./js/guru.js?v=20261123-39"></script>
-  <script defer src="./js/auth.js?v=20261123-39"></script>
+  <script defer src="./js/config.js?v=20261126-42"></script>
+  <script defer src="./js/api.js?v=20261126-42"></script>
+  <script defer src="./js/calculators.js?v=20261126-42"></script>
+  <script defer src="./js/admin.js?v=20261126-42"></script>
+  <script defer src="./js/guru.js?v=20261126-42"></script>
+  <script defer src="./js/motion-effects.js?v=20261126-42"></script>
+  <script defer src="./js/auth.js?v=20261126-42"></script>
 </head>
 <body>
   <a href="#main-content" class="skip-link">Langsung ke konten utama</a>
@@ -94,7 +100,7 @@
        SLIDE-OUT DRAWER NAVIGASI (280px, HAMBURGER MENU)
        =================================================================== -->
   <div id="app-drawer-backdrop" class="drawer-backdrop no-print" hidden></div>
-  <aside id="app-nav-drawer" class="nav-drawer no-print" role="dialog" aria-modal="true" aria-label="Menu Navigasi Portal" hidden>
+  <aside id="app-nav-drawer" class="nav-drawer no-print" role="dialog" aria-modal="true" aria-label="Menu Navigasi Portal" data-lenis-prevent hidden>
     <div class="drawer-head">
       <div class="drawer-profile-card">
         <div id="drawer-user-avatar" class="drawer-avatar-box" aria-hidden="true">U</div>
@@ -301,16 +307,6 @@
           </div>
           <h1 id="admin-portal-heading" class="heading-xl">Portal Kepala Madrasah MDTA</h1>
         </div>
-        <div id="admin-calc-switcher" class="admin-calc-switcher" role="group" aria-label="Alat Hitung Penilaian">
-          <button id="btn-open-admin-uas" type="button" class="btn btn-secondary btn-sm admin-calc-btn" data-admin-calc="uas" aria-pressed="false">
-            <i data-lucide="calculator" aria-hidden="true"></i>
-            <span>Kalkulator UAS</span>
-          </button>
-          <button id="btn-open-admin-raport" type="button" class="btn btn-secondary btn-sm admin-calc-btn" data-admin-calc="raport" aria-pressed="false">
-            <i data-lucide="clipboard-list" aria-hidden="true"></i>
-            <span>Kalkulator Raport</span>
-          </button>
-        </div>
       </div>
 
       <!-- TAB 1: BERANDA KEPALA MADRASAH -->
@@ -318,15 +314,14 @@
         <!-- Bar Kontrol Kelas & Mode Laporan -->
         <section class="surface-card stack-gap kepsek-control-card no-print">
           <div class="card-spotlight-layer" aria-hidden="true"></div>
-          <div class="section-toolbar" style="margin-bottom:0;">
-            <div>
+          <div class="section-toolbar toolbar-with-refresh" style="margin-bottom:0;">
+            <div class="toolbar-heading-wrap">
               <h2 class="heading-lg">Beranda Laporan</h2>
               <p id="dashboard-last-updated" class="text-muted kepsek-subtitle"></p>
             </div>
             <div class="toolbar-actions">
-              <button id="btn-refresh-dashboard" type="button" class="btn btn-primary btn-sm">
+              <button id="btn-refresh-dashboard" type="button" class="btn btn-secondary btn-icon-sm btn-refresh-compact" aria-label="Perbarui laporan" title="Perbarui laporan">
                 <i data-lucide="refresh-cw" aria-hidden="true"></i>
-                <span>Perbarui</span>
               </button>
             </div>
           </div>
@@ -339,7 +334,7 @@
           </div>
 
           <div id="kepsek-program-pills" class="filter-chip-row" role="group" aria-label="Filter kategori program">
-            <button type="button" class="filter-chip" data-program-filter="" aria-pressed="true">Semua Program</button>
+            <button type="button" class="filter-chip is-active" data-program-filter="" aria-pressed="true">Semua Program</button>
             <button type="button" class="filter-chip" data-program-filter="Diniyyah" aria-pressed="false">Diniyyah (Resmi)</button>
             <button type="button" class="filter-chip" data-program-filter="Tahfidz" aria-pressed="false">Tahfidz</button>
             <button type="button" class="filter-chip" data-program-filter="Tarikh" aria-pressed="false">Tarikh</button>
@@ -432,7 +427,7 @@
             <div class="section-toolbar" style="margin-bottom:0;">
               <h3 class="heading-md">Laporan Absensi Per Kelas</h3>
               <div class="toolbar-actions">
-                <button id="btn-admin-clear-presensi-harian" type="button" class="btn btn-danger btn-sm">
+                <button id="btn-admin-clear-presensi-harian" type="button" class="btn btn-danger btn-sm" hidden>
                   <i data-lucide="trash-2" aria-hidden="true"></i>
                   <span>Bersihkan Log Harian</span>
                 </button>
@@ -492,7 +487,13 @@
             <div class="section-toolbar" style="margin-bottom:0;">
               <div>
                 <h3 class="heading-md">Monitoring Kehadiran &amp; Materi Guru</h3>
-                <p class="text-muted" style="margin:2px 0 0;font-size:0.78rem;">Pantau jam masuk, materi yang diajarkan hari ini, dan berikan catatan evaluasi Kepala Madrasah.</p>
+                <p class="text-muted" style="margin:2px 0 0;font-size:0.78rem;">Pantau jam masuk, materi yang diajarkan hari ini sesuai jadwal mengajar, dan berikan catatan evaluasi Kepala Madrasah.</p>
+              </div>
+              <div class="toolbar-actions">
+                <button id="btn-toggle-offschedule-guru" type="button" class="btn btn-secondary btn-sm" aria-pressed="false" hidden>
+                  <i data-lucide="eye-off" aria-hidden="true"></i>
+                  <span>Sembunyikan Tanpa Jadwal</span>
+                </button>
               </div>
             </div>
             <div id="kepsek-guru-container" class="guru-monitoring-grid"></div>
@@ -504,15 +505,18 @@
       <div id="admin-panel-santri" class="tab-panel" role="tabpanel" aria-labelledby="admin-tab-santri" hidden>
         <section class="surface-card stack-gap">
           <div class="card-spotlight-layer" aria-hidden="true"></div>
-          <div class="section-toolbar" style="margin-bottom:0;">
-            <div>
+          <div class="section-toolbar toolbar-with-refresh" style="margin-bottom:0;">
+            <div class="toolbar-heading-wrap">
               <h2 class="heading-lg">Database Santri MDTA</h2>
               <p id="santri-count-label" class="text-muted" style="margin:2px 0 0;font-size:0.78rem;">Memuat data santri...</p>
             </div>
             <div class="toolbar-actions">
-              <button id="btn-refresh-santri" type="button" class="btn btn-secondary">
+              <button id="btn-refresh-santri" type="button" class="btn btn-secondary btn-icon-sm btn-refresh-compact" aria-label="Muat ulang database santri" title="Muat ulang database santri">
                 <i data-lucide="refresh-cw" aria-hidden="true"></i>
-                <span>Muat Ulang</span>
+              </button>
+              <button id="btn-export-santri-csv" type="button" class="btn btn-secondary btn-sm" aria-label="Ekspor CSV Data Santri" title="Ekspor CSV Data Santri">
+                <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
+                <span>CSV</span>
               </button>
               <button id="btn-add-santri" type="button" class="btn btn-accent">
                 <i data-lucide="plus" aria-hidden="true"></i>
@@ -524,7 +528,7 @@
           <div class="form-grid">
             <div class="field-group">
               <label class="field-label" for="santri-search-input">Pencarian Real-Time</label>
-              <input id="santri-search-input" type="search" class="input-control" placeholder="Ketik nama santri, nama ayah kandung, ID, NIS, NIK, TTL, kelas, no WA, atau QR token..." />
+              <input id="santri-search-input" type="search" class="input-control" placeholder="Ketik nama santri, JK, alamat, nama ayah, NIS, NIK, kelas, atau QR token..." />
             </div>
             <div class="field-group">
               <label class="field-label" for="santri-kelas-filter">Filter Kelas</label>
@@ -555,15 +559,16 @@
                 <tr>
                   <th style="width:42px;"><input id="santri-select-all" type="checkbox" aria-label="Pilih semua santri" /></th>
                   <th>Nama Lengkap</th>
-                  <th>Nama Ayah Kandung</th>
+                  <th style="width:72px;">JK</th>
+                  <th>Alamat</th>
                   <th>Kelas</th>
-                  <th>Status</th>
-                  <th style="width:200px;">Aksi</th>
+                  <th style="width:116px;">Aksi</th>
                 </tr>
               </thead>
               <tbody id="admin-santri-tbody"></tbody>
             </table>
           </div>
+          <div id="santri-pagination" class="table-pagination" hidden></div>
         </section>
       </div>
 
@@ -575,21 +580,30 @@
           <div class="section-toolbar no-print" style="margin-bottom:0;">
             <div>
               <h2 class="heading-lg">Rekap Laporan Presensi Bulanan</h2>
-              <p id="rekap-period-label" class="text-muted" style="margin:2px 0 0;font-size:0.78rem;">Gunakan pencarian atau filter untuk menampilkan rekap presensi bulanan.</p>
+              <p id="rekap-period-label" class="text-muted" style="margin:2px 0 0;font-size:0.78rem;">Menampilkan rekap bulanan otomatis sesuai filter yang dipilih.</p>
             </div>
             <div id="rekap-toolbar-actions" class="toolbar-actions" hidden>
-              <button id="btn-export-rekap-csv" type="button" class="btn btn-secondary">
-                <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
-                <span>Ekspor CSV</span>
-              </button>
-              <button id="btn-print-rekap-pdf" type="button" class="btn btn-secondary">
-                <i data-lucide="printer" aria-hidden="true"></i>
-                <span>Cetak PDF (Per Halaman)</span>
-              </button>
-              <button id="btn-open-upload-pdf" type="button" class="btn btn-accent">
-                <i data-lucide="upload-cloud" aria-hidden="true"></i>
-                <span>Unggah PDF ke Drive</span>
-              </button>
+              <div class="rekap-export-dropdown">
+                <button id="btn-rekap-export-menu" type="button" class="btn btn-primary btn-sm" aria-haspopup="menu" aria-expanded="false" aria-controls="rekap-export-menu">
+                  <i data-lucide="download" aria-hidden="true"></i>
+                  <span>Ekspor &amp; Cetak</span>
+                  <i data-lucide="chevron-down" class="export-chevron" aria-hidden="true"></i>
+                </button>
+                <div id="rekap-export-menu" class="export-dropdown-menu" role="menu" aria-labelledby="btn-rekap-export-menu" hidden>
+                  <button id="btn-export-rekap-csv" type="button" class="export-menu-item" role="menuitem">
+                    <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
+                    <span>Ekspor CSV</span>
+                  </button>
+                  <button id="btn-print-rekap-pdf" type="button" class="export-menu-item" role="menuitem">
+                    <i data-lucide="printer" aria-hidden="true"></i>
+                    <span>Cetak PDF (Per Halaman)</span>
+                  </button>
+                  <button id="btn-open-upload-pdf" type="button" class="export-menu-item" role="menuitem">
+                    <i data-lucide="upload-cloud" aria-hidden="true"></i>
+                    <span>Unggah PDF ke Drive</span>
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -605,7 +619,7 @@
           </div>
 
           <div id="rekap-program-pills" class="filter-chip-row no-print" role="group" aria-label="Filter kategori program rekap">
-            <button type="button" class="filter-chip" data-rekap-program="" aria-pressed="true">Semua Program</button>
+            <button type="button" class="filter-chip is-active" data-rekap-program="" aria-pressed="true">Semua Program</button>
             <button type="button" class="filter-chip" data-rekap-program="Diniyyah" aria-pressed="false">Diniyyah (Resmi)</button>
             <button type="button" class="filter-chip" data-rekap-program="Tahfidz" aria-pressed="false">Tahfidz</button>
             <button type="button" class="filter-chip" data-rekap-program="Tarikh" aria-pressed="false">Tarikh</button>
@@ -642,23 +656,17 @@
                 </select>
               </div>
               <div class="field-group">
-                <label class="field-label" for="rekap-search-input">Cari Santri</label>
+                <label id="rekap-search-label" class="field-label" for="rekap-search-input">Cari Santri</label>
                 <input id="rekap-search-input" type="search" class="input-control" placeholder="Ketik nama atau ID santri..." />
               </div>
             </div>
-            <div class="toolbar-actions" style="justify-content:flex-end;">
-              <button id="btn-reset-rekap" type="button" class="btn btn-secondary" hidden>
+            <div id="rekap-reset-wrap" class="toolbar-actions" style="justify-content:flex-end;" hidden>
+              <button id="btn-reset-rekap" type="button" class="btn-text-reset" hidden>
                 <i data-lucide="rotate-ccw" aria-hidden="true"></i>
                 <span>Reset Filter</span>
               </button>
-              <button id="btn-fetch-rekap" type="button" class="btn btn-primary">
-                <i data-lucide="search" aria-hidden="true"></i>
-                <span>Tampilkan Rekap</span>
-              </button>
             </div>
           </div>
-
-          <div id="rekap-kelas-subtabs" class="kelas-subtabs-bar no-print" role="group" aria-label="Filter sub-tab kelas rekap bulanan" hidden></div>
 
           <div id="admin-rekap-grouped-container" class="stack-gap no-print"></div>
           <div id="admin-rekap-guru-container" class="stack-gap no-print" hidden></div>
@@ -671,15 +679,14 @@
       <div id="admin-panel-kelas" class="tab-panel stack-gap" role="tabpanel" aria-labelledby="admin-tab-kelas" hidden>
         <section id="admin-kelas-management-section" class="surface-card stack-gap no-print">
           <div class="card-spotlight-layer" aria-hidden="true"></div>
-          <div class="section-toolbar" style="margin-bottom:0;">
-            <div>
+          <div class="section-toolbar toolbar-with-refresh" style="margin-bottom:0;">
+            <div class="toolbar-heading-wrap">
               <h2 class="heading-lg">Kelola Kelas &amp; Pemetaan Guru</h2>
               <p class="text-muted" style="margin:2px 0 0;font-size:0.78rem;">Atur daftar kelas resmi dan guru pengampu setiap kelas secara terpusat tanpa membuka Google Sheets.</p>
             </div>
             <div class="toolbar-actions">
-              <button id="btn-refresh-kelas" type="button" class="btn btn-secondary btn-sm">
+              <button id="btn-refresh-kelas" type="button" class="btn btn-secondary btn-icon-sm btn-refresh-compact" aria-label="Muat ulang daftar kelas" title="Muat ulang daftar kelas">
                 <i data-lucide="refresh-cw" aria-hidden="true"></i>
-                <span>Muat Ulang</span>
               </button>
               <button id="btn-add-kelas" type="button" class="btn btn-primary btn-sm">
                 <i data-lucide="folder-plus" aria-hidden="true"></i>
@@ -711,15 +718,14 @@
       <div id="admin-panel-akun" class="tab-panel stack-gap" role="tabpanel" aria-labelledby="admin-tab-akun" hidden>
         <section id="admin-akun-management-section" class="surface-card stack-gap no-print">
           <div class="card-spotlight-layer" aria-hidden="true"></div>
-          <div class="section-toolbar" style="margin-bottom:0;">
-            <div>
+          <div class="section-toolbar toolbar-with-refresh" style="margin-bottom:0;">
+            <div class="toolbar-heading-wrap">
               <h2 class="heading-lg">Kelola Akun Guru &amp; Admin</h2>
               <p class="text-muted" style="margin:2px 0 0;font-size:0.78rem;">Kelola akun masuk, kata sandi, dan pembagian kelas ampu untuk Kepala Madrasah maupun Guru.</p>
             </div>
             <div class="toolbar-actions">
-              <button id="btn-refresh-users" type="button" class="btn btn-secondary btn-sm">
+              <button id="btn-refresh-users" type="button" class="btn btn-secondary btn-icon-sm btn-refresh-compact" aria-label="Muat ulang daftar akun" title="Muat ulang daftar akun">
                 <i data-lucide="refresh-cw" aria-hidden="true"></i>
-                <span>Muat Ulang</span>
               </button>
               <button id="btn-add-user" type="button" class="btn btn-primary btn-sm">
                 <i data-lucide="user-plus" aria-hidden="true"></i>
@@ -775,31 +781,23 @@
         </section>
       </div>
 
-      <!-- MODUL KALKULATOR UAS (AKSES CEPAT HEADER, BUKAN DI TAB BAWAH) -->
+      <!-- MODUL KALKULATOR UAS (AKSES CEPAT DRAWER, BUKAN DI TAB BAWAH) -->
       <div id="admin-panel-uas" class="tab-panel stack-gap" role="region" aria-label="Kalkulator UAS" hidden>
         <div class="calc-view-backbar no-print">
           <button type="button" class="btn btn-secondary btn-sm" data-back-to-dashboard="true">
             <i data-lucide="arrow-left" aria-hidden="true"></i>
             <span>Kembali ke Beranda Laporan</span>
           </button>
-          <button type="button" class="btn btn-secondary btn-sm" data-admin-calc="raport">
-            <i data-lucide="clipboard-list" aria-hidden="true"></i>
-            <span>Buka Kalkulator Raport</span>
-          </button>
         </div>
         <div id="admin-uas-mount"></div>
       </div>
 
-      <!-- MODUL KALKULATOR RAPORT (AKSES CEPAT HEADER, BUKAN DI TAB BAWAH) -->
+      <!-- MODUL KALKULATOR RAPORT (AKSES CEPAT DRAWER, BUKAN DI TAB BAWAH) -->
       <div id="admin-panel-raport" class="tab-panel stack-gap" role="region" aria-label="Kalkulator Raport" hidden>
         <div class="calc-view-backbar no-print">
           <button type="button" class="btn btn-secondary btn-sm" data-back-to-dashboard="true">
             <i data-lucide="arrow-left" aria-hidden="true"></i>
             <span>Kembali ke Beranda Laporan</span>
-          </button>
-          <button type="button" class="btn btn-secondary btn-sm" data-admin-calc="uas">
-            <i data-lucide="calculator" aria-hidden="true"></i>
-            <span>Buka Kalkulator UAS</span>
           </button>
         </div>
         <div id="admin-raport-mount"></div>
@@ -830,9 +828,6 @@
               </span>
             </div>
           </div>
-        </div>
-        <div class="guru-banner-meta">
-          <span id="guru-piket-count" class="status-badge status-hadir mono-num">0 presensi tercatat hari ini</span>
         </div>
       </div>
 
@@ -971,7 +966,7 @@
                 <p class="text-muted" style="margin:2px 0 0;font-size:0.78rem;">Otomatis bersih saat pergantian hari (WIB) sambil menjaga rekap bulanan, dan tersinkron ke Beranda Laporan Admin.</p>
               </div>
               <div class="toolbar-actions">
-                <button id="btn-guru-clear-presensi-harian" type="button" class="btn btn-danger btn-sm">
+                <button id="btn-guru-clear-presensi-harian" type="button" class="btn btn-danger btn-sm" hidden>
                   <i data-lucide="trash-2" aria-hidden="true"></i>
                   <span>Bersihkan Log Harian</span>
                 </button>
@@ -1034,6 +1029,10 @@
               <div class="field-group">
                 <label class="field-label" for="guru-absen-kelas">Kelas &amp; Program</label>
                 <select id="guru-absen-kelas" class="select-control" required></select>
+                <div id="guru-absen-kelas-static" class="static-kelas-badge" hidden>
+                  <i data-lucide="book-open" aria-hidden="true"></i>
+                  <span id="guru-absen-kelas-static-text">-</span>
+                </div>
               </div>
               <div class="field-group">
                 <label class="field-label" for="guru-absen-status">Status Mengajar</label>
@@ -1322,6 +1321,20 @@
           <div class="field-group">
             <label class="field-label" for="santri-tanggal-lahir">Tanggal Lahir</label>
             <input id="santri-tanggal-lahir" type="date" class="input-control mono-num" />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label class="field-label" for="santri-jenis-kelamin">Jenis Kelamin</label>
+            <select id="santri-jenis-kelamin" class="select-control">
+              <option value="">-- Pilih Jenis Kelamin --</option>
+              <option value="Laki-laki">Laki-laki (L)</option>
+              <option value="Perempuan">Perempuan (P)</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="santri-alamat">Alamat</label>
+            <input id="santri-alamat" type="text" class="input-control" placeholder="Alamat lengkap santri" maxlength="200" />
           </div>
         </div>
         <div class="form-grid-2">

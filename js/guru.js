@@ -20,6 +20,7 @@
   let guruSession = null;
   let lastGuruKey = '';
   let tabController = null;
+  let activeGuruTab = 'presensi';
 
   let qrScannerInstance = null;
   let scannerRunning = false;
@@ -130,7 +131,6 @@
     const nameEl = document.getElementById('guru-piket-name');
     const avatarEl = document.getElementById('guru-piket-avatar');
     const dateEl = document.getElementById('guru-piket-date');
-    const countEl = document.getElementById('guru-piket-count');
     const ampuBadge = document.getElementById('guru-kelas-ampu-badge');
     const ampuText = document.getElementById('guru-kelas-ampu-text');
     const unmappedAlert = document.getElementById('guru-unmapped-alert');
@@ -146,8 +146,6 @@
       });
     }
     if (dateEl) dateEl.textContent = UI.formatDateId();
-    const combinedCount = getCombinedTodayPresensi().length;
-    if (countEl) countEl.textContent = `${combinedCount} presensi tercatat hari ini`;
 
     const kelasAmpu = API.parseKelasAmpu(sess.kelas_ampu);
     if (ampuBadge && ampuText) {
@@ -285,10 +283,26 @@
     if (qrSel) {
       qrSel.hidden = kelasAmpu.length <= 1;
       syncSelectEl(qrSel, 'Belum ada kelas ampu');
+      if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(qrSel);
     }
 
     const absenSel = document.getElementById('guru-absen-kelas');
-    syncSelectEl(absenSel, 'Belum ada kelas ampu');
+    const absenStaticBadge = document.getElementById('guru-absen-kelas-static');
+    const absenStaticText = document.getElementById('guru-absen-kelas-static-text');
+    if (absenSel) {
+      syncSelectEl(absenSel, 'Belum ada kelas ampu');
+      const isSingleAbsen = kelasAmpu.length === 1;
+      absenSel.hidden = isSingleAbsen;
+      absenSel.required = !isSingleAbsen;
+      if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(absenSel);
+      if (absenStaticBadge) {
+        absenStaticBadge.hidden = !isSingleAbsen;
+        if (isSingleAbsen) UI.refreshIcons(absenStaticBadge);
+      }
+      if (absenStaticText) {
+        absenStaticText.textContent = isSingleAbsen ? kelasAmpu[0] : '-';
+      }
+    }
   }
 
   function updateAbsensiCountsUI() {
@@ -298,6 +312,9 @@
       const st = String(item.status || 'Hadir');
       if (Object.prototype.hasOwnProperty.call(counts, st)) counts[st]++;
     });
+
+    const clearDailyBtn = document.getElementById('btn-guru-clear-presensi-harian');
+    if (clearDailyBtn) clearDailyBtn.hidden = list.length === 0;
 
     const elH = document.getElementById('guru-sum-hadir');
     const elS = document.getElementById('guru-sum-sakit');
@@ -1699,9 +1716,17 @@ function renderGuruScheduleReminder() {
   };
 
   const setActionKelas = (kelasNama, visible) => {
-    if (actionsWrap) actionsWrap.hidden = !visible;
-    if (startPresensiBtn) startPresensiBtn.dataset.kelas = kelasNama || '';
-    if (isiMateriBtn) isiMateriBtn.dataset.kelas = kelasNama || '';
+    const showPresensi = Boolean(visible) && activeGuruTab !== 'presensi';
+    const showMateri = Boolean(visible) && activeGuruTab !== 'absen-guru';
+    if (actionsWrap) actionsWrap.hidden = !(showPresensi || showMateri);
+    if (startPresensiBtn) {
+      startPresensiBtn.dataset.kelas = kelasNama || '';
+      startPresensiBtn.hidden = !showPresensi;
+    }
+    if (isiMateriBtn) {
+      isiMateriBtn.dataset.kelas = kelasNama || '';
+      isiMateriBtn.hidden = !showMateri;
+    }
   };
 
   if (res.state === 'ongoing' && res.primary) {
@@ -2329,6 +2354,7 @@ function bindGuruAbsenAndProfilEvents() {
 // =========================================================================
 function init(session) {
   guruSession = session || {};
+  activeGuruTab = 'presensi';
   const nextKey = String((guruSession && (guruSession.id_user || guruSession.username)) || '');
   if (nextKey !== lastGuruKey) {
     lastGuruKey = nextKey;
@@ -2344,6 +2370,7 @@ function init(session) {
   }
 
   updateBanner(guruSession);
+  updateAbsensiCountsUI();
   populateManualKelasSelect();
   setPresensiMode('qr');
   closeManualPresensiModal();
@@ -2357,6 +2384,7 @@ function init(session) {
     bindScheduleReminderEvents();
 
     tabController = UI.initSlidingTabs(tablist, (tabName) => {
+      activeGuruTab = String(tabName || 'presensi');
       if (tabName !== 'presensi') {
         stopQRScanner();
         closeManualPresensiModal();
@@ -2377,6 +2405,7 @@ function init(session) {
           session: guruSession,
         });
       }
+      renderGuruScheduleReminder();
     });
   } else if (tabController) {
     tabController.selectByName('presensi', false);

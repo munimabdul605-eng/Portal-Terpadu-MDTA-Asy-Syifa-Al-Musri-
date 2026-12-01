@@ -329,13 +329,19 @@
     }
 
     if (refreshBtn) {
-      refreshBtn.addEventListener('click', () => loadDokumenArsip({ force: true }));
+      refreshBtn.addEventListener('click', () => {
+        if (typeof API.clearResponseCache === 'function') API.clearResponseCache();
+        loadDokumenArsip({ force: true });
+      });
     }
 
     if (searchInput) {
-      searchInput.addEventListener('input', (e) => {
-        arsipState.query = e.target.value || '';
+      const debouncedArsipSearch = UI.debounce((val) => {
+        arsipState.query = val;
         renderArsipList();
+      }, 250);
+      searchInput.addEventListener('input', (e) => {
+        debouncedArsipSearch(e.target.value || '');
       });
     }
 
@@ -459,6 +465,9 @@
     if (backdrop) backdrop.hidden = false;
     if (btn) btn.setAttribute('aria-expanded', 'true');
     document.body.classList.add('drawer-open');
+    if (root.MDTA_MOTION && typeof root.MDTA_MOTION.pauseScroll === 'function') {
+      root.MDTA_MOTION.pauseScroll();
+    }
   }
 
   function closeNavDrawer() {
@@ -467,6 +476,9 @@
     const btn = document.getElementById('btn-nav-drawer');
     if (btn) btn.setAttribute('aria-expanded', 'false');
     document.body.classList.remove('drawer-open');
+    if (root.MDTA_MOTION && typeof root.MDTA_MOTION.resumeScroll === 'function') {
+      root.MDTA_MOTION.resumeScroll();
+    }
     if (UI && typeof UI.canUseMotion === 'function' && UI.canUseMotion() && drawer && !drawer.hidden) {
       if (drawerCloseTimer) return;
       drawer.classList.add('is-closing');
@@ -516,15 +528,19 @@
     if (uasDrawerBtn) {
       uasDrawerBtn.addEventListener('click', () => {
         closeNavDrawer();
-        const target = document.getElementById('btn-open-admin-uas');
-        if (target) target.click();
+        if (!isAdminSession(currentSession || getSession())) return;
+        if (root.MDTA_ADMIN && typeof root.MDTA_ADMIN.openCalculator === 'function') {
+          root.MDTA_ADMIN.openCalculator('uas');
+        }
       });
     }
     if (raportDrawerBtn) {
       raportDrawerBtn.addEventListener('click', () => {
         closeNavDrawer();
-        const target = document.getElementById('btn-open-admin-raport');
-        if (target) target.click();
+        if (!isAdminSession(currentSession || getSession())) return;
+        if (root.MDTA_ADMIN && typeof root.MDTA_ADMIN.openCalculator === 'function') {
+          root.MDTA_ADMIN.openCalculator('raport');
+        }
       });
     }
 
@@ -631,6 +647,14 @@
       if (adminView) adminView.hidden = true;
       if (guruView) guruView.hidden = true;
       updateHeaderAuthUI(null);
+      if (root.MDTA_MOTION && typeof root.MDTA_MOTION.scrollToTop === 'function') {
+        root.MDTA_MOTION.scrollToTop(true);
+      } else {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+      if (root.MDTA_MOTION && typeof root.MDTA_MOTION.onPanelSwitch === 'function') {
+        requestAnimationFrame(() => root.MDTA_MOTION.onPanelSwitch());
+      }
       return;
     }
 
@@ -663,7 +687,14 @@
       UI.toast(`Peran akun "${session.role}" tidak dikenali oleh sistem.`, 'error');
     }
 
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    if (root.MDTA_MOTION && typeof root.MDTA_MOTION.scrollToTop === 'function') {
+      root.MDTA_MOTION.scrollToTop(true);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+    if (root.MDTA_MOTION && typeof root.MDTA_MOTION.onPanelSwitch === 'function') {
+      requestAnimationFrame(() => root.MDTA_MOTION.onPanelSwitch());
+    }
   }
 
   function extractSessionFromLoginResponse(res, fallbackUsername) {
@@ -835,6 +866,10 @@
         showLoginError(expMsg);
         UI.toast(expMsg, 'warn');
       }
+    }
+
+    if (root.MDTA_MOTION && typeof root.MDTA_MOTION.init === 'function') {
+      root.MDTA_MOTION.init();
     }
   });
 

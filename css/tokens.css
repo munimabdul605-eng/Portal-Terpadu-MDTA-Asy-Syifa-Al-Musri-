@@ -16,21 +16,21 @@ html.light {
     radial-gradient(58% 48% at 74% 88%, rgba(127, 228, 0, 0.48) 0%, rgba(173, 241, 60, 0.34) 38%, rgba(230, 254, 144, 0.18) 66%, rgba(242, 254, 216, 0) 84%),
     radial-gradient(46% 42% at 22% 14%, rgba(214, 252, 141, 0.50) 0%, rgba(248, 255, 219, 0) 76%),
     linear-gradient(160deg, #f8ffdb 0%, #f2fed8 52%, #e9fdbe 100%);
-  --bg-band: rgba(248, 255, 224, 0.54);
+  --bg-band: rgba(248, 255, 224, 0.96);
   --bg-surface: #f8fde8;
   --bg-subsurface: #edfad0;
   --bg-subsurface-hover: #e0f7b2;
-  --bg-header: rgba(248, 255, 224, 0.60);
+  --bg-header: rgba(248, 255, 224, 0.96);
   --bg-hover: rgba(15, 31, 5, 0.06);
 
-  /* Token Kaca Frosted Transparan Berbintik (Light) */
-  --glass-card-bg: rgba(255, 255, 250, 0.44);
-  --glass-subcard-bg: rgba(255, 255, 248, 0.34);
-  --glass-subcard-hover: rgba(255, 255, 250, 0.56);
-  --glass-control-bg: rgba(255, 255, 252, 0.68);
-  --glass-input-bg: rgba(255, 255, 252, 0.78);
-  --glass-table-bg: rgba(255, 255, 250, 0.54);
-  --glass-table-head-bg: rgba(242, 254, 216, 0.62);
+  /* Token Permukaan Solid Semi-Transparan Ringan GPU (Light) */
+  --glass-card-bg: rgba(255, 255, 255, 0.96);
+  --glass-subcard-bg: rgba(255, 255, 252, 0.94);
+  --glass-subcard-hover: rgba(248, 255, 224, 0.96);
+  --glass-control-bg: rgba(255, 255, 255, 0.94);
+  --glass-input-bg: rgba(255, 255, 255, 0.96);
+  --glass-table-bg: rgba(255, 255, 255, 0.96);
+  --glass-table-head-bg: rgba(242, 254, 216, 0.96);
   --glass-border: rgba(47, 99, 10, 0.22);
   --glass-inner-border: rgba(47, 99, 10, 0.16);
   --glass-card-sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.58) 0%, rgba(242, 254, 216, 0.14) 48%, rgba(160, 237, 0, 0.14) 100%);
@@ -133,21 +133,21 @@ html.dark {
     radial-gradient(60% 48% at 76% 90%, rgba(193, 250, 85, 0.20) 0%, rgba(160, 237, 0, 0.10) 40%, rgba(20, 36, 7, 0) 76%),
     radial-gradient(50% 48% at 16% 12%, rgba(97, 212, 0, 0.18) 0%, rgba(12, 22, 4, 0) 72%),
     linear-gradient(155deg, #0c1604 0%, #142407 52%, #0e1a05 100%);
-  --bg-band: rgba(13, 24, 5, 0.58);
+  --bg-band: rgba(13, 24, 5, 0.96);
   --bg-surface: #122106;
   --bg-subsurface: #1a2f09;
   --bg-subsurface-hover: #24400e;
-  --bg-header: rgba(13, 24, 5, 0.62);
+  --bg-header: rgba(13, 24, 5, 0.96);
   --bg-hover: rgba(246, 253, 230, 0.10);
 
-  /* Token Kaca Frosted Smoked Berbintik (Dark) */
-  --glass-card-bg: rgba(16, 29, 7, 0.50);
-  --glass-subcard-bg: rgba(21, 38, 9, 0.38);
-  --glass-subcard-hover: rgba(30, 52, 13, 0.56);
-  --glass-control-bg: rgba(20, 36, 8, 0.68);
-  --glass-input-bg: rgba(14, 26, 6, 0.78);
-  --glass-table-bg: rgba(16, 29, 7, 0.56);
-  --glass-table-head-bg: rgba(24, 42, 10, 0.66);
+  /* Token Permukaan Solid Semi-Transparan Ringan GPU (Dark) */
+  --glass-card-bg: rgba(16, 29, 7, 0.96);
+  --glass-subcard-bg: rgba(21, 38, 9, 0.94);
+  --glass-subcard-hover: rgba(30, 52, 13, 0.96);
+  --glass-control-bg: rgba(20, 36, 8, 0.94);
+  --glass-input-bg: rgba(14, 26, 6, 0.96);
+  --glass-table-bg: rgba(16, 29, 7, 0.96);
+  --glass-table-head-bg: rgba(24, 42, 10, 0.96);
   --glass-border: rgba(176, 246, 38, 0.24);
   --glass-inner-border: rgba(176, 246, 38, 0.16);
   --glass-card-sheen: linear-gradient(135deg, rgba(193, 250, 85, 0.10) 0%, rgba(242, 254, 216, 0.03) 48%, rgba(127, 228, 0, 0.09) 100%);

@@ -80,8 +80,22 @@ const SANTRI_EXTRA_COLUMNS = [
   'nik',
   'tempat_lahir',
   'tanggal_lahir',
-  'nama_ayah_kandung'
+  'nama_ayah_kandung',
+  'jenis_kelamin',
+  'alamat'
 ];
+
+function normalizeJenisKelaminValue(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (!s) return '';
+  if (s === 'l' || s === 'lk' || s === 'laki' || s === 'laki-laki' || s === 'laki laki' || s === 'putra') {
+    return 'Laki-laki';
+  }
+  if (s === 'p' || s === 'pr' || s === 'perempuan' || s === 'wanita' || s === 'putri') {
+    return 'Perempuan';
+  }
+  return String(raw || '').trim();
+}
 
 /**
  * Helper untuk merespons JSON dengan format standar
@@ -1977,6 +1991,8 @@ function handleGetSantri(scope) {
     id_santri: String(s.id_santri || '').trim(),
     nama_lengkap: String(s.nama_lengkap || ''),
     nama_ayah_kandung: String(s.nama_ayah_kandung || '').trim(),
+    jenis_kelamin: normalizeJenisKelaminValue(s.jenis_kelamin),
+    alamat: String(s.alamat || '').trim(),
     nis: String(s.nis || '').trim(),
     nik: String(s.nik || '').trim(),
     tempat_lahir: String(s.tempat_lahir || '').trim(),
@@ -2005,6 +2021,8 @@ function handleSaveSantri(data) {
   const tempatLahirVal = data && data.tempat_lahir !== undefined ? String(data.tempat_lahir || '').trim() : undefined;
   const tanggalLahirVal = data && data.tanggal_lahir !== undefined ? formatDateOnlyWIB(data.tanggal_lahir) : undefined;
   const namaAyahVal = data && data.nama_ayah_kandung !== undefined ? String(data.nama_ayah_kandung || '').trim() : undefined;
+  const jkVal = data && data.jenis_kelamin !== undefined ? normalizeJenisKelaminValue(data.jenis_kelamin) : undefined;
+  const alamatVal = data && data.alamat !== undefined ? String(data.alamat || '').trim() : undefined;
 
   const isEdit = Boolean(data && data.isEdit === true);
   const targetId = String((data && data.id_santri) || '').trim();
@@ -2027,6 +2045,8 @@ function handleSaveSantri(data) {
     const finalTempatLahir = tempatLahirVal !== undefined ? tempatLahirVal : String(existing.tempat_lahir || '').trim();
     const finalTanggalLahir = tanggalLahirVal !== undefined ? tanggalLahirVal : formatDateOnlyWIB(existing.tanggal_lahir);
     const finalNamaAyah = namaAyahVal !== undefined ? namaAyahVal : String(existing.nama_ayah_kandung || '').trim();
+    const finalJk = jkVal !== undefined ? jkVal : normalizeJenisKelaminValue(existing.jenis_kelamin);
+    const finalAlamat = alamatVal !== undefined ? alamatVal : String(existing.alamat || '').trim();
 
     const updated = headers.map(h => {
       if (h === 'id_santri') return existing.id_santri;
@@ -2036,6 +2056,8 @@ function handleSaveSantri(data) {
       if (h === 'tempat_lahir') return finalTempatLahir;
       if (h === 'tanggal_lahir') return finalTanggalLahir;
       if (h === 'nama_ayah_kandung') return finalNamaAyah;
+      if (h === 'jenis_kelamin') return finalJk;
+      if (h === 'alamat') return finalAlamat;
       if (h === 'qr_token') return finalQrToken;
       if (h === 'created_at') return existing.created_at || now;
       return data[h] !== undefined ? data[h] : existing[h];
@@ -2056,6 +2078,8 @@ function handleSaveSantri(data) {
       tempat_lahir: finalTempatLahir,
       tanggal_lahir: finalTanggalLahir,
       nama_ayah_kandung: finalNamaAyah,
+      jenis_kelamin: finalJk,
+      alamat: finalAlamat,
       qr_token: finalQrToken,
       updated: true,
       sync_ts: syncTs
@@ -2082,7 +2106,9 @@ function handleSaveSantri(data) {
     nik: nikVal || '',
     tempat_lahir: tempatLahirVal || '',
     tanggal_lahir: tanggalLahirVal || '',
-    nama_ayah_kandung: namaAyahVal || ''
+    nama_ayah_kandung: namaAyahVal || '',
+    jenis_kelamin: jkVal || '',
+    alamat: alamatVal || ''
   };
   const newRowArr = buildRowArrayForHeaders(headers, newRowValues, null);
   const nextRowIdx = Math.max(2, sheet.getLastRow() + 1);
@@ -2098,6 +2124,8 @@ function handleSaveSantri(data) {
     status: newRowValues.status,
     created_at: now,
     nis: newRowValues.nis,
+    jenis_kelamin: newRowValues.jenis_kelamin,
+    alamat: newRowValues.alamat,
     nik: newRowValues.nik,
     tempat_lahir: newRowValues.tempat_lahir,
     tanggal_lahir: newRowValues.tanggal_lahir,
@@ -2536,6 +2564,8 @@ function handleSaveNilaiUAS(data, rootScope) {
   }
 
   ensureSheetProgramColumn('Nilai_UAS');
+  const uasSheetObj = getSheetAndHeaders('Nilai_UAS');
+  ensureColumn(uasSheetObj.sheet, 'mapel');
   const { sheet, headers } = getSheetAndHeaders('Nilai_UAS');
   const rows = getSheetData('Nilai_UAS');
   const santriList = getSheetData('Santri');
@@ -2557,7 +2587,7 @@ function handleSaveNilaiUAS(data, rootScope) {
     throw new Error('Akun guru Anda belum dipetakan ke kelas mana pun.');
   }
 
-  function findExistingUasRow(item, matched, targetKelas, targetPeriode) {
+  function findExistingUasRow(item, matched, targetKelas, targetPeriode, targetMapel) {
     const incomingId = String((item && item.id_uas) || '').trim();
     if (incomingId) {
       const byId = rows.find(r => String(r.id_uas || '').trim() === incomingId);
@@ -2566,11 +2596,14 @@ function handleSaveNilaiUAS(data, rootScope) {
     const targetIdSantri = String((item && item.id_santri) || (matched && matched.id_santri) || '').trim();
     const targetNama = String((item && item.nama_santri) || (matched && matched.nama_lengkap) || '').trim().toLowerCase();
     const targetKelasKey = normalizeKelasName(targetKelas);
+    const targetMapelKey = String(targetMapel || '').trim().toLowerCase();
     if (!targetIdSantri && !targetNama) return null;
 
     return rows.find(r => {
       const rPeriode = String(r.periode || 'Ganjil 2026/2027').trim();
       if (rPeriode !== targetPeriode) return false;
+      const rMapelKey = String(r.mapel || '').trim().toLowerCase();
+      if (targetMapelKey !== rMapelKey) return false;
       const rKelasKey = normalizeKelasName(r.kelas || '');
       if (targetIdSantri && String(r.id_santri || '').trim() === targetIdSantri) {
         return !targetKelasKey || !rKelasKey || rKelasKey === targetKelasKey;
@@ -2591,8 +2624,9 @@ function handleSaveNilaiUAS(data, rootScope) {
       (item.nama_santri && String(s.nama_lengkap).trim().toLowerCase() === String(item.nama_santri).trim().toLowerCase())
     );
     const targetPeriode = String(item.periode || 'Ganjil 2026/2027').trim() || 'Ganjil 2026/2027';
+    const targetMapel = String(item.mapel || '').trim();
     const tentativeKelas = String(item.kelas || (matched && matched.kelas) || '').trim();
-    const existing = findExistingUasRow(item, matched, tentativeKelas, targetPeriode);
+    const existing = findExistingUasRow(item, matched, tentativeKelas, targetPeriode, targetMapel);
     const targetKelas = String(tentativeKelas || (existing && existing.kelas) || '').trim();
     const namaSantri = String(item.nama_santri || (matched && matched.nama_lengkap) || (existing && existing.nama_santri) || '').trim();
 
@@ -2613,7 +2647,7 @@ function handleSaveNilaiUAS(data, rootScope) {
       }
     }
 
-    return { item, matched, targetKelas, targetPeriode, namaSantri };
+    return { item, matched, targetKelas, targetPeriode, targetMapel, namaSantri };
   });
 
   const usedIds = new Set(rows.map(r => String(r.id_uas || '').trim()).filter(Boolean));
@@ -2625,10 +2659,11 @@ function handleSaveNilaiUAS(data, rootScope) {
   const rowsToAppend = [];
   const nextAppendRowBase = Math.max(2, sheet.getLastRow() + 1);
 
-  prepared.forEach(({ item, matched, targetKelas, targetPeriode, namaSantri }) => {
-    const existing = findExistingUasRow(item, matched, targetKelas, targetPeriode);
+  prepared.forEach(({ item, matched, targetKelas, targetPeriode, targetMapel, namaSantri }) => {
+    const existing = findExistingUasRow(item, matched, targetKelas, targetPeriode, targetMapel);
     const resolvedIdSantri = String(item.id_santri || (matched ? matched.id_santri : '') || (existing ? existing.id_santri : '') || '').trim();
     const resolvedSkema = String(item.skema_soal || (existing ? existing.skema_soal : '') || '');
+    const resolvedMapel = targetMapel || String((existing && existing.mapel) || '').trim();
     const pgBenar = Number(item.pg_benar || 0);
     const essayBenar = Number(item.essay_benar || 0);
     const setengahBenar = Number(item.setengah_benar || 0);
@@ -2644,6 +2679,7 @@ function handleSaveNilaiUAS(data, rootScope) {
         nama_santri: namaSantri,
         kelas: targetKelas,
         periode: targetPeriode,
+        mapel: resolvedMapel,
         skema_soal: resolvedSkema,
         pg_benar: pgBenar,
         essay_benar: essayBenar,
@@ -2664,6 +2700,7 @@ function handleSaveNilaiUAS(data, rootScope) {
       existing.nama_santri = namaSantri;
       existing.kelas = targetKelas;
       existing.periode = targetPeriode;
+      existing.mapel = resolvedMapel;
       existing.skema_soal = resolvedSkema;
       existing.pg_benar = pgBenar;
       existing.essay_benar = essayBenar;
@@ -2678,6 +2715,7 @@ function handleSaveNilaiUAS(data, rootScope) {
         nama_santri: namaSantri,
         kelas: targetKelas,
         periode: targetPeriode,
+        mapel: resolvedMapel,
         skema_soal: resolvedSkema,
         pg_benar: pgBenar,
         essay_benar: essayBenar,
@@ -2695,6 +2733,7 @@ function handleSaveNilaiUAS(data, rootScope) {
         nama_santri: namaSantri,
         kelas: targetKelas,
         periode: targetPeriode,
+        mapel: resolvedMapel,
         skema_soal: resolvedSkema,
         pg_benar: pgBenar,
         essay_benar: essayBenar,
@@ -2714,6 +2753,7 @@ function handleSaveNilaiUAS(data, rootScope) {
         nama_santri: namaSantri,
         kelas: targetKelas,
         periode: targetPeriode,
+        mapel: resolvedMapel,
         skema_soal: resolvedSkema,
         pg_benar: pgBenar,
         essay_benar: essayBenar,
@@ -2730,6 +2770,7 @@ function handleSaveNilaiUAS(data, rootScope) {
         nama_santri: namaSantri,
         kelas: targetKelas,
         periode: targetPeriode,
+        mapel: resolvedMapel,
         skema_soal: resolvedSkema,
         pg_benar: pgBenar,
         essay_benar: essayBenar,

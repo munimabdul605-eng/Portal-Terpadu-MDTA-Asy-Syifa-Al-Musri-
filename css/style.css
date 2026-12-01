@@ -83,6 +83,15 @@ body.modal-open {
   overflow: hidden;
 }
 
+button,
+a,
+input,
+select,
+textarea,
+[role="button"] {
+  touch-action: manipulation;
+}
+
 /* R-39: Base pointer & disabled cursor layer */
 a[href],
 button:not(:disabled),
@@ -169,8 +178,8 @@ summary:focus-visible,
   background-image: var(--glass-grain-image);
   background-size: 160px 160px;
   background-repeat: repeat;
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border-bottom: 1px solid var(--glass-border);
   box-shadow: 0 4px 18px rgba(29, 59, 8, 0.08);
   transition: background-color 0.25s ease, border-color 0.25s ease;
@@ -417,8 +426,8 @@ samp {
   background-image: var(--glass-grain-image), var(--glass-card-sheen);
   background-size: 160px 160px, 100% 100%;
   background-repeat: repeat, no-repeat;
-  backdrop-filter: blur(22px) saturate(165%);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-lg);
   padding: 14px 16px;
@@ -547,45 +556,34 @@ samp {
 }
 
 .view-panel:not([hidden]) {
-  animation: viewFadeIn 0.3s var(--ease-fluid) both;
+  animation: none;
 }
 
 .tab-panel:not([hidden]) {
-  animation: panelFadeIn 0.28s var(--ease-out-expo) both;
+  animation: none;
 }
 
 .tab-panel[data-enter-dir="forward"]:not([hidden]) {
-  animation: tabSlideForward 0.3s var(--ease-fluid) both;
+  animation: none;
 }
 
 .tab-panel[data-enter-dir="backward"]:not([hidden]) {
-  animation: tabSlideBackward 0.3s var(--ease-fluid) both;
+  animation: none;
 }
 
-.tab-panel:not([hidden]) .stats-grid > .stat-card {
-  animation: cardRiseIn 0.32s var(--ease-fluid) both;
-}
-
-.tab-panel:not([hidden]) .stats-grid > .stat-card:nth-child(2) {
-  animation-delay: 45ms;
-}
-
-.tab-panel:not([hidden]) .stats-grid > .stat-card:nth-child(3) {
-  animation-delay: 90ms;
-}
-
-.tab-panel:not([hidden]) .stats-grid > .stat-card:nth-child(4) {
-  animation-delay: 135ms;
+.stats-grid > .stat-card {
+  opacity: 1;
+  transform: none;
+  animation: none;
 }
 
 #kepsek-absensi-panel:not([hidden]),
 #kepsek-nilai-panel:not([hidden]),
 #kepsek-guru-panel:not([hidden]) {
-  animation: reportPanelReveal 0.24s var(--ease-fluid) both;
+  animation: none;
 }
 
-.tab-label-mobile,
-.mobile-only-btn-label {
+.tab-label-mobile {
   display: none;
 }
 
@@ -1066,6 +1064,7 @@ samp {
 :root:not(.dark) .btn-primary:hover:not(:disabled),
 :root:not(.dark) .btn-primary span,
 :root:not(.dark) .btn-primary svg,
+:root:not(.dark) .filter-chip.is-active,
 :root:not(.dark) .filter-chip[aria-pressed="true"],
 html.light .tab.active,
 html.light .tab.active span,
@@ -1080,6 +1079,7 @@ html.light .btn-primary,
 html.light .btn-primary:hover:not(:disabled),
 html.light .btn-primary span,
 html.light .btn-primary svg,
+html.light .filter-chip.is-active,
 html.light .filter-chip[aria-pressed="true"] {
   color: #ffffff;
 }
@@ -1099,8 +1099,8 @@ html.light .filter-chip[aria-pressed="true"] {
   background-image: var(--glass-grain-image), var(--glass-card-sheen);
   background-size: 160px 160px, 100% 100%;
   background-repeat: repeat, no-repeat;
-  backdrop-filter: blur(22px) saturate(165%);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-card);
@@ -1359,6 +1359,12 @@ html.light .filter-chip[aria-pressed="true"] {
   border-color: var(--status-alpa-bd);
 }
 
+.status-neutral {
+  color: var(--text-muted);
+  background-color: var(--bg-subsurface);
+  border-color: var(--border-strong);
+}
+
 .filter-chip-row {
   display: flex;
   flex-wrap: wrap;
@@ -1390,15 +1396,13 @@ html.light .filter-chip[aria-pressed="true"] {
   font-size: 0.78rem;
   font-weight: 600;
   transition:
-    background-color var(--dur-fast) ease,
-    color var(--dur-fast) ease,
     border-color var(--dur-fast) ease,
     box-shadow var(--dur-base) var(--ease-snappy),
     transform var(--dur-fast) var(--ease-spring);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .filter-chip:hover:not([aria-pressed="true"]) {
+  .filter-chip:hover:not([aria-pressed="true"]):not(.is-active) {
     border-color: var(--border-hover);
     color: var(--text-primary);
     transform: translateY(-1px);
@@ -1409,11 +1413,12 @@ html.light .filter-chip[aria-pressed="true"] {
   transform: scale(0.94);
 }
 
+.filter-chip.is-active,
 .filter-chip[aria-pressed="true"] {
   background-color: var(--btn-primary-bg);
   color: var(--btn-primary-text);
   border-color: var(--btn-primary-bg);
-  animation: chipSelectPop 260ms var(--ease-spring);
+  animation: chipSelectPop 200ms var(--ease-spring);
 }
 
 /* ==========================================================================
@@ -1861,8 +1866,8 @@ html.light .filter-chip[aria-pressed="true"] {
   inset: 0;
   z-index: 80;
   background-color: var(--modal-backdrop);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2150,8 +2155,8 @@ html.light .filter-chip[aria-pressed="true"] {
   background-image: var(--glass-grain-image);
   background-size: 160px 160px;
   background-repeat: repeat;
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   padding: 14px 16px;
 }
 
@@ -2313,21 +2318,6 @@ html.light .filter-chip[aria-pressed="true"] {
     height: auto !important;
     min-height: 0 !important;
     width: 100%;
-  }
-  .admin-calc-switcher {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    flex: 0 0 auto;
-    height: auto !important;
-    min-height: 0 !important;
-    width: 100%;
-    gap: 8px;
-  }
-  .admin-calc-btn {
-    width: 100%;
-    min-height: 40px;
-    justify-content: center;
-    font-size: 0.8rem;
   }
   .calc-view-backbar {
     flex-direction: column;
@@ -2557,9 +2547,6 @@ html.light .filter-chip[aria-pressed="true"] {
   .mobile-cards-table tbody tr.table-skeleton-row td:nth-child(n+4) {
     display: none;
   }
-  .mobile-only-btn-label {
-    display: inline;
-  }
 
   /* Data Santri Cards (Compact 1-2 line horizontal list card on mobile) */
   .mobile-cards-santri tbody {
@@ -2567,11 +2554,12 @@ html.light .filter-chip[aria-pressed="true"] {
   }
   .mobile-cards-santri tbody tr:not(.table-state-row):not(.table-skeleton-row) {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
     grid-template-areas:
-      "check nama actions"
-      "check kelas actions";
-    gap: 2px 10px;
+      "check nama nama actions"
+      "check jk kelas actions"
+      "check alamat alamat actions";
+    gap: 2px 8px;
     align-items: center;
     padding: 10px 12px;
   }
@@ -2593,11 +2581,14 @@ html.light .filter-chip[aria-pressed="true"] {
   .mobile-cards-santri td.snt-nama .row-chevron-hint {
     display: none;
   }
-  .mobile-cards-santri td.snt-status {
-    display: none;
+  .mobile-cards-santri td.snt-jk {
+    grid-area: jk;
+    font-size: 0.72rem;
+    line-height: 1.2;
+    padding: 0;
   }
-  .mobile-cards-santri td.snt-ayah {
-    display: none;
+  .mobile-cards-santri td.snt-jk::before {
+    content: none;
   }
   .mobile-cards-santri td.snt-kelas {
     grid-area: kelas;
@@ -2608,6 +2599,18 @@ html.light .filter-chip[aria-pressed="true"] {
     overflow-wrap: anywhere;
   }
   .mobile-cards-santri td.snt-kelas::before {
+    content: none;
+  }
+  .mobile-cards-santri td.snt-alamat {
+    grid-area: alamat;
+    font-size: 0.74rem;
+    line-height: 1.25;
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mobile-cards-santri td.snt-alamat::before {
     content: none;
   }
   .mobile-cards-santri td.snt-actions {
@@ -2625,10 +2628,6 @@ html.light .filter-chip[aria-pressed="true"] {
     justify-content: flex-end;
     gap: 6px;
     width: auto;
-  }
-  .mobile-cards-santri .table-actions-cell button[data-detail-santri],
-  .mobile-cards-santri .table-actions-cell button[data-edit-santri] {
-    display: none;
   }
   .mobile-cards-santri .table-actions-cell button[data-qr-santri] {
     width: auto;
@@ -3396,6 +3395,18 @@ html.light .filter-chip[aria-pressed="true"] {
     border: none !important;
     padding: 0 !important;
   }
+
+  .gsap-word-mask {
+    overflow: visible !important;
+    padding-bottom: 0 !important;
+    margin-bottom: 0 !important;
+  }
+
+  .gsap-word-inner,
+  .motion-card-pending {
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }
 
 /* ==========================================================================
@@ -3845,8 +3856,8 @@ html.light .kelas-subtab[aria-pressed="true"] {
   background-image: var(--glass-grain-image), var(--glass-card-sheen);
   background-size: 160px 160px, 100% 100%;
   background-repeat: repeat, no-repeat;
-  backdrop-filter: blur(22px) saturate(165%);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border: 1px solid var(--glass-border);
   box-shadow: var(--shadow-card);
 }
@@ -3935,28 +3946,6 @@ html.dark .live-sync-dot {
   }
 }
 
-.admin-calc-switcher {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.admin-calc-btn[aria-pressed="true"] {
-  background-color: var(--btn-primary-bg);
-  color: var(--btn-primary-text);
-  border-color: var(--btn-primary-bg);
-}
-
-:root:not(.dark) .admin-calc-btn[aria-pressed="true"],
-:root:not(.dark) .admin-calc-btn[aria-pressed="true"] span,
-:root:not(.dark) .admin-calc-btn[aria-pressed="true"] svg,
-html.light .admin-calc-btn[aria-pressed="true"],
-html.light .admin-calc-btn[aria-pressed="true"] span,
-html.light .admin-calc-btn[aria-pressed="true"] svg {
-  color: #ffffff;
-}
-
 .calc-view-backbar {
   display: flex;
   flex-wrap: wrap;
@@ -3970,8 +3959,8 @@ html.light .admin-calc-btn[aria-pressed="true"] svg {
   background-image: var(--glass-grain-image), var(--glass-card-sheen);
   background-size: 160px 160px, 100% 100%;
   background-repeat: repeat, no-repeat;
-  backdrop-filter: blur(22px) saturate(165%);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   box-shadow: var(--shadow-card);
 }
 
@@ -4190,8 +4179,8 @@ html.dark .report-mode-btn[aria-pressed="true"] .mode-count-pill {
   background-image: var(--glass-grain-image), var(--glass-card-sheen);
   background-size: 160px 160px, 100% 100%;
   background-repeat: repeat, no-repeat;
-  backdrop-filter: blur(22px) saturate(165%);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   box-shadow: var(--shadow-card);
 }
 
@@ -4681,8 +4670,8 @@ body.drawer-open {
   inset: 0;
   z-index: 90;
   background-color: var(--modal-backdrop);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   animation: backdropFadeIn 0.22s ease both;
 }
 
@@ -5136,24 +5125,9 @@ body.drawer-open {
     min-height: 0 !important;
     width: 100%;
   }
-  .admin-calc-switcher {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    flex: 0 0 auto;
-    height: auto !important;
-    min-height: 0 !important;
-    width: 100%;
-    gap: 8px;
-  }
   .kepsek-kelas-filter-group {
     max-width: 100%;
     width: 100%;
-  }
-  .admin-calc-btn {
-    width: 100%;
-    min-height: 40px;
-    justify-content: center;
-    font-size: 0.8rem;
   }
   .calc-view-backbar {
     flex-direction: column;
@@ -5625,8 +5599,8 @@ body.cselect-mobile-open {
   }
   .cselect-portal.is-mobile .cselect-backdrop {
     background: var(--modal-backdrop);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     animation: cselectBackdropIn 180ms ease-out both;
   }
   .cselect-portal.is-mobile.is-closing .cselect-backdrop {
@@ -6146,6 +6120,317 @@ body.cselect-mobile-open {
 }
 
 /* ==========================================================================
+   MONITORING GURU JADWAL, MULTI-KELAS, & EKSPOR DROPDOWN REKAP BULANAN
+   ========================================================================== */
+.guru-monitor-card.is-off-schedule {
+  opacity: 0.88;
+  border-style: dashed;
+}
+
+.guru-offschedule-divider {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  padding: 6px 2px 2px;
+  border-top: 1px dashed var(--border-subtle);
+}
+
+.guru-class-status-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.guru-class-status-item {
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: var(--glass-subcard-bg);
+  border: 1px solid var(--glass-inner-border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.guru-class-status-item.is-pending {
+  border-color: var(--status-sakit-bd);
+}
+
+.guru-class-status-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rekap-export-dropdown {
+  position: relative;
+  display: inline-block;
+}
+
+.rekap-export-dropdown .export-chevron {
+  width: 15px;
+  height: 15px;
+  transition: transform 180ms ease-out;
+}
+
+#btn-rekap-export-menu[aria-expanded="true"] .export-chevron {
+  transform: rotate(180deg);
+}
+
+.export-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 225px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-modal);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  animation: cselectPopoverIn 180ms ease-out both;
+}
+
+.export-dropdown-menu[hidden] {
+  display: none !important;
+}
+
+.export-menu-item {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease-out;
+}
+
+.export-menu-item svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--accent-brand-ink);
+}
+
+.export-menu-item:hover,
+.export-menu-item:focus-visible {
+  background: var(--bg-subsurface);
+  outline: none;
+}
+
+.btn-text-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--accent-brand-ink);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease-out;
+}
+
+.btn-text-reset svg {
+  width: 14px;
+  height: 14px;
+}
+
+.btn-text-reset:hover,
+.btn-text-reset:focus-visible {
+  background: var(--bg-subsurface);
+  outline: none;
+}
+
+.btn-text-reset[hidden] {
+  display: none !important;
+}
+
+@media screen and (max-width: 768px) {
+  .rekap-export-dropdown {
+    width: 100%;
+  }
+  #btn-rekap-export-menu {
+    width: 100%;
+    justify-content: center;
+  }
+  .export-dropdown-menu {
+    left: 0;
+    right: 0;
+    min-width: 0;
+  }
+}
+
+/* ==========================================================================
+   KURASI ELEMEN KONTEKSTUAL (BADGE KELAS TUNGGAL & TOMBOL REFRESH RINGKAS)
+   ========================================================================== */
+.static-kelas-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background-color: var(--glass-control-bg);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.static-kelas-badge[hidden] {
+  display: none !important;
+}
+
+.static-kelas-badge svg {
+  width: 15px;
+  height: 15px;
+  color: var(--accent-brand-ink);
+  flex-shrink: 0;
+}
+
+.btn-refresh-compact {
+  flex: 0 0 auto;
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 10px;
+}
+
+.section-toolbar.toolbar-with-refresh {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  gap: 10px;
+}
+
+.section-toolbar.toolbar-with-refresh .toolbar-heading-wrap {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.section-toolbar.toolbar-with-refresh > .toolbar-actions {
+  flex-shrink: 0;
+}
+
+@media screen and (max-width: 768px) {
+  .section-toolbar.toolbar-with-refresh {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 8px 10px;
+  }
+  .section-toolbar.toolbar-with-refresh > .toolbar-actions {
+    display: contents;
+  }
+  .section-toolbar.toolbar-with-refresh .btn-refresh-compact {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    align-self: start;
+    flex: 0 0 auto;
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    min-height: 34px;
+    padding: 0;
+  }
+  .section-toolbar.toolbar-with-refresh .toolbar-actions > .btn:not(.btn-refresh-compact) {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 40px;
+  }
+}
+
+/* ==========================================================================
+   LENIS SMOOTH SCROLL, GSAP WORD REVEAL & MOTION CARD ENGINE
+   ========================================================================== */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis:not(.lenis-autoToggle).lenis-stopped {
+  overflow: clip;
+}
+
+.lenis [data-lenis-prevent],
+.lenis [data-lenis-prevent-wheel],
+.lenis [data-lenis-prevent-touch] {
+  overscroll-behavior: contain;
+}
+
+.gsap-word-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding-bottom: 0.14em;
+  margin-bottom: -0.14em;
+}
+
+.gsap-word-inner {
+  display: inline-block;
+  will-change: transform, opacity;
+}
+
+.motion-card-pending {
+  opacity: 0;
+  transform: translateY(18px) scale(0.988);
+  will-change: transform, opacity;
+}
+
+html.has-motion-engine .surface-card.motion-hover-card,
+html.has-motion-engine .stat-card.motion-hover-card,
+html.has-motion-engine .kelas-manage-card.motion-hover-card,
+html.has-motion-engine .guru-monitor-card.motion-hover-card,
+html.has-motion-engine .kelas-report-block.motion-hover-card,
+html.has-motion-engine .nilai-rekap-card.motion-hover-card,
+html.has-motion-engine .rekap-kelas-card.motion-hover-card,
+html.has-motion-engine .rekap-guru-section-card.motion-hover-card,
+html.has-motion-engine .manual-roster-card.motion-hover-card,
+html.has-motion-engine .schedule-reminder-card.motion-hover-card {
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.24s var(--ease-smooth),
+    background-color 0.25s ease;
+}
+
+html.has-motion-engine .surface-card.motion-hover-card:hover,
+html.has-motion-engine .stat-card.motion-hover-card:hover,
+html.has-motion-engine .stat-card.motion-hover-card:hover .stat-icon-pill {
+  transform: none;
+}
+
+html.has-motion-engine .stat-card.motion-hover-card .stat-icon-pill {
+  transition: none;
+}
+
+/* ==========================================================================
    REDUCED MOTION SUPPORT (R-39)
    ========================================================================== */
 @media (prefers-reduced-motion: reduce) {
@@ -6160,5 +6445,113 @@ body.cselect-mobile-open {
   .toast-progress,
   .sched-live-dot {
     display: none !important;
+  }
+  .gsap-word-mask {
+    overflow: visible !important;
+    padding-bottom: 0 !important;
+    margin-bottom: 0 !important;
+  }
+  .gsap-word-inner,
+  .motion-card-pending {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/* ==========================================================================
+   PAGINATION, REKAP ACCORDION, & PERFORMA MOBILE ANTI-BLUR
+   ========================================================================== */
+.table-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  margin-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.82rem;
+}
+
+.table-pagination[hidden] {
+  display: none !important;
+}
+
+.table-pagination-info {
+  color: var(--text-muted);
+}
+
+.table-pagination-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.table-pagination-page {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  min-width: 56px;
+  text-align: center;
+}
+
+.rekap-accordion-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}
+
+.rekap-accordion-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.rekap-accordion-btn:hover .rekap-accordion-chevron {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.rekap-accordion-body[hidden] {
+  display: none !important;
+}
+
+.snt-alamat-text {
+  display: block;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .site-header,
+  .surface-card,
+  .guru-banner,
+  .modal-backdrop,
+  .site-footer,
+  .page-header-row,
+  .calc-view-backbar,
+  .presensi-mode-bar,
+  .drawer-backdrop,
+  .cselect-backdrop {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .snt-alamat-text {
+    max-width: 100%;
   }
 }

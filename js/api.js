@@ -260,9 +260,16 @@
       if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
       btn.disabled = true;
       btn.setAttribute('aria-busy', 'true');
-      btn.innerHTML = `<i data-lucide="loader-2" class="spin-icon" aria-hidden="true"></i><span>${esc(
-        loadingLabel || 'Memproses...'
-      )}</span>`;
+      const hasClass = (cls) =>
+        btn.classList && typeof btn.classList.contains === 'function'
+          ? btn.classList.contains(cls)
+          : String(btn.className || '').split(/\s+/).includes(cls);
+      const isIconOnly = hasClass('btn-icon') || hasClass('btn-icon-sm');
+      btn.innerHTML = isIconOnly
+        ? '<i data-lucide="loader-2" class="spin-icon" aria-hidden="true"></i>'
+        : `<i data-lucide="loader-2" class="spin-icon" aria-hidden="true"></i><span>${esc(
+            loadingLabel || 'Memproses...'
+          )}</span>`;
       refreshIcons(btn);
     } else {
       btn.disabled = false;
@@ -348,8 +355,12 @@
     }
 
     const prevFocus = document.activeElement;
+    backdrop.setAttribute('data-lenis-prevent', '');
     backdrop.hidden = false;
     document.body.classList.add('modal-open');
+    if (root.MDTA_MOTION && typeof root.MDTA_MOTION.pauseScroll === 'function') {
+      root.MDTA_MOTION.pauseScroll();
+    }
 
     const panel = backdrop.querySelector('.modal-panel') || backdrop;
     function onKeyDown(e) {
@@ -413,6 +424,9 @@
     }
     if (modalStack.length === 0) {
       document.body.classList.remove('modal-open');
+      if (root.MDTA_MOTION && typeof root.MDTA_MOTION.resumeScroll === 'function') {
+        root.MDTA_MOTION.resumeScroll();
+      }
     }
     if (closedEntry && typeof closedEntry.onClose === 'function') {
       closedEntry.onClose();
@@ -521,6 +535,9 @@
       requestAnimationFrame(() => positionPill(tabEl));
       if (emit && typeof onSelect === 'function') {
         onSelect(tabEl.dataset.tab || '', tabEl);
+      }
+      if (root.MDTA_MOTION && typeof root.MDTA_MOTION.onPanelSwitch === 'function') {
+        root.MDTA_MOTION.onPanelSwitch();
       }
     }
 
@@ -812,6 +829,7 @@
     const portal = document.createElement('div');
     portal.id = 'cselect-portal';
     portal.className = 'cselect-portal';
+    portal.setAttribute('data-lenis-prevent', '');
     portal.hidden = true;
 
     const backdrop = document.createElement('div');
@@ -845,6 +863,7 @@
     const optionsList = document.createElement('div');
     optionsList.className = 'cselect-options';
     optionsList.setAttribute('role', 'listbox');
+    optionsList.setAttribute('data-lenis-prevent', '');
 
     panel.appendChild(handle);
     panel.appendChild(sheetHead);
@@ -1495,6 +1514,7 @@
     url.searchParams.set('action', action);
     if (params && typeof params === 'object') {
       Object.keys(params).forEach((k) => {
+        if (k === '_force' || k === 'force') return;
         if (params[k] !== undefined && params[k] !== null && params[k] !== '') {
           url.searchParams.set(k, String(params[k]));
         }
@@ -1511,6 +1531,19 @@
     }
 
     const reqKey = url.toString();
+    const forceBypass = Boolean(params && (params._force === true || params.force === true));
+    const cacheableGet =
+      !forceBypass &&
+      action !== 'ping' &&
+      action !== 'getSyncVersion';
+
+    if (cacheableGet) {
+      const cachedHit = readGetResponseCache(reqKey);
+      if (cachedHit) {
+        return Promise.resolve(cachedHit);
+      }
+    }
+
     if (inflightGetRequests.has(reqKey)) {
       return inflightGetRequests.get(reqKey);
     }
@@ -1526,13 +1559,74 @@
         throw new Error(`Gagal terhubung ke server (${action}): periksa koneksi internet atau akses deployment Apps Script.`);
       }
 
-      return parseGasResponse(response, action);
+      const parsed = await parseGasResponse(response, action);
+      if (cacheableGet && parsed && typeof parsed === 'object') {
+        writeGetResponseCache(reqKey, parsed);
+      }
+      return parsed;
     })().finally(() => {
       inflightGetRequests.delete(reqKey);
     });
 
     inflightGetRequests.set(reqKey, reqPromise);
     return reqPromise;
+  }
+
+  const GET_RESP_MEM_CACHE = new Map();
+  const GET_RESP_SESSION_PREFIX = 'mdta_gas_get_v1_';
+  const GET_RESP_TTL_MS = 180000;
+
+  function readGetResponseCache(reqKey) {
+    const now = Date.now();
+    const mem = GET_RESP_MEM_CACHE.get(reqKey);
+    if (mem && now - mem.ts < GET_RESP_TTL_MS) {
+      return mem.data;
+    }
+    if (mem) GET_RESP_MEM_CACHE.delete(reqKey);
+    try {
+      if (root.sessionStorage) {
+        const raw = root.sessionStorage.getItem(GET_RESP_SESSION_PREFIX + reqKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.data && now - Number(parsed.ts || 0) < GET_RESP_TTL_MS) {
+            GET_RESP_MEM_CACHE.set(reqKey, parsed);
+            return parsed.data;
+          }
+          root.sessionStorage.removeItem(GET_RESP_SESSION_PREFIX + reqKey);
+        }
+      }
+    } catch (err) {
+      // Abaikan jika sessionStorage tidak tersedia
+    }
+    return null;
+  }
+
+  function writeGetResponseCache(reqKey, data) {
+    const entry = { data, ts: Date.now() };
+    GET_RESP_MEM_CACHE.set(reqKey, entry);
+    try {
+      if (root.sessionStorage) {
+        root.sessionStorage.setItem(GET_RESP_SESSION_PREFIX + reqKey, JSON.stringify(entry));
+      }
+    } catch (err) {
+      // Abaikan jika quota sessionStorage penuh
+    }
+  }
+
+  function clearGetResponseCache() {
+    GET_RESP_MEM_CACHE.clear();
+    try {
+      if (root.sessionStorage) {
+        const keys = [];
+        for (let i = 0; i < root.sessionStorage.length; i++) {
+          const k = root.sessionStorage.key(i);
+          if (k && k.startsWith(GET_RESP_SESSION_PREFIX)) keys.push(k);
+        }
+        keys.forEach((k) => root.sessionStorage.removeItem(k));
+      }
+    } catch (err) {
+      // Abaikan
+    }
   }
 
   async function requestPost(action, payload) {
@@ -1567,7 +1661,11 @@
       throw new Error(`Gagal mengirim data ke server (${action}): periksa koneksi internet atau akses Web App.`);
     }
 
-    return parseGasResponse(response, action);
+    const parsed = await parseGasResponse(response, action);
+    if (action !== 'login') {
+      clearGetResponseCache();
+    }
+    return parsed;
   }
 
   function pick(obj, keys, fallback) {
@@ -1599,10 +1697,25 @@
   }
 
   // Normalizer selaras kolom Database Sistem MDTA
+  function normalizeJenisKelamin(raw) {
+    const s = String(raw || '').trim().toLowerCase();
+    if (!s) return '';
+    if (s === 'l' || s === 'lk' || s === 'laki' || s === 'laki-laki' || s === 'laki laki' || s === 'putra') {
+      return 'Laki-laki';
+    }
+    if (s === 'p' || s === 'pr' || s === 'perempuan' || s === 'wanita' || s === 'putri') {
+      return 'Perempuan';
+    }
+    return String(raw || '').trim();
+  }
+
   function normalizeSantri(raw) {
     const id = String(pick(raw, ['id_santri', 'id'], '')).trim();
     const nama = String(pick(raw, ['nama_lengkap', 'nama', 'name'], ''));
     const namaAyahKandung = String(pick(raw, ['nama_ayah_kandung', 'nama_ayah', 'ayah_kandung', 'ayah'], '')).trim();
+    const jenisKelamin = normalizeJenisKelamin(pick(raw, ['jenis_kelamin', 'jk', 'gender', 'kelamin'], ''));
+    const jkShort = jenisKelamin === 'Laki-laki' ? 'L' : jenisKelamin === 'Perempuan' ? 'P' : '-';
+    const alamat = String(pick(raw, ['alamat', 'alamat_lengkap', 'domisili'], '')).trim();
     const nis = String(pick(raw, ['nis', 'nis_santri', 'no_induk'], '')).trim();
     const nik = String(pick(raw, ['nik', 'nik_santri', 'no_nik'], '')).trim();
     const tempatLahir = String(pick(raw, ['tempat_lahir', 'tmp_lahir'], '')).trim();
@@ -1622,6 +1735,9 @@
       nama_lengkap: nama,
       nama: nama,
       nama_ayah_kandung: namaAyahKandung,
+      jenis_kelamin: jenisKelamin,
+      jk_short: jkShort,
+      alamat,
       kelas: String(pick(raw, ['kelas', 'rombel', 'class'], '')),
       no_wa_ortu: wa,
       no_hp: wa,
@@ -1966,6 +2082,50 @@
     return { type: 'off', kelas: kelasNorm, isoDate, weekdayShort };
   }
 
+  function isClassScheduledOnDate(rawKelas, isoDate, weekdayShort) {
+    const kNorm = normalizeKelas(rawKelas);
+    const targetIso = normalizeISODate(isoDate || todayISO());
+    const targetDay =
+      weekdayShort ||
+      DAY_SHORT_ORDER[weekdayIndexFromIso(targetIso)] ||
+      getWibDateParts(new Date()).weekdayShort;
+    const eff = getEffectiveScheduleForDate(kNorm, targetIso, targetDay);
+    if (eff.type === 'holiday') {
+      return {
+        scheduled: false,
+        reason: 'Libur',
+        isOverride: true,
+        jamMulai: '',
+        jamSelesai: '',
+        hariLabel: formatHariMengajarShort(kNorm.hari_mengajar_list),
+        catatan: eff.overrideCatatan || '',
+        kelas: kNorm,
+      };
+    }
+    if (eff.type === 'scheduled') {
+      return {
+        scheduled: true,
+        reason: eff.isOverride ? 'Ubah Jam' : 'fixed',
+        isOverride: Boolean(eff.isOverride),
+        jamMulai: eff.jamMulai || '',
+        jamSelesai: eff.jamSelesai || '',
+        hariLabel: formatHariMengajarShort(kNorm.hari_mengajar_list),
+        catatan: eff.overrideCatatan || '',
+        kelas: kNorm,
+      };
+    }
+    return {
+      scheduled: false,
+      reason: kNorm.status === 'nonaktif' ? 'nonaktif' : 'off_day',
+      isOverride: false,
+      jamMulai: kNorm.jam_mulai || '',
+      jamSelesai: kNorm.jam_selesai || '',
+      hariLabel: formatHariMengajarShort(kNorm.hari_mengajar_list),
+      catatan: '',
+      kelas: kNorm,
+    };
+  }
+
   function resolveClassScheduleState(classesList, nowInput) {
     const nowWib = getWibDateParts(nowInput);
     const activeClasses = (Array.isArray(classesList) ? classesList : [])
@@ -2209,6 +2369,7 @@
       nama_santri: String(pick(raw, ['nama_santri', 'nama'], '-')),
       kelas: String(pick(raw, ['kelas'], '-')),
       periode: String(pick(raw, ['periode'], 'Ganjil 2026/2027')),
+      mapel: String(pick(raw, ['mapel', 'mata_pelajaran'], '')).trim(),
       skema_soal: String(pick(raw, ['skema_soal', 'skema'], '-')),
       pg_benar: parseLocaleNumber(pick(raw, ['pg_benar'], 0), 0),
       essay_benar: parseLocaleNumber(pick(raw, ['essay_benar'], 0), 0),
@@ -2441,8 +2602,71 @@
     bindAvatarFallbacks(el);
   }
 
+  function debounce(fn, waitMs) {
+    let timerId = null;
+    const delay = Number.isFinite(Number(waitMs)) ? Number(waitMs) : 250;
+    return function debouncedFn() {
+      const ctx = this;
+      const args = arguments;
+      if (timerId) clearTimeout(timerId);
+      timerId = setTimeout(() => {
+        timerId = null;
+        fn.apply(ctx, args);
+      }, delay);
+    };
+  }
+
+  function renderPaginationBar(containerEl, opts) {
+    if (!containerEl) return;
+    const totalItems = Math.max(0, Number(opts && opts.totalItems) || 0);
+    const pageSize = Math.max(1, Number(opts && opts.pageSize) || 25);
+    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+    const page = Math.min(totalPages, Math.max(1, Number(opts && opts.page) || 1));
+
+    if (totalItems <= pageSize) {
+      containerEl.hidden = true;
+      containerEl.innerHTML = '';
+      return;
+    }
+
+    const startItem = (page - 1) * pageSize + 1;
+    const endItem = Math.min(totalItems, page * pageSize);
+    const unit = (opts && opts.label) || 'data';
+
+    containerEl.hidden = false;
+    containerEl.innerHTML = `
+      <span class="table-pagination-info text-muted mono-num">Menampilkan ${startItem}-${endItem} dari ${totalItems} ${esc(unit)} (Hal ${page}/${totalPages})</span>
+      <div class="table-pagination-actions">
+        <button type="button" class="btn btn-secondary btn-sm" data-pg-dir="prev" ${page <= 1 ? 'disabled' : ''}>
+          <i data-lucide="chevron-left" aria-hidden="true"></i>
+          <span>Sebelumnya</span>
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" data-pg-dir="next" ${page >= totalPages ? 'disabled' : ''}>
+          <span>Berikutnya</span>
+          <i data-lucide="chevron-right" aria-hidden="true"></i>
+        </button>
+      </div>
+    `;
+
+    const prevBtn = containerEl.querySelector('[data-pg-dir="prev"]');
+    const nextBtn = containerEl.querySelector('[data-pg-dir="next"]');
+    if (prevBtn && opts && typeof opts.onPageChange === 'function') {
+      prevBtn.addEventListener('click', () => {
+        if (page > 1) opts.onPageChange(page - 1);
+      });
+    }
+    if (nextBtn && opts && typeof opts.onPageChange === 'function') {
+      nextBtn.addEventListener('click', () => {
+        if (page < totalPages) opts.onPageChange(page + 1);
+      });
+    }
+    refreshIcons(containerEl);
+  }
+
   root.MDTA_UI = {
     esc,
+    debounce,
+    renderPaginationBar,
     parseLocaleNumber,
     refreshIcons,
     formatDateId,
@@ -2524,6 +2748,7 @@
   }
 
   function clearAllCache() {
+    clearGetResponseCache();
     const prefix = CONFIG.CACHE_PREFIX || 'mdta_swr_v1_';
     try {
       if (root.localStorage) {
@@ -2800,12 +3025,15 @@
     normalizeDokumen,
     normalizeLogSetoran,
     normalizeKategoriProgram,
+    normalizeJenisKelamin,
+    clearResponseCache: clearGetResponseCache,
     defaultHariMengajarForProgram,
     parseHariMengajar,
     formatHariMengajarShort,
     normalizeTimeHHMM,
     parseLegacyJadwalRange,
     getWibDateParts,
+    isClassScheduledOnDate,
     resolveClassScheduleState,
     normalizeISODate,
     formatTTL,
