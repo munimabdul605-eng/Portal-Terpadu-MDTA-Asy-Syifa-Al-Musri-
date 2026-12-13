@@ -46,6 +46,46 @@
     return String(val || '').trim().toLowerCase();
   }
 
+  function normMapelKey(val) {
+    return String(val || '')
+      .toLowerCase()
+      .replace(/['\u2018\u2019`\u00B4"]/g, '')
+      .replace(/[-_/]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function syncDynamicMapelOptions(selectEl, extraItems) {
+    if (!selectEl) return;
+    const prevVal = String(selectEl.value || '').trim();
+    const prevKey = normMapelKey(prevVal);
+    const mapelByKey = new Map();
+    const registerMapel = (raw) => {
+      const clean = String(raw || '').trim();
+      if (!clean) return;
+      const k = normMapelKey(clean);
+      if (!k) return;
+      if (!mapelByKey.has(k)) mapelByKey.set(k, clean);
+    };
+    (CONFIG.MAPEL_OPTIONS || []).forEach(registerMapel);
+    (STATE.nilaiUAS || []).forEach((u) => registerMapel(u && u.mapel));
+    (STATE.nilaiRaportSaved || []).forEach((r) => registerMapel(r && r.mapel));
+    if (Array.isArray(extraItems)) extraItems.forEach(registerMapel);
+
+    const sortedLabels = Array.from(mapelByKey.values()).sort((a, b) => a.localeCompare(b, 'id'));
+    const optionsHtml = ['<option value="">Semua / Umum</option>']
+      .concat(sortedLabels.map((m) => `<option value="${UI.esc(m)}">${UI.esc(m)}</option>`))
+      .join('');
+    selectEl.innerHTML = optionsHtml;
+
+    if (prevKey && mapelByKey.has(prevKey)) {
+      selectEl.value = mapelByKey.get(prevKey);
+    } else {
+      selectEl.value = '';
+    }
+    if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(selectEl);
+  }
+
   function getPredicate(score) {
     return API.computeRaportGrade(score);
   }
@@ -561,9 +601,16 @@
       return CONFIG.UAS_SCHEMES.find((s) => s.id === id) || CONFIG.UAS_SCHEMES[0];
     }
 
+    function getUasDraftKey(sKey, kelasOverride, mapelOverride) {
+      const kVal = kelasOverride !== undefined ? kelasOverride : (kelasInput ? kelasInput.value : '');
+      const mVal = mapelOverride !== undefined ? mapelOverride : (mapelSelect ? mapelSelect.value : '');
+      return `${normKelasKey(kVal)}||${normMapelKey(mVal)}||${sKey}`;
+    }
+
     function getRowDraft(sKey) {
+      const dKey = getUasDraftKey(sKey);
       return (
-        uasDraftMap.get(sKey) || {
+        uasDraftMap.get(dKey) || {
           pg_benar: 0,
           essay_benar: 0,
           setengah_benar: 0,
@@ -571,6 +618,57 @@
           id_uas: '',
         }
       );
+    }
+
+    function hydrateUasDraftsFromSaved(forceOverwrite) {
+      const activeK = normKelasKey(kelasInput ? kelasInput.value : '');
+      const activeM = normMapelKey(mapelSelect ? mapelSelect.value : '');
+      const activeSess = getScopeSession(scope);
+      const savedPool = scope === 'guru'
+        ? API.filterByGuruScope(STATE.nilaiUAS || [], activeSess, 'kelas')
+        : (STATE.nilaiUAS || []);
+      const roster = getCurrentRoster();
+
+      roster.forEach((s) => {
+        const sKey = getSantriRowKey(s);
+        const dKey = getUasDraftKey(sKey);
+        const existing = uasDraftMap.get(dKey);
+        if (existing && existing.touched && !forceOverwrite) return;
+
+        const sId = String(s.id_santri || '').trim();
+        const sNama = String(s.nama_lengkap || '').trim().toLowerCase();
+        const sKelasList = API.parseKelasAmpu(s.kelas).map(normKelasKey);
+
+        const match = savedPool.find((item) => {
+          const sameSantri =
+            (sId && item.id_santri && String(item.id_santri).trim() === sId) ||
+            (sNama && String(item.nama_santri || '').trim().toLowerCase() === sNama);
+          if (!sameSantri) return false;
+          const itemK = normKelasKey(item.kelas);
+          if (activeK) {
+            if (itemK && itemK !== activeK) return false;
+          } else if (sKelasList.length > 0 && itemK && !sKelasList.includes(itemK)) {
+            return false;
+          }
+          const itemM = normMapelKey(item.mapel);
+          if (activeM) {
+            if (itemM !== activeM) return false;
+          }
+          return true;
+        });
+
+        if (match) {
+          uasDraftMap.set(dKey, {
+            id_uas: match.id_uas || '',
+            pg_benar: Number(match.pg_benar ?? 0),
+            essay_benar: Number(match.essay_benar ?? 0),
+            setengah_benar: Number(match.setengah_benar ?? 0),
+            touched: false,
+          });
+        } else if (forceOverwrite || (existing && !existing.touched)) {
+          uasDraftMap.delete(dKey);
+        }
+      });
     }
 
     function computeRowUAS(draft, scheme) {
@@ -832,7 +930,7 @@
             touched: true,
             [field]: UI.parseLocaleNumber(inp.value, 0),
           });
-          uasDraftMap.set(sKey, next);
+          uasDraftMap.set(getUasDraftKey(sKey), next);
           persistUasDrafts();
           const evalRes = recalculateAllUASRows();
           const rowCalc = computeRowUAS(next, evalRes.scheme);
@@ -874,7 +972,7 @@
         lastSavedUasBatch = [];
       } else {
         const activeRoster = getCurrentRoster();
-        activeRoster.forEach((s) => uasDraftMap.delete(getSantriRowKey(s)));
+        activeRoster.forEach((s) => uasDraftMap.delete(getUasDraftKey(getSantriRowKey(s))));
       }
       persistUasDrafts();
       renderUASRoster();
@@ -918,7 +1016,7 @@
         return;
       }
       const sKey = getSantriRowKey(targetSantri);
-      uasDraftMap.set(sKey, {
+      uasDraftMap.set(getUasDraftKey(sKey), {
         id_uas: item.id_uas || '',
         pg_benar: Number(item.pg_benar ?? 0),
         essay_benar: Number(item.essay_benar ?? 0),
@@ -950,11 +1048,13 @@
         scope === 'guru'
           ? API.filterByGuruScope(STATE.nilaiUAS || [], activeSess, 'kelas')
           : STATE.nilaiUAS || [];
-      const activeMapelFilter = mapelSelect ? String(mapelSelect.value || '').trim().toLowerCase() : '';
+      const activeKelasFilter = kelasInput ? normKelasKey(kelasInput.value) : '';
+      const activeMapelFilter = mapelSelect ? normMapelKey(mapelSelect.value) : '';
       const historyPool = historyPoolRaw.filter((item) => {
         if (hiddenHistoryKeys.has(makeHistoryItemKey(item))) return false;
+        if (activeKelasFilter && normKelasKey(item.kelas) !== activeKelasFilter) return false;
         if (activeMapelFilter) {
-          const itemM = String(item.mapel || '').trim().toLowerCase();
+          const itemM = normMapelKey(item.mapel);
           if (itemM !== activeMapelFilter) return false;
         }
         return true;
@@ -1102,7 +1202,10 @@
         STATE.nilaiUAS = freshUAS;
         STATE.loaded.uas = true;
         if (CACHE_REF) CACHE_REF.write('nilaiUAS', freshUAS);
+        syncDynamicMapelOptions(mapelSelect);
+        hydrateUasDraftsFromSaved(false);
         if (changed || prevUAS.length === 0) {
+          if (!isUasTbodyFocused()) renderUASRoster();
           renderUASHistory();
         }
       } catch (err) {
@@ -1225,20 +1328,18 @@
       return { savedCount: d.savedCount || savedSnapshot.length, items: savedSnapshot };
     }
 
-    [kelasInput].forEach((sel) => {
+    [kelasInput, mapelSelect].forEach((sel) => {
       if (!sel) return;
       sel.addEventListener('change', () => {
-        uasUserPickedAll = !String(sel.value || '').trim();
+        if (sel === kelasInput) {
+          uasUserPickedAll = !String(sel.value || '').trim();
+        }
         uasPage = 1;
+        hydrateUasDraftsFromSaved(false);
         renderUASRoster();
-      });
-    });
-
-    if (mapelSelect) {
-      mapelSelect.addEventListener('change', () => {
         renderUASHistory();
       });
-    }
+    });
 
     function collectUasExportRows() {
       const evalState = recalculateAllUASRows();
@@ -1606,6 +1707,8 @@
         resetUASWorkspaceInputs(true);
       }
       syncUasClassSelect();
+      syncDynamicMapelOptions(mapelSelect);
+      hydrateUasDraftsFromSaved(false);
       if (!(refreshOpts && refreshOpts.silentBackground && isUasTbodyFocused())) {
         renderUASRoster();
       } else {
@@ -1622,6 +1725,8 @@
 
     uasInstances.set(scope, { refreshScope });
     syncUasClassSelect();
+    syncDynamicMapelOptions(mapelSelect);
+    hydrateUasDraftsFromSaved(false);
     renderUASRoster();
     renderUASHistory();
     loadUASHistory(true, { force: false });
@@ -2128,9 +2233,11 @@
           </div>
           <div class="form-grid" style="margin-top:10px;">
             <div class="field-group">
-              <label class="field-label" for="${scope}-raport-mapel">Mata Pelajaran (Cetak/WA)</label>
-              <input id="${scope}-raport-mapel" list="${scope}-raport-mapel-list" type="text" class="input-control" placeholder="Contoh: Fiqih" />
-              <datalist id="${scope}-raport-mapel-list">${mapelOptions}</datalist>
+              <label class="field-label" for="${scope}-raport-mapel">Mata Pelajaran (Mapel)</label>
+              <select id="${scope}-raport-mapel" class="select-control">
+                <option value="">Semua / Umum</option>
+                ${mapelOptions}
+              </select>
             </div>
             <div class="field-group">
               <label class="field-label" for="${scope}-raport-kkm">KKM / KKTP</label>
@@ -2576,6 +2683,7 @@
       const dl = document.getElementById(`${scope}-raport-santri-list`);
       if (dl) dl.innerHTML = buildSantriDatalistOptions(scope, sess);
       syncRaportClassFilterOptions();
+      syncDynamicMapelOptions(mapelInput);
 
       const w = updateWeightUI();
       const visible = getVisibleRaportRows();
@@ -2706,7 +2814,8 @@
           targetRow.kelas = el.value;
           persistValidRaportRows();
           if (kelasFilter.value && normKelasKey(el.value) !== normKelasKey(kelasFilter.value)) {
-            renderRows();
+            syncDynamicMapelOptions(mapelInput);
+    renderRows();
             return;
           }
         } else if (field === 'catatan') {
@@ -2739,7 +2848,8 @@
           const label = removed && removed.nama_santri ? removed.nama_santri : 'tanpa nama';
           STATE.raportRows = STATE.raportRows.filter((r) => r.uid !== uid);
           persistValidRaportRows();
-          renderRows();
+          syncDynamicMapelOptions(mapelInput);
+    renderRows();
           UI.toast(`Baris nilai "${label}" dihapus dari workspace.`, 'info');
         });
       });
@@ -2753,7 +2863,8 @@
             label: 'santri',
             onPageChange: (nextPage) => {
               raportPage = nextPage;
-              renderRows();
+              syncDynamicMapelOptions(mapelInput);
+    renderRows();
             },
           });
         } else {
@@ -2768,16 +2879,36 @@
 
     function mergeSantriAndRaportIntoRows(santriList, savedRaportList, rekapMap, mergeOpts) {
       const forceOverwriteDirty = Boolean(mergeOpts && mergeOpts.forceOverwriteDirty);
+      const resetUnmatched = Boolean(mergeOpts && mergeOpts.resetUnmatched);
       const suppressSavedScores = Boolean((mergeOpts && mergeOpts.suppressSavedScores) || raportSessionReset);
       const allowedClasses = mergeOpts && Array.isArray(mergeOpts.allowedClasses) ? mergeOpts.allowedClasses : null;
+      const activeMapelRaw = mergeOpts && mergeOpts.activeMapel !== undefined
+        ? mergeOpts.activeMapel
+        : (mapelInput ? mapelInput.value : '');
+      const activeMapelKey = normMapelKey(activeMapelRaw);
       const savedBySantri = new Map();
+      const uasBySantri = new Map();
 
       if (!suppressSavedScores) {
         (savedRaportList || []).forEach((sr) => {
           if (!sr || !isValidNamaSantri(sr.nama_santri)) return;
+          if (activeMapelKey && normMapelKey(sr.mapel) !== activeMapelKey) return;
           const kKey = normKelasKey(sr.kelas);
           if (sr.id_santri) savedBySantri.set(`${sr.id_santri}::${kKey}`, sr);
           savedBySantri.set(`${sr.nama_santri.trim().toLowerCase()}::${kKey}`, sr);
+        });
+
+        (STATE.nilaiUAS || []).forEach((u) => {
+          if (!u || !isValidNamaSantri(u.nama_santri)) return;
+          if (activeMapelKey && normMapelKey(u.mapel) !== activeMapelKey) return;
+          const kKey = normKelasKey(u.kelas);
+          if (u.id_santri && !uasBySantri.has(`${u.id_santri}::${kKey}`)) {
+            uasBySantri.set(`${u.id_santri}::${kKey}`, u);
+          }
+          const nKey = `${String(u.nama_santri).trim().toLowerCase()}::${kKey}`;
+          if (!uasBySantri.has(nKey)) {
+            uasBySantri.set(nKey, u);
+          }
         });
       }
 
@@ -2798,6 +2929,9 @@
           const saved = suppressSavedScores
             ? null
             : (savedBySantri.get(`${s.id_santri}::${kKey}`) ?? savedBySantri.get(`${namaLower}::${kKey}`));
+          const uasRec = suppressSavedScores
+            ? null
+            : (uasBySantri.get(`${s.id_santri}::${kKey}`) ?? uasBySantri.get(`${namaLower}::${kKey}`));
           const existing = STATE.raportRows.find((r) => {
             const sameKelas = !kKey || !r.kelas || normKelasKey(r.kelas) === kKey;
             if (!sameKelas) return false;
@@ -2807,19 +2941,38 @@
             );
           });
 
+          const resolvedUasVal = saved
+            ? (Number(saved.n_uas) || (uasRec ? Number(uasRec.nilai_uas) || 0 : 0))
+            : (uasRec ? (Number(uasRec.nilai_uas) || 0) : 0);
+
           if (existing) {
             existing.id_santri = s.id_santri || existing.id_santri;
             existing.kelas = kelasName || existing.kelas;
             const canOverwrite = !existing._dirty || forceOverwriteDirty;
             if (saved && !suppressSavedScores) {
-              existing.id_raport = saved.id_raport || existing.id_raport;
+              existing.id_raport = saved.id_raport || '';
               if (canOverwrite) {
                 existing.n_harian = saved.n_harian;
-                existing.n_uas = saved.n_uas;
+                existing.n_uas = resolvedUasVal;
+                existing._dirty = false;
               } else {
                 if (!existing.n_harian && saved.n_harian) existing.n_harian = saved.n_harian;
-                if (!existing.n_uas && saved.n_uas) existing.n_uas = saved.n_uas;
+                if (!existing.n_uas && resolvedUasVal) existing.n_uas = resolvedUasVal;
               }
+            } else if (uasRec && !suppressSavedScores) {
+              if (resetUnmatched) {
+                existing.id_raport = '';
+                existing.n_harian = 0;
+                existing.n_uas = resolvedUasVal;
+                existing._dirty = false;
+              } else if (canOverwrite || !existing.n_uas) {
+                existing.n_uas = resolvedUasVal;
+              }
+            } else if (resetUnmatched) {
+              existing.id_raport = '';
+              existing.n_harian = 0;
+              existing.n_uas = 0;
+              existing._dirty = false;
             }
             if (pct !== undefined && (!existing._dirtyKehadiran || forceOverwriteDirty)) {
               existing.n_kehadiran = pct;
@@ -2834,7 +2987,7 @@
               nama_santri: s.nama_lengkap,
               kelas: kelasName,
               n_harian: saved ? saved.n_harian : 0,
-              n_uas: saved ? saved.n_uas : 0,
+              n_uas: resolvedUasVal,
               n_kehadiran: pct !== undefined ? pct : (saved ? saved.n_kehadiran : 100),
             });
           }
@@ -2844,12 +2997,13 @@
       if (!suppressSavedScores) {
         (savedRaportList || []).forEach((sr) => {
           if (!sr || !isValidNamaSantri(sr.nama_santri)) return;
+          if (activeMapelKey && normMapelKey(sr.mapel) !== activeMapelKey) return;
           const normNama = sr.nama_santri.trim().toLowerCase();
           const normKls = normKelasKey(sr.kelas);
           const already = STATE.raportRows.find(
             (r) =>
               (sr.id_raport && r.id_raport && r.id_raport === sr.id_raport) ||
-              (sr.id_santri && r.id_santri && r.id_santri === sr.id_santri) ||
+              (sr.id_santri && r.id_santri && r.id_santri === sr.id_santri && (!normKls || !r.kelas || normKelasKey(r.kelas) === normKls)) ||
               (r.nama_santri.trim().toLowerCase() === normNama &&
                 (!normKls || !r.kelas || normKelasKey(r.kelas) === normKls))
           );
@@ -2889,7 +3043,8 @@
       if (root.MDTA_CACHE) {
         root.MDTA_CACHE.remove('raportRows');
       }
-      renderRows();
+      syncDynamicMapelOptions(mapelInput);
+    renderRows();
     }
 
     async function syncSantriAndKehadiran(silent, syncOpts) {
@@ -2907,7 +3062,8 @@
         STATE.raportRows = (STATE.raportRows || []).filter((r) => API.isKelasAllowed(r.kelas, allowed));
         if (allowed.length === 0) {
           persistValidRaportRows();
-          renderRows();
+          syncDynamicMapelOptions(mapelInput);
+    renderRows();
           return;
         }
       }
@@ -2937,16 +3093,23 @@
         const taVal = (tahunInput && tahunInput.value) || '';
         const needSantri = force || !STATE.santri || STATE.santri.length === 0 || !STATE.loaded.santri;
         const needRaport = force || !STATE.nilaiRaportSaved || STATE.nilaiRaportSaved.length === 0 || !STATE.loaded.bootstrap;
+        const needUas = force || !STATE.nilaiUAS || STATE.nilaiUAS.length === 0;
 
-        const [santriOutcome, rekapOutcome, raportOutcome] = await Promise.allSettled([
+        const [santriOutcome, rekapOutcome, raportOutcome, uasOutcome] = await Promise.allSettled([
           needSantri ? API.getSantri() : Promise.resolve(null),
           API.getRekapLaporan(now.getMonth() + 1, now.getFullYear(), {
             semester: semVal,
             tahun_ajaran: taVal,
           }).catch(() => null),
           needRaport ? API.getNilaiRaport().catch(() => null) : Promise.resolve(null),
+          needUas ? API.getNilaiUAS().catch(() => null) : Promise.resolve(null),
         ]);
         if (mySeq !== raportSyncSeq) return;
+        if (needUas && uasOutcome && uasOutcome.status === 'fulfilled' && uasOutcome.value) {
+          const rawU = API.extractArray(uasOutcome.value, ['nilai_uas']).map(API.normalizeNilaiUAS).reverse();
+          STATE.nilaiUAS = scope === 'guru' ? API.filterByGuruScope(rawU, sess, 'kelas') : rawU;
+          if (CACHE_CUR) CACHE_CUR.write('nilaiUAS', STATE.nilaiUAS);
+        }
 
         let santriList = STATE.santri || [];
         if (needSantri) {
@@ -3001,10 +3164,12 @@
         }
 
         const prevRows = STATE.raportRows.slice();
+        syncDynamicMapelOptions(mapelInput);
         mergeSantriAndRaportIntoRows(santriList, savedRaportList, rekapMap, {
           forceOverwriteDirty: force,
           suppressSavedScores: raportSessionReset,
           allowedClasses: scope === 'guru' ? allowed : null,
+          activeMapel: mapelInput ? mapelInput.value : '',
         });
         pruneEmptyRaportRows(false);
         if (scope === 'guru') {
@@ -3015,7 +3180,8 @@
 
         if (!silent || force || !isTbodyFocused()) {
           if (force || !CACHE_CUR || CACHE_CUR.hasChanged(prevRows, STATE.raportRows) || prevRows.length === 0) {
-            renderRows();
+            syncDynamicMapelOptions(mapelInput);
+    renderRows();
           }
         } else {
           updateSummaryAndScores();
@@ -3066,6 +3232,7 @@
       }
 
       const periode = `${semSelect.value} ${tahunInput.value.trim()}`;
+      const activeMapelSave = mapelInput ? String(mapelInput.value || '').trim() : '';
       const rankMap = computeRankMap(validRows, w);
       const kkmVal = kkmInput ? Math.max(0, Math.min(100, Number(kkmInput.value) || 70)) : 70;
       const itemsArray = validRows.map((r) => {
@@ -3076,6 +3243,7 @@
           id_santri: r.id_santri || '',
           nama_santri: r.nama_santri.trim(),
           kelas: r.kelas.trim(),
+          mapel: activeMapelSave,
           periode,
           n_harian: Number(r.n_harian) || 0,
           n_sikap: Number(r.n_sikap) || 0,
@@ -3119,6 +3287,7 @@
           (normItem.id_raport && s.id_raport === normItem.id_raport) ||
           (s.nama_santri.toLowerCase() === normItem.nama_santri.toLowerCase() &&
             normKelasKey(s.kelas) === normKelasKey(normItem.kelas) &&
+            normMapelKey(s.mapel) === normMapelKey(normItem.mapel) &&
             s.periode === normItem.periode)
         );
         if (matchIdx >= 0) existingSaved[matchIdx] = normItem;
@@ -3223,10 +3392,37 @@
       UI.toast('Bobot penilaian dikembalikan ke 40% Harian, 40% UAS, 20% Kehadiran.', 'info');
     });
 
+    function reloadRaportForActiveFilter() {
+      const sess = getScopeSession(scope);
+      const allowedList = getAllowedClasses(scope, sess);
+      const scopedSantri = getActiveScopedSantri(scope, sess, '');
+      const scopedSaved = scope === 'guru'
+        ? API.filterByGuruScope(STATE.nilaiRaportSaved || [], sess, 'kelas')
+        : (STATE.nilaiRaportSaved || []);
+      mergeSantriAndRaportIntoRows(scopedSantri, scopedSaved, null, {
+        forceOverwriteDirty: true,
+        resetUnmatched: true,
+        suppressSavedScores: false,
+        allowedClasses: scope === 'guru' ? allowedList : null,
+        activeMapel: mapelInput ? mapelInput.value : '',
+      });
+      pruneEmptyRaportRows(false);
+      syncDynamicMapelOptions(mapelInput);
+    renderRows();
+    }
+
     kelasFilter.addEventListener('change', () => {
       raportUserPickedAll = !String(kelasFilter.value || '').trim();
       raportPage = 1;
-      renderRows();
+      reloadRaportForActiveFilter();
+    });
+
+    [mapelInput, semSelect, tahunInput].forEach((el) => {
+      if (!el) return;
+      el.addEventListener('change', () => {
+        raportPage = 1;
+        reloadRaportForActiveFilter();
+      });
     });
 
     syncBtn.addEventListener('click', () => {
@@ -3271,7 +3467,8 @@
           _isNewManualDraft: true,
         });
         persistValidRaportRows();
-        renderRows();
+        syncDynamicMapelOptions(mapelInput);
+    renderRows();
         const inputs = tbody.querySelectorAll('input[data-field="nama_santri"]');
         const last = inputs[inputs.length - 1];
         if (last) last.focus();
@@ -3532,12 +3729,14 @@
         if (!raportSessionReset) persistValidRaportRows();
       }
       syncRaportClassFilterOptions();
+      syncDynamicMapelOptions(mapelInput);
       if (refreshOpts && refreshOpts.silentBackground && isTbodyFocused()) {
         const dl = document.getElementById(`${scope}-raport-santri-list`);
         if (dl) dl.innerHTML = buildSantriDatalistOptions(scope, sess);
         updateSummaryAndScores();
       } else {
-        renderRows();
+        syncDynamicMapelOptions(mapelInput);
+    renderRows();
       }
       if (
         !(refreshOpts && refreshOpts.skipFetch) &&
@@ -3573,6 +3772,7 @@
       if (!raportSessionReset) persistValidRaportRows();
     }
 
+    syncDynamicMapelOptions(mapelInput);
     renderRows();
 
     if (!STATE.loaded.raport && (scope !== 'guru' || allowedOnMount.length > 0)) {
