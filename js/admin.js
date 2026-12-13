@@ -49,6 +49,7 @@
     rekapSearchQuery: '',
     rekapProgramFilter: '',
     rekapMode: 'santri',
+    rekapNilaiPage: 1,
     rekapGuruRows: [],
     rekapExpandedClasses: new Set(),
     rekapExpandedInitialized: false,
@@ -3965,19 +3966,27 @@
   function syncRekapClassFilterOptions() {
     const rekapFilter = document.getElementById('rekap-kelas-filter');
     if (!rekapFilter) return;
+    const prevVal = String(rekapFilter.value || '').trim();
     const progFilter = localState.rekapProgramFilter || '';
     const officialList = getStrictOfficialClasses(false);
     const baseList =
       officialList.length > 0
         ? officialList
         : getOfficialClasses().filter((k) => k.status !== 'nonaktif');
-    const filteredNames = baseList
-      .filter((k) => !progFilter || (k.kategori_program || resolveClassKategori(k.nama_kelas)) === progFilter)
-      .map((k) => k.nama_kelas);
-    populateClassSelect(rekapFilter, Array.from(new Set(filteredNames)).sort(compareClassOrder), {
+    const filteredNames = Array.from(
+      new Set(
+        baseList
+          .filter((k) => !progFilter || normProgramKey(k.kategori_program || resolveClassKategori(k.nama_kelas)) === normProgramKey(progFilter))
+          .map((k) => k.nama_kelas)
+      )
+    ).sort(compareClassOrder);
+    populateClassSelect(rekapFilter, filteredNames, {
       firstLabel: 'Semua Kelas',
       firstValue: '',
     });
+    const stillValid = prevVal && filteredNames.some((n) => normKelasKey(n) === normKelasKey(prevVal));
+    rekapFilter.value = stillValid ? prevVal : '';
+    if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(rekapFilter);
   }
 
   function syncClassFilterOptions() {
@@ -5572,7 +5581,13 @@
     const resetBtn = document.getElementById('btn-reset-rekap');
     const kelasVal = (document.getElementById('rekap-kelas-filter')?.value || '').trim();
     const searchVal = (localState.rekapSearchQuery || '').trim();
-    const shouldShow = Boolean(kelasVal || searchVal);
+    const progVal = (localState.rekapProgramFilter || '').trim();
+    const jenisVal = (document.getElementById('rekap-nilai-jenis-filter')?.value || '').trim();
+    const semVal = (document.getElementById('rekap-nilai-semester-filter')?.value || '').trim();
+    const mapelVal = (document.getElementById('rekap-nilai-mapel')?.value || '').trim();
+    const shouldShow = Boolean(
+      kelasVal || searchVal || progVal || (jenisVal && jenisVal !== 'all') || semVal || mapelVal
+    );
     if (resetWrap) resetWrap.hidden = !shouldShow;
     if (resetBtn) resetBtn.hidden = !shouldShow;
   }
@@ -6493,11 +6508,104 @@
     return pdfRes.base64;
   }
 
+  function normProgramKey(val) {
+    const s = String(val || '').trim().toLowerCase();
+    if (!s) return '';
+    if (s.startsWith('diniyyah') || s.startsWith('diniyah')) return 'diniyyah';
+    if (s.startsWith('tahfidz') || s.startsWith('tahfiz')) return 'tahfidz';
+    if (s.startsWith('tarikh')) return 'tarikh';
+    if (s.startsWith('wustho') || s.startsWith('wustha')) return 'wustho';
+    return s;
+  }
+
+  function normMapelKey(val) {
+    return String(val || '')
+      .toLowerCase()
+      .replace(/['\u2018\u2019`\u00B4"]/g, '')
+      .replace(/[-_/]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function syncRekapNilaiMapelOptions() {
+    const sel = document.getElementById('rekap-nilai-mapel');
+    if (!sel) return;
+    const prevKey = normMapelKey(sel.value);
+    const byKey = new Map();
+    const addM = (raw) => {
+      const clean = String(raw || '').trim();
+      if (!clean) return;
+      const k = normMapelKey(clean);
+      if (k && !byKey.has(k)) byKey.set(k, clean);
+    };
+    (CONFIG.MAPEL_OPTIONS || []).forEach(addM);
+    (STATE.nilaiUAS || []).forEach((u) => addM(u && u.mapel));
+    (STATE.nilaiRaportSaved || []).forEach((r) => addM(r && r.mapel));
+
+    const sorted = Array.from(byKey.values()).sort((a, b) => a.localeCompare(b, 'id'));
+    sel.innerHTML = ['<option value="">Semua Mapel</option>']
+      .concat(sorted.map((m) => `<option value="${UI.esc(m)}">${UI.esc(m)}</option>`))
+      .join('');
+    sel.value = prevKey && byKey.has(prevKey) ? byKey.get(prevKey) : '';
+    if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(sel);
+  }
+
+  function syncRekapFilterVisibility(mode) {
+    const m = mode || localState.rekapMode || 'santri';
+    const isNilai = m === 'nilai';
+    const bulanWrap = document.getElementById('rekap-bulan-wrap');
+    const jenisWrap = document.getElementById('rekap-nilai-jenis-wrap');
+    const semWrap = document.getElementById('rekap-nilai-semester-wrap');
+    const mapelWrap = document.getElementById('rekap-nilai-mapel-wrap');
+    if (bulanWrap) bulanWrap.hidden = isNilai;
+    if (jenisWrap) jenisWrap.hidden = !isNilai;
+    if (semWrap) semWrap.hidden = !isNilai;
+    if (mapelWrap) mapelWrap.hidden = !isNilai;
+  }
+
+  async function loadRekapNilai(force = false) {
+    const container = document.getElementById('admin-rekap-nilai-container');
+    const needUas = force || !Array.isArray(STATE.nilaiUAS) || STATE.nilaiUAS.length === 0;
+    const needRaport = force || !Array.isArray(STATE.nilaiRaportSaved) || STATE.nilaiRaportSaved.length === 0;
+
+    if (needUas || needRaport) {
+      if (container && (!STATE.nilaiUAS?.length && !STATE.nilaiRaportSaved?.length)) {
+        container.innerHTML = `<div class="surface-card">${UI.renderStateBox({
+          type: 'loading',
+          title: 'Memuat data nilai UAS & Raport...',
+          message: 'Menyinkronkan data kiriman guru dari server.',
+        })}</div>`;
+      }
+      try {
+        const [uasOut, rptOut] = await Promise.allSettled([
+          needUas ? API.getNilaiUAS() : Promise.resolve(null),
+          needRaport ? API.getNilaiRaport() : Promise.resolve(null),
+        ]);
+        if (needUas && uasOut.status === 'fulfilled' && uasOut.value) {
+          STATE.nilaiUAS = API.extractArray(uasOut.value, ['nilai_uas']).map(API.normalizeNilaiUAS).reverse();
+          if (root.MDTA_CACHE) root.MDTA_CACHE.write('nilaiUAS', STATE.nilaiUAS);
+        }
+        if (needRaport && rptOut.status === 'fulfilled' && rptOut.value) {
+          STATE.nilaiRaportSaved = API.extractArray(rptOut.value, ['raport']).map(API.normalizeNilaiRaport);
+          if (root.MDTA_CACHE) root.MDTA_CACHE.write('nilaiRaportSaved', STATE.nilaiRaportSaved);
+        }
+      } catch (_err) {
+        // fallback ke state/cache yang tersedia
+      }
+    }
+    syncRekapNilaiMapelOptions();
+    renderRekapNilaiTable();
+  }
+
   function getFilteredRekapNilaiRows() {
-    const progFilter = localState.rekapProgramFilter || '';
+    const progFilter = normProgramKey(localState.rekapProgramFilter || '');
     const kelasFilter = (document.getElementById('rekap-kelas-filter')?.value || '').trim();
-    const jenisFilter = (document.getElementById('rekap-nilai-jenis')?.value || 'all').trim();
-    const semFilter = (document.getElementById('rekap-nilai-semester')?.value || '').trim();
+    const jenisFilter = (document.getElementById('rekap-nilai-jenis-filter')?.value || '').trim().toLowerCase() || 'all';
+    const semFilter = (document.getElementById('rekap-nilai-semester-filter')?.value || '').trim();
+    const mapelFilter = normMapelKey(document.getElementById('rekap-nilai-mapel')?.value || '');
+    const tahunRaw = String(document.getElementById('rekap-tahun')?.value || '').trim();
+    const tahunNum = Number(tahunRaw);
+    const validTahun = /^\d{4}$/.test(tahunRaw) && tahunNum >= 2000 && tahunNum <= 2100 ? tahunRaw : '';
     const q = (localState.rekapSearchQuery || '').trim().toLowerCase();
 
     const combined = [];
@@ -6533,9 +6641,14 @@
     }
 
     return combined.filter((row) => {
-      if (progFilter && row.program !== progFilter) return false;
+      if (progFilter && normProgramKey(row.program) !== progFilter) return false;
       if (kelasFilter && normKelasKey(row.kelas) !== normKelasKey(kelasFilter)) return false;
       if (semFilter && !String(row.periode || '').toLowerCase().includes(semFilter.toLowerCase())) return false;
+      if (mapelFilter && normMapelKey(row.mapel) !== mapelFilter) return false;
+      if (validTahun) {
+        const per = String(row.periode || '');
+        if (/\d{4}/.test(per) && !per.includes(validTahun)) return false;
+      }
       if (q) {
         const hay = `${row.nama_santri} ${row.kelas} ${row.mapel} ${row.jenis}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -6547,24 +6660,42 @@
   function renderRekapNilaiTable() {
     const container = document.getElementById('admin-rekap-nilai-container');
     const actionsWrap = document.getElementById('rekap-toolbar-actions');
+    const periodEl = document.getElementById('rekap-period-label');
     if (!container) return;
+
+    const semLabel = (document.getElementById('rekap-nilai-semester-filter')?.value || '').trim() || 'Semua Semester';
+    const tahunLabel = (document.getElementById('rekap-tahun')?.value || '').trim() || String(new Date().getFullYear());
+    const mapelLabel = (document.getElementById('rekap-nilai-mapel')?.value || '').trim() || 'Semua Mapel';
+    if (periodEl && localState.rekapMode === 'nilai') {
+      periodEl.textContent = `Rekap Nilai · ${semLabel} · Tahun ${tahunLabel} · Mapel: ${mapelLabel}`;
+    }
+
     const rows = getFilteredRekapNilaiRows();
     if (actionsWrap) actionsWrap.hidden = rows.length === 0;
     if (rows.length === 0) {
       container.innerHTML = `<div class="surface-card">${UI.renderStateBox({
         type: 'empty',
         title: 'Belum ada data nilai UAS atau Raport',
-        message: 'Nilai yang dikirim guru dari Kalkulator UAS maupun Kalkulator Raport akan tampil di sini.',
+        message: 'Tidak ada data nilai yang cocok dengan filter aktif, atau guru belum mengirim nilai.',
       })}</div>`;
       UI.refreshIcons(container);
       return;
     }
+
+    const PAGE_SIZE = 25;
+    const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+    let curPage = Math.max(1, Math.min(totalPages, Number(localState.rekapNilaiPage) || 1));
+    localState.rekapNilaiPage = curPage;
+    const startIdx = (curPage - 1) * PAGE_SIZE;
+    const pageRows = rows.slice(startIdx, startIdx + PAGE_SIZE);
+    const endIdx = startIdx + pageRows.length;
+
     container.innerHTML = `
       <div class="surface-card stack-gap">
         <div class="section-toolbar" style="margin-bottom:0;">
           <div>
             <h3 class="heading-md">Rekap Nilai &amp; Raport (${rows.length} entri)</h3>
-            <p class="text-muted" style="margin:2px 0 0;font-size:0.78rem;">Gabungan kiriman Kalkulator UAS dan Raport Akhir dari seluruh guru.</p>
+            <p class="text-muted" style="margin:2px 0 0;font-size:0.78rem;">Menampilkan ${startIdx + 1}\u2013${endIdx} dari ${rows.length} entri kiriman guru.</p>
           </div>
         </div>
         <div class="table-scroll">
@@ -6583,9 +6714,9 @@
               </tr>
             </thead>
             <tbody>
-              ${rows.slice(0, 100).map((r, i) => `
+              ${pageRows.map((r, i) => `
                 <tr>
-                  <td class="mono-num">${i + 1}</td>
+                  <td class="mono-num">${startIdx + i + 1}</td>
                   <td><strong>${UI.esc(r.nama_santri)}</strong></td>
                   <td>${UI.esc(r.kelas)} <span class="text-muted" style="font-size:0.75rem;">(${UI.esc(r.program)})</span></td>
                   <td><span class="status-badge ${r.jenis === 'Nilai UAS' ? 'status-izin' : 'status-hadir'}">${UI.esc(r.jenis)}</span></td>
@@ -6599,8 +6730,26 @@
             </tbody>
           </table>
         </div>
+        ${totalPages > 1 ? `
+          <div class="table-pagination" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <span class="text-muted mono-num" style="font-size:0.78rem;">Halaman ${curPage} dari ${totalPages}</span>
+            <div class="toolbar-actions">
+              <button type="button" class="btn btn-secondary btn-sm" data-rekap-nilai-page="${curPage - 1}"${curPage <= 1 ? ' disabled' : ''}>Sebelumnya</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-rekap-nilai-page="${curPage + 1}"${curPage >= totalPages ? ' disabled' : ''}>Berikutnya</button>
+            </div>
+          </div>
+        ` : ''}
       </div>
     `;
+    container.querySelectorAll('button[data-rekap-nilai-page]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextP = Number(btn.dataset.rekapNilaiPage);
+        if (nextP >= 1 && nextP <= totalPages) {
+          localState.rekapNilaiPage = nextP;
+          renderRekapNilaiTable();
+        }
+      });
+    });
     UI.refreshIcons(container);
   }
 
@@ -6618,8 +6767,9 @@
     const printBtn = document.getElementById('btn-print-rekap-pdf');
     const shareWaBtn = document.getElementById('btn-share-rekap-wa');
     const openUploadBtn = document.getElementById('btn-open-upload-pdf');
-    const jenisNilaiSel = document.getElementById('rekap-nilai-jenis');
-    const semNilaiSel = document.getElementById('rekap-nilai-semester');
+    const jenisNilaiSel = document.getElementById('rekap-nilai-jenis-filter');
+    const semNilaiSel = document.getElementById('rekap-nilai-semester-filter');
+    const mapelNilaiSel = document.getElementById('rekap-nilai-mapel');
 
     const closeUploadBtn = document.getElementById('btn-close-upload-pdf-modal');
     const cancelUploadBtn = document.getElementById('btn-cancel-upload-pdf');
@@ -6671,6 +6821,7 @@
 
     if (kelasSelect) {
       kelasSelect.addEventListener('change', () => {
+        localState.rekapNilaiPage = 1;
         updateRekapResetVisibility();
         if (localState.rekapMode === 'guru') {
           renderRekapGuruTable();
@@ -6688,8 +6839,10 @@
       });
     }
 
-    [jenisNilaiSel, semNilaiSel].forEach((el) => {
+    [jenisNilaiSel, semNilaiSel, mapelNilaiSel].forEach((el) => {
       if (el) el.addEventListener('change', () => {
+        localState.rekapNilaiPage = 1;
+        updateRekapResetVisibility();
         if (localState.rekapMode === 'nilai') renderRekapNilaiTable();
       });
     });
@@ -6699,26 +6852,24 @@
         const rawMode = btn.dataset.rekapMode;
         const nextMode = rawMode === 'guru' ? 'guru' : rawMode === 'nilai' ? 'nilai' : 'santri';
         localState.rekapMode = nextMode;
+        localState.rekapNilaiPage = 1;
         closeRekapExportMenu();
         document.querySelectorAll('#rekap-mode-tabs .report-mode-btn').forEach((b) => {
           b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
         });
         syncRekapSearchContextUI();
+        syncRekapFilterVisibility(nextMode);
         updateRekapResetVisibility();
         const santriCont = document.getElementById('admin-rekap-grouped-container');
         const guruCont = document.getElementById('admin-rekap-guru-container');
         const nilaiCont = document.getElementById('admin-rekap-nilai-container');
-        const jenisWrap = document.getElementById('rekap-nilai-jenis-wrap');
-        const semWrap = document.getElementById('rekap-nilai-semester-wrap');
         if (santriCont) santriCont.hidden = nextMode !== 'santri';
         if (guruCont) guruCont.hidden = nextMode !== 'guru';
         if (nilaiCont) nilaiCont.hidden = nextMode !== 'nilai';
-        if (jenisWrap) jenisWrap.hidden = nextMode !== 'nilai';
-        if (semWrap) semWrap.hidden = nextMode !== 'nilai';
         if (nextMode === 'guru') {
           loadRekapGuru(false);
         } else if (nextMode === 'nilai') {
-          renderRekapNilaiTable();
+          loadRekapNilai(false);
         } else {
           loadRekapLaporan(false);
         }
@@ -6732,6 +6883,7 @@
         if (!chip) return;
         const nextProg = chip.dataset.rekapProgram || '';
         localState.rekapProgramFilter = nextProg;
+        localState.rekapNilaiPage = 1;
         syncChipGroupActive('#rekap-program-pills', 'data-rekap-program', nextProg);
         syncRekapClassFilterOptions();
         updateRekapResetVisibility();
@@ -6751,6 +6903,7 @@
       searchInput.addEventListener('input', (e) => {
         const val = e.target.value || '';
         localState.rekapSearchQuery = val;
+        localState.rekapNilaiPage = 1;
         localState.rekapClassPages.clear();
         updateRekapResetVisibility();
         if (searchDebounce) clearTimeout(searchDebounce);
@@ -6774,6 +6927,7 @@
         if (e.key === 'Enter') {
           e.preventDefault();
           if (searchDebounce) clearTimeout(searchDebounce);
+          localState.rekapNilaiPage = 1;
           if (localState.rekapMode === 'guru') loadRekapGuru(false);
           else if (localState.rekapMode === 'nilai') renderRekapNilaiTable();
           else loadRekapLaporan(false);
@@ -6781,28 +6935,68 @@
       });
     }
 
-    [bulanSelect, tahunInput].forEach((el) => {
-      if (el) {
-        el.addEventListener('change', () => {
-          if (localState.rekapMode === 'guru') {
-            loadRekapGuru(false);
-          } else if (localState.rekapMode === 'nilai') {
-            renderRekapNilaiTable();
-          } else {
-            loadRekapLaporan(false);
-          }
-        });
-      }
-    });
+    if (bulanSelect) {
+      bulanSelect.addEventListener('change', () => {
+        if (localState.rekapMode === 'guru') {
+          loadRekapGuru(false);
+        } else if (localState.rekapMode === 'nilai') {
+          renderRekapNilaiTable();
+        } else {
+          loadRekapLaporan(false);
+        }
+      });
+    }
+
+    if (tahunInput) {
+      let tahunDebounce = null;
+      const handleTahunTrigger = () => {
+        const raw = String(tahunInput.value || '').trim();
+        const num = Number(raw);
+        if (!/^\d{4}$/.test(raw) || num < 2000 || num > 2100) return;
+        localState.rekapNilaiPage = 1;
+        if (localState.rekapMode === 'guru') {
+          loadRekapGuru(false);
+        } else if (localState.rekapMode === 'nilai') {
+          renderRekapNilaiTable();
+        } else {
+          loadRekapLaporan(false);
+        }
+      };
+      tahunInput.addEventListener('input', () => {
+        if (tahunDebounce) clearTimeout(tahunDebounce);
+        tahunDebounce = setTimeout(handleTahunTrigger, 300);
+      });
+      tahunInput.addEventListener('change', () => {
+        if (tahunDebounce) clearTimeout(tahunDebounce);
+        handleTahunTrigger();
+      });
+    }
 
     if (resetBtn) {
       resetBtn.addEventListener('click', () => {
         if (searchDebounce) clearTimeout(searchDebounce);
         localState.rekapSearchQuery = '';
+        localState.rekapProgramFilter = '';
+        localState.rekapNilaiPage = 1;
+        localState.rekapClassPages.clear();
         if (searchInput) searchInput.value = '';
+        syncChipGroupActive('#rekap-program-pills', 'data-rekap-program', '');
+        syncRekapClassFilterOptions();
         if (kelasSelect) {
           kelasSelect.value = '';
           if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(kelasSelect);
+        }
+        if (jenisNilaiSel) {
+          jenisNilaiSel.value = '';
+          if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(jenisNilaiSel);
+        }
+        if (semNilaiSel) {
+          semNilaiSel.value = '';
+          if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(semNilaiSel);
+        }
+        if (mapelNilaiSel) {
+          mapelNilaiSel.value = '';
+          if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(mapelNilaiSel);
         }
         updateRekapResetVisibility();
         if (localState.rekapMode === 'guru') renderRekapGuruTable();
@@ -7391,8 +7585,10 @@
         } else if (tabName === 'rekap') {
           syncRekapClassFilterOptions();
           syncRekapSearchContextUI();
+          syncRekapFilterVisibility(localState.rekapMode);
           updateRekapResetVisibility();
           if (localState.rekapMode === 'guru') loadRekapGuru(false);
+          else if (localState.rekapMode === 'nilai') loadRekapNilai(false);
           else loadRekapLaporan(false);
         } else if (tabName === 'kelas') {
           renderKelasManagement();
