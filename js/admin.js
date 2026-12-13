@@ -65,6 +65,10 @@
     selectedSantriIds: new Set(),
   };
 
+  function normKelasKey(val) {
+    return String(val || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  }
+
   function statusBadgeClass(status) {
     const s = String(status || '').toLowerCase();
     if (s.includes('hadir')) return 'status-hadir';
@@ -3587,8 +3591,8 @@
         setVal('lembaga-alamat', cfg.alamat);
         setVal('lembaga-kepsek-nama', cfg.kepala_nama);
         setVal('lembaga-kepsek-nip', cfg.kepala_nip);
-        setVal('lembaga-kota', cfg.kota);
-        setVal('lembaga-ta', cfg.tahun_ajaran);
+        setVal('lembaga-kota', cfg.kota || 'Bojongsoang');
+        setVal('lembaga-tahun-ajaran', cfg.tahun_ajaran);
         setVal('lembaga-semester', cfg.semester);
         UI.openModal('modal-pengaturan-lembaga');
       });
@@ -3606,7 +3610,7 @@
             kepala_nama: document.getElementById('lembaga-kepsek-nama')?.value,
             kepala_nip: document.getElementById('lembaga-kepsek-nip')?.value,
             kota: document.getElementById('lembaga-kota')?.value,
-            tahun_ajaran: document.getElementById('lembaga-ta')?.value,
+            tahun_ajaran: document.getElementById('lembaga-tahun-ajaran')?.value,
             semester: document.getElementById('lembaga-semester')?.value,
           });
           root.MDTA_LEMBAGA.applyToDom();
@@ -5349,13 +5353,22 @@
   // =========================================================================
   function getFilteredRekapRows(onlyKelas) {
     const kelasF = onlyKelas !== undefined ? onlyKelas : document.getElementById('rekap-kelas-filter')?.value || '';
-    const progF = localState.rekapProgramFilter || '';
+    const kelasKeyF = normKelasKey(kelasF);
+    const progKeyF = normProgramKey(localState.rekapProgramFilter || '');
     const q = (localState.rekapSearchQuery || '').trim().toLowerCase();
     return (Array.isArray(STATE.rekap) ? STATE.rekap : []).filter((r) => {
-      const matchKelas = !kelasF ? true : String(r.kelas || '').trim().toLowerCase() === kelasF.trim().toLowerCase();
-      if (!matchKelas) return false;
-      const rProg = r.kategori_program || resolveClassKategori(r.kelas);
-      if (progF && rProg !== progF) return false;
+      if (kelasKeyF) {
+        const rawKelas = String(r.kelas || '');
+        const matchSingle = normKelasKey(rawKelas) === kelasKeyF;
+        const matchMulti =
+          typeof API.parseKelasAmpu === 'function' &&
+          API.parseKelasAmpu(rawKelas).some((k) => normKelasKey(k) === kelasKeyF);
+        if (!matchSingle && !matchMulti) return false;
+      }
+      if (progKeyF) {
+        const rProg = r.kategori_program || resolveClassKategori(r.kelas);
+        if (normProgramKey(rProg) !== progKeyF) return false;
+      }
       if (!q) return true;
       return (
         String(r.nama_lengkap || '').toLowerCase().includes(q) ||

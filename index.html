@@ -1425,6 +1425,7 @@
               <div class="field-group">
                 <label class="field-label" for="guru-absen-foto">Lampirkan Foto Kegiatan (Opsional)</label>
                 <input id="guru-absen-foto" type="file" accept="image/jpeg,image/png,image/webp" class="input-control" />
+                <div id="guru-absen-foto-preview" style="margin-top:8px;" hidden></div>
               </div>
             </div>
             <div class="toolbar-actions" style="justify-content:flex-end;">
@@ -1504,18 +1505,22 @@
             <p class="text-muted" style="margin:2px 0 0;font-size:0.78rem;">Perbarui kata sandi akun Anda secara mandiri.</p>
           </div>
           <form id="form-guru-change-password" class="stack-gap" style="gap:10px;">
+            <div class="field-group">
+              <label class="field-label" for="guru-pwd-old">Sandi Lama (Opsional)</label>
+              <input id="guru-pwd-old" type="password" class="input-control" placeholder="Masukkan sandi saat ini" />
+            </div>
             <div class="form-grid-2">
               <div class="field-group">
-                <label class="field-label" for="guru-new-password">Sandi Baru</label>
-                <input id="guru-new-password" type="password" class="input-control" placeholder="Minimal 6 karakter" minlength="6" required />
+                <label class="field-label" for="guru-pwd-new">Sandi Baru</label>
+                <input id="guru-pwd-new" type="password" class="input-control" placeholder="Minimal 6 karakter" minlength="6" required />
               </div>
               <div class="field-group">
-                <label class="field-label" for="guru-confirm-password">Ulangi Sandi Baru</label>
-                <input id="guru-confirm-password" type="password" class="input-control" placeholder="Ketik ulang sandi baru" minlength="6" required />
+                <label class="field-label" for="guru-pwd-confirm">Ulangi Sandi Baru</label>
+                <input id="guru-pwd-confirm" type="password" class="input-control" placeholder="Ketik ulang sandi baru" minlength="6" required />
               </div>
             </div>
             <div class="toolbar-actions" style="justify-content:flex-end;">
-              <button id="btn-save-guru-password" type="submit" class="btn btn-secondary">
+              <button id="btn-guru-save-password" type="submit" class="btn btn-secondary">
                 <i data-lucide="key-round" aria-hidden="true"></i>
                 <span>Simpan Sandi Baru</span>
               </button>
@@ -2372,16 +2377,20 @@
         </div>
         <div class="form-grid-2">
           <div class="field-group">
+            <label class="field-label" for="lembaga-kota">Kota / Kabupaten (Titimangsa PDF)</label>
+            <input id="lembaga-kota" type="text" class="input-control" value="Bojongsoang" placeholder="Bojongsoang" />
+          </div>
+          <div class="field-group">
             <label class="field-label" for="lembaga-tahun-ajaran">Tahun Ajaran Aktif</label>
             <input id="lembaga-tahun-ajaran" type="text" class="input-control" placeholder="2026/2027" required />
           </div>
-          <div class="field-group">
-            <label class="field-label" for="lembaga-semester">Semester Aktif</label>
-            <select id="lembaga-semester" class="select-control">
-              <option value="Ganjil">Ganjil</option>
-              <option value="Genap">Genap</option>
-            </select>
-          </div>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="lembaga-semester">Semester Aktif</label>
+          <select id="lembaga-semester" class="select-control">
+            <option value="Ganjil">Ganjil</option>
+            <option value="Genap">Genap</option>
+          </select>
         </div>
         <div class="modal-footer" style="padding:8px 0 0;border-top:none;">
           <button id="btn-cancel-lembaga-modal" type="button" class="btn btn-secondary">Batal</button>
