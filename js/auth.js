@@ -576,6 +576,13 @@
     dock.dataset.bound = '1';
 
     dock.addEventListener('click', (e) => {
+      const actionBtn = e.target && e.target.closest ? e.target.closest('[data-dock-action]') : null;
+      if (actionBtn) {
+        if (actionBtn.dataset.dockAction === 'open-drawer') {
+          openNavDrawer();
+        }
+        return;
+      }
       const btn = e.target && e.target.closest ? e.target.closest('[data-dock-target]') : null;
       if (!btn) return;
       const targetEl = document.getElementById(btn.dataset.dockTarget || '');
@@ -617,7 +624,20 @@
     const drawerKelas = document.getElementById('drawer-user-kelas');
     const logoutBtn = document.getElementById('btn-logout');
     const arsipBtn = document.getElementById('btn-arsip-drive');
+    const quickQrBtn = document.getElementById('btn-header-quick-qr');
+    const greetingTitle = document.getElementById('header-greeting-title');
+    const greetingDate = document.getElementById('header-greeting-date');
     const adminAllowed = isAdminSession(session);
+
+    if (greetingDate) {
+      try {
+        greetingDate.textContent = new Intl.DateTimeFormat('id-ID', {
+          weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
+        }).format(new Date());
+      } catch (_err) {
+        greetingDate.textContent = new Date().toLocaleDateString('id-ID');
+      }
+    }
 
     document.body.classList.toggle('is-authenticated', Boolean(session));
 
@@ -628,9 +648,13 @@
 
     if (session) {
       const displayName = session.nama_lengkap || session.nama || session.username || 'Pengguna';
+      const firstName = String(displayName).trim().split(/\s+/)[0] || displayName;
       const roleLabel = session.role === 'admin' ? 'Kepala Madrasah / Admin' : 'Guru Pengampu';
       const isAdmin = String(session.role || '').toLowerCase() === 'admin';
       const kelasList = API.parseKelasAmpu(session.kelas_ampu);
+
+      if (greetingTitle) greetingTitle.textContent = `Assalamu'alaikum, ${firstName}`;
+      if (quickQrBtn) quickQrBtn.hidden = isAdmin;
 
       if (drawerBtn) drawerBtn.hidden = false;
       if (chip) chip.hidden = false;
@@ -661,6 +685,8 @@
       setTimeout(syncMobileDockActive, 0);
     } else {
       closeNavDrawer();
+      if (greetingTitle) greetingTitle.textContent = "MDTA Asy-Syifa Al-Musri'";
+      if (quickQrBtn) quickQrBtn.hidden = true;
       if (drawerBtn) drawerBtn.hidden = true;
       if (chip) chip.hidden = true;
       if (drawerAdmin) drawerAdmin.hidden = true;
@@ -910,6 +936,34 @@
         showLoginError(expMsg);
         UI.toast(expMsg, 'warn');
       }
+    }
+
+    if (root.MDTA_LEMBAGA && typeof root.MDTA_LEMBAGA.applyToDom === 'function') {
+      root.MDTA_LEMBAGA.applyToDom();
+    }
+
+    const quickQrBtn = document.getElementById('btn-header-quick-qr');
+    if (quickQrBtn) {
+      quickQrBtn.addEventListener('click', () => {
+        const presensiTab = document.getElementById('guru-tab-presensi');
+        if (presensiTab) presensiTab.click();
+        setTimeout(() => {
+          const qrBtn = document.getElementById('btn-start-qr');
+          if (qrBtn) qrBtn.click();
+        }, 120);
+      });
+    }
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    const splashEl = document.getElementById('appSplashScreen');
+    if (splashEl) {
+      setTimeout(() => {
+        splashEl.classList.add('is-hidden');
+        setTimeout(() => { splashEl.hidden = true; }, 420);
+      }, 360);
     }
 
     if (root.MDTA_MOTION && typeof root.MDTA_MOTION.init === 'function') {

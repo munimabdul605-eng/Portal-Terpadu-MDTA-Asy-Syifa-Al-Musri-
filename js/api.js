@@ -1637,7 +1637,7 @@
     }
   }
 
-  async function requestPost(action, payload) {
+  async function _rawPost(action, payload) {
     const bodyObj = Object.assign({ action }, payload || {});
     if (GURU_SCOPED_POST_ACTIONS.has(action)) {
       const sess = getActiveSessionContext();
@@ -1666,7 +1666,9 @@
         body: JSON.stringify(bodyObj),
       });
     } catch (err) {
-      throw new Error(`Gagal mengirim data ke server (${action}): periksa koneksi internet atau akses Web App.`);
+      const netErr = new Error(`Gagal mengirim data ke server (${action}): periksa koneksi internet atau akses Web App.`);
+      netErr.isNetworkError = true;
+      throw netErr;
     }
 
     const parsed = await parseGasResponse(response, action);
@@ -1674,6 +1676,23 @@
       clearGetResponseCache();
     }
     return parsed;
+  }
+
+  async function requestPost(action, payload) {
+    try {
+      return await _rawPost(action, payload);
+    } catch (err) {
+      const OQ = root.MDTA_OFFLINE_QUEUE;
+      if (err && err.isNetworkError && OQ && typeof OQ.isQueueable === 'function' && OQ.isQueueable(action)) {
+        const qCount = OQ.enqueue(action, payload, action);
+        return {
+          queuedOffline: true,
+          queuedCount: qCount,
+          sync_ts: null,
+        };
+      }
+      throw err;
+    }
   }
 
   function pick(obj, keys, fallback) {
@@ -3068,6 +3087,7 @@
     saveKelasMapping: (mappingData) => requestPost('saveKelasMapping', { data: mappingData }),
     saveKelasSantri: (mappingData) => requestPost('saveKelasSantri', { data: mappingData }),
     bulkMoveSantriKelas: (moveData) => requestPost('bulkMoveSantriKelas', { data: moveData }),
+    bulkUpdateSantriStatus: (statusData) => requestPost('bulkUpdateSantriStatus', { data: statusData }),
 
     getSantri: () => requestGet('getSantri'),
     saveSantri: (santriData) => requestPost('saveSantri', { data: santriData }),
@@ -3100,5 +3120,6 @@
     getRekapKepsek: (tanggal, kelas) => requestGet('getRekapKepsek', { tanggal, kelas }),
     getBootstrapData: (params) => requestGet('getBootstrapData', params),
     getSyncVersion: () => requestGet('getSyncVersion', { _t: Date.now() }),
+    _rawPost,
   };
 })(window);

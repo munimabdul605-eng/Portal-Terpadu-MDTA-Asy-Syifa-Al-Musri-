@@ -1206,6 +1206,12 @@ function doPost(e) {
         if (res && typeof res === 'object') res.sync_ts = ts;
         return jsonResponse(true, res, 'Kelas santri berhasil diperbarui.');
       }
+      case 'bulkUpdateSantriStatus': {
+        const res = handleBulkUpdateSantriStatus(payload.data || payload);
+        const ts = invalidateScriptCache();
+        if (res && typeof res === 'object') res.sync_ts = ts;
+        return jsonResponse(true, res, 'Status santri berhasil diperbarui.');
+      }
       case 'saveSantri': {
         const res = handleSaveSantri(payload.data);
         return jsonResponse(true, res, 'Data santri tersimpan.');
@@ -1878,6 +1884,29 @@ function handleSaveKelasMapping(data) {
   batchWriteColumnValues(sheet, colIdx, rows.length, updates, allColValues);
   delete _requestSheetData['Users'];
   return { nama_kelas: namaKelas, updatedCount: updates.length };
+}
+
+function handleBulkUpdateSantriStatus(data) {
+  ensureSantriSchema();
+  const ids = Array.isArray(data && data.santri_ids) ? data.santri_ids.map(x => String(x || '').trim()).filter(Boolean) : [];
+  const nextStatus = String((data && data.status) || 'nonaktif').trim().toLowerCase();
+  if (ids.length === 0) throw new Error('Pilih minimal 1 santri terlebih dahulu.');
+  const { sheet, headers } = getSheetAndHeaders('Santri');
+  const statusCol = headers.findIndex(h => h.toLowerCase() === 'status') + 1;
+  if (statusCol <= 0) throw new Error('Kolom status tidak ditemukan pada sheet Santri.');
+
+  const idSet = new Set(ids);
+  const rows = getSheetData('Santri');
+  const updates = [];
+  const allColValues = rows.map(r => {
+    const sid = String(r.id_santri || '').trim();
+    if (!idSet.has(sid)) return r.status !== undefined ? r.status : 'aktif';
+    updates.push({ rowIndex: r._rowIndex, value: nextStatus });
+    return nextStatus;
+  });
+  batchWriteColumnValues(sheet, statusCol, rows.length, updates, allColValues);
+  delete _requestSheetData['Santri'];
+  return { status: nextStatus, updatedCount: updates.length };
 }
 
 function handleSaveKelasSantri(data) {
@@ -3844,6 +3873,10 @@ function handleSaveAbsensiGuru(data, rootScope) {
   const status = String((data && data.status) || 'Hadir Mengajar').trim();
   const materiDiajarkan = String((data && data.materi_diajarkan) || '').trim();
   const keterangan = String((data && data.keterangan) || '').trim();
+  const fotoKegiatan = String((data && data.foto_kegiatan) || '').trim();
+  if (fotoKegiatan) {
+    ensureColumn(sheet, 'foto_kegiatan');
+  }
 
   if (!idGuru && !namaGuru) throw new Error('Identitas guru wajib diisi.');
   if (!kelas) throw new Error('Pilih kelas terlebih dahulu.');
@@ -3864,20 +3897,22 @@ function handleSaveAbsensiGuru(data, rootScope) {
   const statusCek = existing && existing.status_cek ? String(existing.status_cek) : 'Belum Dicek';
   const catatanKepsek = existing && existing.catatan_kepsek ? String(existing.catatan_kepsek) : '';
 
-  const rowValues = [
-    idAbsen,
-    tanggal,
-    waktuMasuk,
-    idGuru,
-    namaGuru,
-    kelas,
-    kategoriProgram,
-    status,
-    materiDiajarkan,
-    keterangan,
-    statusCek,
-    catatanKepsek
-  ];
+  const { headers: latestHeaders } = getSheetAndHeaders('Absensi_Guru');
+  const rowValues = buildRowArrayForHeaders(latestHeaders, {
+    id_absen_guru: idAbsen,
+    tanggal: tanggal,
+    waktu_masuk: waktuMasuk,
+    id_guru: idGuru,
+    nama_guru: namaGuru,
+    kelas: kelas,
+    kategori_program: kategoriProgram,
+    status: status,
+    materi_diajarkan: materiDiajarkan,
+    keterangan: keterangan,
+    status_cek: statusCek,
+    catatan_kepsek: catatanKepsek,
+    foto_kegiatan: fotoKegiatan
+  }, existing || null);
 
   if (existing) {
     sheet.getRange(existing._rowIndex, 1, 1, rowValues.length).setValues([rowValues]);

@@ -6,6 +6,9 @@
   <title>MDTA ASY SYIFA AL MUSRI': Portal Digital Madrasah &amp; Penilaian Raport</title>
   <meta name="description" content="Portal Digital MDTA ASY SYIFA AL MUSRI' (Bojongsoang, Kab. Bandung): Presensi Santri QR, Pelaporan Guru ke Kepala Madrasah, Database Santri, Rekap Laporan, Kalkulator UAS, dan Penilaian Raport." />
   <link rel="icon" type="image/png" href="./assets/logo-mdta-asy-syifa.png" />
+  <link rel="apple-touch-icon" href="./assets/logo-mdta-asy-syifa.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#059669" />
 
   <script>
     (function () {
@@ -27,29 +30,43 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./css/tokens.css?v=20261202-07" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lenis@1.3.11/dist/lenis.css" />
-  <link rel="stylesheet" href="./css/style.css?v=20261202-07" />
+  <link rel="stylesheet" href="./css/tokens.css?v=20261213-01" />
+  <link rel="stylesheet" href="./libs/lenis.css" />
+  <link rel="stylesheet" href="./css/style.css?v=20261213-01" />
 
-  <script defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <script defer src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/motion@12.23.24/dist/motion.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/lenis@1.3.11/dist/lenis.min.js"></script>
+  <script defer src="./libs/lucide.min.js"></script>
+  <script defer src="./libs/qrcode.min.js"></script>
+  <script defer src="./libs/html5-qrcode.min.js"></script>
+  <script defer src="./libs/jspdf.umd.min.js"></script>
+  <script defer src="./libs/jspdf.plugin.autotable.min.js"></script>
+  <script defer src="./libs/xlsx.full.min.js"></script>
+  <script defer src="./libs/pdf.min.js"></script>
+  <script defer src="./libs/gsap.min.js"></script>
+  <script defer src="./libs/ScrollTrigger.min.js"></script>
+  <script defer src="./libs/lenis.min.js"></script>
 
-  <script defer src="./js/config.js?v=20261202-09"></script>
-  <script defer src="./js/api.js?v=20261202-10"></script>
-  <script defer src="./js/export-utils.js?v=20261202-08"></script>
-  <script defer src="./js/calculators.js?v=20261202-08"></script>
-  <script defer src="./js/admin.js?v=20261202-08"></script>
-  <script defer src="./js/guru.js?v=20261202-08"></script>
-  <script defer src="./js/motion-effects.js?v=20261126-42"></script>
-  <script defer src="./js/auth.js?v=20261202-02"></script>
+  <script defer src="./js/config.js?v=20261213-01"></script>
+  <script defer src="./js/offline-queue.js?v=20261213-01"></script>
+  <script defer src="./js/lembaga-settings.js?v=20261213-01"></script>
+  <script defer src="./js/api.js?v=20261213-01"></script>
+  <script defer src="./js/export-utils.js?v=20261213-01"></script>
+  <script defer src="./js/calculators.js?v=20261213-01"></script>
+  <script defer src="./js/admin.js?v=20261213-01"></script>
+  <script defer src="./js/guru.js?v=20261213-01"></script>
+  <script defer src="./js/motion-effects.js?v=20261213-01"></script>
+  <script defer src="./js/auth.js?v=20261213-01"></script>
 </head>
 <body>
+  <div id="appSplashScreen" class="app-splash-screen no-print" aria-hidden="true">
+    <div class="app-splash-inner">
+      <div class="app-splash-logo">
+        <img src="./assets/logo-mdta-asy-syifa.png" alt="Logo MDTA Asy-Syifa Al-Musri'" width="64" height="64" />
+      </div>
+      <h1 class="app-splash-title">MDTA Asy-Syifa Al-Musri'</h1>
+      <p class="app-splash-sub">Portal Digital Madrasah</p>
+      <div class="app-splash-bar"><div class="app-splash-bar-fill"></div></div>
+    </div>
+  </div>
   <a href="#main-content" class="skip-link">Langsung ke konten utama</a>
   <div id="app-drawer-backdrop" class="drawer-backdrop no-print" hidden></div>
 
@@ -125,6 +142,14 @@
               <i data-lucide="database-backup" aria-hidden="true"></i>
               <span>Unduh Backup Data</span>
             </button>
+            <button id="btn-admin-restore-backup" type="button" class="drawer-nav-item" title="Pulihkan Backup JSON" data-tooltip="Pulihkan Backup" aria-label="Pulihkan Backup JSON">
+              <i data-lucide="rotate-ccw" aria-hidden="true"></i>
+              <span>Pulihkan Backup JSON</span>
+            </button>
+            <button id="btn-admin-lembaga-settings" type="button" class="drawer-nav-item" title="Pengaturan Lembaga" data-tooltip="Pengaturan Lembaga" aria-label="Pengaturan Lembaga">
+              <i data-lucide="settings" aria-hidden="true"></i>
+              <span>Pengaturan Lembaga</span>
+            </button>
           </div>
         </div>
 
@@ -196,9 +221,24 @@
               <span class="brand-title">MDTA ASY SYIFA AL MUSRI'</span>
               <span class="brand-subtitle">Portal Digital Madrasah &amp; Penilaian Raport</span>
             </div>
+            <div class="header-greeting-wrap">
+              <span id="header-greeting-title" class="header-greeting-title">Portal MDTA</span>
+              <span id="header-greeting-date" class="header-greeting-date">-</span>
+            </div>
           </div>
 
           <div class="header-actions">
+            <span id="offline-queue-badge" class="offline-queue-pill" hidden>
+              <i data-lucide="wifi-off" aria-hidden="true" style="width:13px;height:13px;"></i>
+              <span>Antrean: <strong id="offline-queue-count">0</strong></span>
+            </span>
+            <button id="btn-flush-offline-queue" type="button" class="btn btn-secondary btn-sm" hidden>
+              <i data-lucide="send" aria-hidden="true"></i>
+              <span>Kirim Ulang</span>
+            </button>
+            <button id="btn-header-quick-qr" type="button" class="btn btn-secondary btn-icon" aria-label="Pintasan Scan QR" title="Scan QR Santri" hidden>
+              <i data-lucide="qr-code" aria-hidden="true"></i>
+            </button>
             <button id="btn-theme-toggle" type="button" class="btn btn-secondary" aria-pressed="false" aria-label="Aktifkan mode gelap">
               <span id="theme-toggle-icon-wrap" style="display:inline-flex;align-items:center;">
                 <i data-lucide="moon" aria-hidden="true"></i>
@@ -354,17 +394,17 @@
           <div id="kepsek-report-tabs" class="report-mode-tabs" role="group" aria-label="Jenis laporan harian">
             <button id="btn-kepsek-mode-absensi" type="button" class="report-mode-btn" data-kepsek-mode="absensi" aria-pressed="true">
               <i data-lucide="calendar-check-2" aria-hidden="true"></i>
-              <span>Laporan Absensi</span>
+              <span>Absensi</span>
               <span id="kepsek-absensi-count" class="mode-count-pill mono-num">0</span>
             </button>
             <button id="btn-kepsek-mode-nilai" type="button" class="report-mode-btn" data-kepsek-mode="nilai" aria-pressed="false">
               <i data-lucide="award" aria-hidden="true"></i>
-              <span>Laporan Nilai</span>
+              <span>Nilai</span>
               <span id="kepsek-nilai-count" class="mode-count-pill mono-num">0</span>
             </button>
             <button id="btn-kepsek-mode-guru" type="button" class="report-mode-btn" data-kepsek-mode="guru" aria-pressed="false">
               <i data-lucide="user-check" aria-hidden="true"></i>
-              <span>Monitoring Guru</span>
+              <span>Guru</span>
               <span id="kepsek-guru-count" class="mode-count-pill mono-num">0</span>
             </button>
           </div>
@@ -441,9 +481,21 @@
                   <i data-lucide="file-text" aria-hidden="true"></i>
                   <span>Unduh PDF</span>
                 </button>
+                <button id="btn-admin-presensi-xlsx" type="button" class="btn btn-secondary btn-sm">
+                  <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
+                  <span>Excel</span>
+                </button>
+                <button id="btn-admin-presensi-print" type="button" class="btn btn-secondary btn-sm">
+                  <i data-lucide="printer" aria-hidden="true"></i>
+                  <span>Cetak</span>
+                </button>
                 <button id="btn-admin-presensi-drive" type="button" class="btn btn-secondary btn-sm">
                   <i data-lucide="upload-cloud" aria-hidden="true"></i>
                   <span>Backup Drive</span>
+                </button>
+                <button id="btn-admin-presensi-wa" type="button" class="btn btn-secondary btn-sm">
+                  <i data-lucide="message-circle" aria-hidden="true"></i>
+                  <span>WA</span>
                 </button>
                 <button id="btn-admin-clear-presensi-harian" type="button" class="btn btn-danger btn-sm" hidden>
                   <i data-lucide="trash-2" aria-hidden="true"></i>
@@ -493,6 +545,28 @@
             <div class="card-spotlight-layer" aria-hidden="true"></div>
             <div class="section-toolbar" style="margin-bottom:0;">
               <h3 class="heading-md">Laporan Nilai Per Kelas</h3>
+              <div class="toolbar-actions">
+                <button id="btn-admin-nilai-pdf" type="button" class="btn btn-secondary btn-sm">
+                  <i data-lucide="file-text" aria-hidden="true"></i>
+                  <span>Unduh PDF</span>
+                </button>
+                <button id="btn-admin-nilai-xlsx" type="button" class="btn btn-secondary btn-sm">
+                  <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
+                  <span>Excel</span>
+                </button>
+                <button id="btn-admin-nilai-print" type="button" class="btn btn-secondary btn-sm">
+                  <i data-lucide="printer" aria-hidden="true"></i>
+                  <span>Cetak</span>
+                </button>
+                <button id="btn-admin-nilai-drive" type="button" class="btn btn-secondary btn-sm">
+                  <i data-lucide="upload-cloud" aria-hidden="true"></i>
+                  <span>Backup Drive</span>
+                </button>
+                <button id="btn-admin-nilai-wa" type="button" class="btn btn-secondary btn-sm">
+                  <i data-lucide="message-circle" aria-hidden="true"></i>
+                  <span>WA</span>
+                </button>
+              </div>
             </div>
             <div id="kepsek-nilai-container" class="stack-gap"></div>
           </section>
@@ -508,6 +582,26 @@
                 <p class="text-muted" style="margin:2px 0 0;font-size:0.78rem;">Pantau jam masuk, materi yang diajarkan hari ini sesuai jadwal mengajar, dan berikan catatan evaluasi Kepala Madrasah.</p>
               </div>
               <div class="toolbar-actions">
+                <button id="btn-admin-guru-pdf" type="button" class="btn btn-secondary btn-sm">
+                  <i data-lucide="file-text" aria-hidden="true"></i>
+                  <span>Unduh PDF</span>
+                </button>
+                <button id="btn-admin-guru-xlsx" type="button" class="btn btn-secondary btn-sm">
+                  <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
+                  <span>Excel</span>
+                </button>
+                <button id="btn-admin-guru-print" type="button" class="btn btn-secondary btn-sm">
+                  <i data-lucide="printer" aria-hidden="true"></i>
+                  <span>Cetak</span>
+                </button>
+                <button id="btn-admin-guru-drive" type="button" class="btn btn-secondary btn-sm">
+                  <i data-lucide="upload-cloud" aria-hidden="true"></i>
+                  <span>Backup Drive</span>
+                </button>
+                <button id="btn-admin-guru-wa" type="button" class="btn btn-secondary btn-sm">
+                  <i data-lucide="message-circle" aria-hidden="true"></i>
+                  <span>WA</span>
+                </button>
                 <button id="btn-toggle-offschedule-guru" type="button" class="btn btn-secondary btn-sm" aria-pressed="false" hidden>
                   <i data-lucide="eye-off" aria-hidden="true"></i>
                   <span>Sembunyikan Tanpa Jadwal</span>
@@ -575,6 +669,10 @@
                 <i data-lucide="arrow-right-left" aria-hidden="true"></i>
                 <span>Pindahkan Kelas</span>
               </button>
+              <button id="btn-bulk-status-santri" type="button" class="btn btn-secondary btn-sm">
+                <i data-lucide="user-check" aria-hidden="true"></i>
+                <span>Luluskan / Nonaktifkan</span>
+              </button>
               <button id="btn-bulk-clear-select" type="button" class="btn btn-secondary btn-sm">Batal</button>
             </div>
           </div>
@@ -616,17 +714,29 @@
                   <i data-lucide="chevron-down" class="export-chevron" aria-hidden="true"></i>
                 </button>
                 <div id="rekap-export-menu" class="export-dropdown-menu" role="menu" aria-labelledby="btn-rekap-export-menu" hidden>
-                  <button id="btn-export-rekap-csv" type="button" class="export-menu-item" role="menuitem">
+                  <button id="btn-export-rekap-xlsx" type="button" class="export-menu-item" role="menuitem">
                     <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
+                    <span>Unduh Excel (.xlsx)</span>
+                  </button>
+                  <button id="btn-export-rekap-csv" type="button" class="export-menu-item" role="menuitem">
+                    <i data-lucide="file-down" aria-hidden="true"></i>
                     <span>Ekspor CSV</span>
+                  </button>
+                  <button id="btn-export-rekap-pdf-direct" type="button" class="export-menu-item" role="menuitem">
+                    <i data-lucide="file-text" aria-hidden="true"></i>
+                    <span>Unduh PDF Formal</span>
                   </button>
                   <button id="btn-print-rekap-pdf" type="button" class="export-menu-item" role="menuitem">
                     <i data-lucide="printer" aria-hidden="true"></i>
-                    <span>Cetak PDF (Per Halaman)</span>
+                    <span>Cetak Langsung</span>
                   </button>
                   <button id="btn-open-upload-pdf" type="button" class="export-menu-item" role="menuitem">
                     <i data-lucide="upload-cloud" aria-hidden="true"></i>
-                    <span>Unggah PDF ke Drive</span>
+                    <span>Backup ke Drive</span>
+                  </button>
+                  <button id="btn-share-rekap-wa" type="button" class="export-menu-item" role="menuitem">
+                    <i data-lucide="message-circle" aria-hidden="true"></i>
+                    <span>Bagikan Ringkasan WA</span>
                   </button>
                 </div>
               </div>
@@ -636,11 +746,15 @@
           <div id="rekap-mode-tabs" class="report-mode-tabs no-print" role="group" aria-label="Jenis rekap bulanan">
             <button id="btn-rekap-mode-santri" type="button" class="report-mode-btn" data-rekap-mode="santri" aria-pressed="true">
               <i data-lucide="users" aria-hidden="true"></i>
-              <span>Rekap Santri</span>
+              <span>Kehadiran Santri</span>
             </button>
             <button id="btn-rekap-mode-guru" type="button" class="report-mode-btn" data-rekap-mode="guru" aria-pressed="false">
               <i data-lucide="book-check" aria-hidden="true"></i>
-              <span>Rekap Kehadiran &amp; Materi Guru</span>
+              <span>Kehadiran Guru</span>
+            </button>
+            <button id="btn-rekap-mode-nilai" type="button" class="report-mode-btn" data-rekap-mode="nilai" aria-pressed="false">
+              <i data-lucide="award" aria-hidden="true"></i>
+              <span>Nilai &amp; Raport</span>
             </button>
           </div>
 
@@ -681,6 +795,22 @@
                   <option value="">Semua Kelas</option>
                 </select>
               </div>
+              <div id="rekap-nilai-jenis-wrap" class="field-group" hidden>
+                <label class="field-label" for="rekap-nilai-jenis-filter">Jenis Nilai</label>
+                <select id="rekap-nilai-jenis-filter" class="select-control">
+                  <option value="">Semua (UAS &amp; Raport)</option>
+                  <option value="uas">Skor UAS</option>
+                  <option value="raport">Raport Akhir</option>
+                </select>
+              </div>
+              <div id="rekap-nilai-semester-wrap" class="field-group" hidden>
+                <label class="field-label" for="rekap-nilai-semester-filter">Semester</label>
+                <select id="rekap-nilai-semester-filter" class="select-control">
+                  <option value="">Semua Semester</option>
+                  <option value="Ganjil">Ganjil</option>
+                  <option value="Genap">Genap</option>
+                </select>
+              </div>
               <div class="field-group">
                 <label id="rekap-search-label" class="field-label" for="rekap-search-input">Cari Santri</label>
                 <input id="rekap-search-input" type="search" class="input-control" placeholder="Ketik nama atau ID santri..." />
@@ -696,6 +826,7 @@
 
           <div id="admin-rekap-grouped-container" class="stack-gap no-print"></div>
           <div id="admin-rekap-guru-container" class="stack-gap no-print" hidden></div>
+          <div id="admin-rekap-nilai-container" class="stack-gap no-print" hidden></div>
 
           <div id="rekap-print-pages" class="print-only-block"></div>
         </section>
@@ -992,6 +1123,7 @@
                 <p class="text-muted" style="margin:2px 0 0;font-size:0.78rem;">Otomatis bersih saat pergantian hari (WIB) sambil menjaga rekap bulanan, dan tersinkron ke Beranda Laporan Admin.</p>
               </div>
               <div class="toolbar-actions">
+                <span id="guru-presensi-sync-pill" class="sync-status-pill" hidden></span>
                 <button id="btn-guru-presensi-pdf" type="button" class="btn btn-secondary btn-sm">
                   <i data-lucide="file-text" aria-hidden="true"></i>
                   <span>Unduh PDF</span>
@@ -999,6 +1131,10 @@
                 <button id="btn-guru-presensi-drive" type="button" class="btn btn-secondary btn-sm">
                   <i data-lucide="upload-cloud" aria-hidden="true"></i>
                   <span>Backup Drive</span>
+                </button>
+                <button id="btn-guru-presensi-wa" type="button" class="btn btn-secondary btn-sm">
+                  <i data-lucide="message-circle" aria-hidden="true"></i>
+                  <span>Kirim WA</span>
                 </button>
                 <button id="btn-guru-clear-presensi-harian" type="button" class="btn btn-danger btn-sm" hidden>
                   <i data-lucide="trash-2" aria-hidden="true"></i>
@@ -1054,10 +1190,13 @@
       <div id="guru-panel-absen-guru" class="tab-panel stack-gap" role="tabpanel" aria-labelledby="guru-tab-absen-guru" hidden>
         <section class="surface-card stack-gap">
           <div class="card-spotlight-layer" aria-hidden="true"></div>
-          <div>
-            <h2 class="heading-lg">Absen &amp; Laporan Materi Harian Guru</h2>
-            <p class="text-muted" style="margin:2px 0 0;font-size:0.78rem;">Catat kehadiran mengajar dan materi yang disampaikan hari ini untuk dipantau Kepala Madrasah.</p>
-          </div>
+            <div class="section-toolbar" style="margin-bottom:0;">
+              <div>
+                <h2 class="heading-lg">Absen &amp; Laporan Materi Harian Guru</h2>
+                <p class="text-muted" style="margin:2px 0 0;font-size:0.78rem;">Catat kehadiran mengajar dan materi yang disampaikan hari ini untuk dipantau Kepala Madrasah.</p>
+              </div>
+              <span id="guru-absen-sync-pill" class="sync-status-pill" hidden></span>
+            </div>
           <form id="form-guru-absen-materi" class="stack-gap" style="gap:10px;">
             <div class="form-grid-2">
               <div class="field-group">
@@ -1079,12 +1218,24 @@
               </div>
             </div>
             <div class="field-group">
-              <label class="field-label" for="guru-absen-materi">Laporan Materi yang Diajarkan Hari Ini</label>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <label class="field-label" for="guru-absen-materi" style="margin-bottom:0;">Laporan Materi yang Diajarkan Hari Ini</label>
+                <button id="btn-guru-lanjut-materi" type="button" class="btn btn-secondary btn-sm">
+                  <i data-lucide="history" aria-hidden="true"></i>
+                  <span>Lanjut Materi Sebelumnya</span>
+                </button>
+              </div>
               <textarea id="guru-absen-materi" class="textarea-control" rows="3" placeholder="Tuliskan kitab/bab/surat/materi yang diajarkan hari ini..." required></textarea>
             </div>
-            <div class="field-group">
-              <label class="field-label" for="guru-absen-keterangan">Keterangan Tambahan (Opsional)</label>
-              <input id="guru-absen-keterangan" type="text" class="input-control" placeholder="Contoh: Pengganti sementara / kendala kelas" />
+            <div class="form-grid-2">
+              <div class="field-group">
+                <label class="field-label" for="guru-absen-keterangan">Keterangan Tambahan (Opsional)</label>
+                <input id="guru-absen-keterangan" type="text" class="input-control" placeholder="Contoh: Pengganti sementara / kendala kelas" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="guru-absen-foto">Lampirkan Foto Kegiatan (Opsional)</label>
+                <input id="guru-absen-foto" type="file" accept="image/jpeg,image/png,image/webp" class="input-control" />
+              </div>
             </div>
             <div class="toolbar-actions" style="justify-content:flex-end;">
               <button id="btn-save-absensi-guru" type="submit" class="btn btn-primary">
@@ -1155,6 +1306,32 @@
             </div>
           </form>
         </section>
+
+        <section class="surface-card stack-gap">
+          <div class="card-spotlight-layer" aria-hidden="true"></div>
+          <div>
+            <h3 class="heading-md">Ubah Sandi Mandiri</h3>
+            <p class="text-muted" style="margin:2px 0 0;font-size:0.78rem;">Perbarui kata sandi akun Anda secara mandiri.</p>
+          </div>
+          <form id="form-guru-change-password" class="stack-gap" style="gap:10px;">
+            <div class="form-grid-2">
+              <div class="field-group">
+                <label class="field-label" for="guru-new-password">Sandi Baru</label>
+                <input id="guru-new-password" type="password" class="input-control" placeholder="Minimal 6 karakter" minlength="6" required />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="guru-confirm-password">Ulangi Sandi Baru</label>
+                <input id="guru-confirm-password" type="password" class="input-control" placeholder="Ketik ulang sandi baru" minlength="6" required />
+              </div>
+            </div>
+            <div class="toolbar-actions" style="justify-content:flex-end;">
+              <button id="btn-save-guru-password" type="submit" class="btn btn-secondary">
+                <i data-lucide="key-round" aria-hidden="true"></i>
+                <span>Simpan Sandi Baru</span>
+              </button>
+            </div>
+          </form>
+        </section>
       </div>
     </section>
   </main>
@@ -1187,9 +1364,9 @@
         <i data-lucide="book-open" aria-hidden="true"></i>
         <span>Kelas</span>
       </button>
-      <button type="button" class="dock-btn" data-dock-target="admin-tab-akun">
-        <i data-lucide="user-cog" aria-hidden="true"></i>
-        <span>Akun</span>
+      <button type="button" class="dock-btn" data-dock-action="open-drawer">
+        <i data-lucide="menu" aria-hidden="true"></i>
+        <span>Menu</span>
       </button>
     </nav>
     <nav id="mobile-dock-guru" class="mobile-dock" aria-label="Navigasi Cepat Guru" hidden>
@@ -1209,9 +1386,9 @@
         <i data-lucide="clipboard-list" aria-hidden="true"></i>
         <span>Raport</span>
       </button>
-      <button type="button" class="dock-btn" data-dock-target="guru-tab-profil">
-        <i data-lucide="user-circle" aria-hidden="true"></i>
-        <span>Profil</span>
+      <button type="button" class="dock-btn" data-dock-action="open-drawer">
+        <i data-lucide="menu" aria-hidden="true"></i>
+        <span>Menu</span>
       </button>
     </nav>
   </div>
@@ -1249,8 +1426,20 @@
           </table>
         </div>
       </div>
-      <div class="modal-footer">
-        <button id="btn-tutup-detail-nilai" type="button" class="btn btn-primary">Tutup</button>
+      <div class="modal-footer" style="flex-wrap:wrap;gap:8px;">
+        <button id="btn-detail-nilai-pdf" type="button" class="btn btn-secondary btn-sm">
+          <i data-lucide="file-text" aria-hidden="true"></i>
+          <span>Unduh PDF</span>
+        </button>
+        <button id="btn-detail-nilai-xlsx" type="button" class="btn btn-secondary btn-sm">
+          <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
+          <span>Unduh Excel</span>
+        </button>
+        <button id="btn-detail-nilai-print" type="button" class="btn btn-secondary btn-sm">
+          <i data-lucide="printer" aria-hidden="true"></i>
+          <span>Cetak</span>
+        </button>
+        <button id="btn-tutup-detail-nilai" type="button" class="btn btn-primary" style="margin-left:auto;">Tutup</button>
       </div>
     </div>
   </div>
@@ -1760,8 +1949,20 @@
         </button>
       </div>
       <div id="detail-rekap-body" class="modal-body detail-modal-body"></div>
-      <div class="modal-footer detail-modal-footer">
-        <button id="btn-detail-rekap-tutup" type="button" class="btn btn-secondary">Tutup</button>
+      <div class="modal-footer detail-modal-footer" style="flex-wrap:wrap;gap:8px;">
+        <button id="btn-detail-rekap-pdf" type="button" class="btn btn-secondary btn-sm">
+          <i data-lucide="file-text" aria-hidden="true"></i>
+          <span>Unduh PDF</span>
+        </button>
+        <button id="btn-detail-rekap-xlsx" type="button" class="btn btn-secondary btn-sm">
+          <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
+          <span>Unduh Excel</span>
+        </button>
+        <button id="btn-detail-rekap-print" type="button" class="btn btn-secondary btn-sm">
+          <i data-lucide="printer" aria-hidden="true"></i>
+          <span>Cetak</span>
+        </button>
+        <button id="btn-detail-rekap-tutup" type="button" class="btn btn-secondary" style="margin-left:auto;">Tutup</button>
       </div>
     </div>
   </div>
@@ -1913,9 +2114,16 @@
         </button>
       </div>
       <div class="modal-body stack-gap">
+        <div class="toolbar-actions" style="justify-content:space-between;">
+          <span class="text-muted" style="font-size:0.78rem;">Mendukung Excel (.xlsx), CSV (.csv), dan PDF teks (.pdf).</span>
+          <button id="btn-download-template-santri" type="button" class="btn btn-secondary btn-sm">
+            <i data-lucide="download" aria-hidden="true"></i>
+            <span>Unduh Template Excel (.xlsx)</span>
+          </button>
+        </div>
         <div class="field-group">
-          <label class="field-label" for="import-santri-csv-file">Pilih File CSV (.csv)</label>
-          <input id="import-santri-csv-file" type="file" accept=".csv,text/csv" class="input-control" />
+          <label class="field-label" for="import-santri-csv-file">Pilih File (.xlsx, .csv, .pdf)</label>
+          <input id="import-santri-csv-file" type="file" accept=".xlsx,.xls,.csv,.pdf,text/csv,application/pdf" class="input-control" />
         </div>
         <div class="field-group">
           <label class="field-label" for="import-santri-csv-text">Atau Tempel Data CSV (Kolom: nama_lengkap, kelas, jenis_kelamin, alamat, no_wa_ortu)</label>
@@ -1929,6 +2137,94 @@
           <i data-lucide="upload" aria-hidden="true"></i>
           <span>Impor Santri</span>
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       MODAL PENGATURAN LEMBAGA (IDENTITAS RESMI KOP SURAT & PERIODE)
+       =================================================================== -->
+  <div id="modal-pengaturan-lembaga" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="lembaga-modal-title" hidden>
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow-label">Konfigurasi Resmi</span>
+          <h2 id="lembaga-modal-title" class="heading-md">Pengaturan Lembaga MDTA</h2>
+        </div>
+        <button id="btn-close-lembaga-modal" type="button" class="btn btn-secondary btn-icon" aria-label="Tutup pengaturan lembaga">
+          <i data-lucide="x" aria-hidden="true"></i>
+        </button>
+      </div>
+      <form id="form-pengaturan-lembaga" class="modal-body stack-gap">
+        <div class="field-group">
+          <label class="field-label" for="lembaga-nama">Nama Madrasah</label>
+          <input id="lembaga-nama" type="text" class="input-control" required />
+        </div>
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label class="field-label" for="lembaga-nsm">NSM / NPSN</label>
+            <input id="lembaga-nsm" type="text" class="input-control" placeholder="Opsional" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="lembaga-alamat">Alamat / Lokasi</label>
+            <input id="lembaga-alamat" type="text" class="input-control" required />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label class="field-label" for="lembaga-kepsek-nama">Nama Kepala Madrasah</label>
+            <input id="lembaga-kepsek-nama" type="text" class="input-control" required />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="lembaga-kepsek-nip">NIP / NUPTK Kepsek</label>
+            <input id="lembaga-kepsek-nip" type="text" class="input-control" placeholder="Opsional" />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label class="field-label" for="lembaga-tahun-ajaran">Tahun Ajaran Aktif</label>
+            <input id="lembaga-tahun-ajaran" type="text" class="input-control" placeholder="2026/2027" required />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="lembaga-semester">Semester Aktif</label>
+            <select id="lembaga-semester" class="select-control">
+              <option value="Ganjil">Ganjil</option>
+              <option value="Genap">Genap</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer" style="padding:8px 0 0;border-top:none;">
+          <button id="btn-cancel-lembaga-modal" type="button" class="btn btn-secondary">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Pengaturan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       MODAL RESTORE BACKUP JSON
+       =================================================================== -->
+  <div id="modal-restore-backup" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="restore-modal-title" hidden>
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow-label">Pemulihan Data</span>
+          <h2 id="restore-modal-title" class="heading-md">Pulihkan Data dari Backup JSON</h2>
+        </div>
+        <button id="btn-close-restore-modal" type="button" class="btn btn-secondary btn-icon" aria-label="Tutup modal restore">
+          <i data-lucide="x" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="modal-body stack-gap">
+        <div class="field-group">
+          <label class="field-label" for="restore-backup-file">Pilih File Backup (.json)</label>
+          <input id="restore-backup-file" type="file" accept=".json,application/json" class="input-control" />
+        </div>
+        <p id="restore-backup-preview" class="text-muted" style="margin:0;font-size:0.8rem;">Pilih file Backup-Portal-MDTA-*.json untuk memulihkan state lokal dan menyinkronkan data santri/kelas.</p>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-cancel-restore-modal" type="button" class="btn btn-secondary">Batal</button>
+        <button id="btn-submit-restore-backup" type="button" class="btn btn-primary">Pulihkan Data</button>
       </div>
     </div>
   </div>

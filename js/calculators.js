@@ -300,30 +300,45 @@
               <div><span class="text-muted">Tuntas (A/B/C):</span> <strong id="${scope}-uas-sum-tuntas" class="mono-num">-</strong></div>
               <div><span class="text-muted">Perlu Bimbingan (D):</span> <strong id="${scope}-uas-sum-bimbingan" class="mono-num">-</strong></div>
             </div>
-            <span class="text-muted" style="font-size:0.8125rem;">Nilai tersimpan otomatis masuk ke Beranda Laporan Admin.</span>
+            <span id="${scope}-uas-sync-pill" class="sync-status-pill" hidden><span class="sync-dot" aria-hidden="true"></span><span>Terkirim</span></span>
+            <span class="text-muted" style="font-size:0.8125rem;">Nilai tersimpan otomatis masuk ke Beranda Laporan Admin &amp; Rekap Nilai.</span>
           </div>
 
           <div class="uas-batch-actions toolbar-actions">
             <button type="button" id="${scope}-uas-save-all" class="btn btn-accent">
-              <i data-lucide="database" aria-hidden="true"></i>
-              <span>Simpan Semua Nilai UAS</span>
+              <i data-lucide="send" aria-hidden="true"></i>
+              <span>Kirim Rekap UAS ke Admin</span>
             </button>
             <button type="button" id="${scope}-uas-send-raport-all" class="btn btn-secondary">
               <i data-lucide="arrow-right-circle" aria-hidden="true"></i>
               <span>Salin Semua ke Kalkulator Raport</span>
             </button>
-            <button type="button" id="${scope}-uas-export-csv" class="btn btn-secondary">
-              <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
-              <span>Ekspor CSV</span>
-            </button>
-            <button type="button" id="${scope}-uas-export-pdf" class="btn btn-secondary">
-              <i data-lucide="file-text" aria-hidden="true"></i>
-              <span>Unduh PDF</span>
-            </button>
-            <button type="button" id="${scope}-uas-backup-drive" class="btn btn-secondary">
-              <i data-lucide="upload-cloud" aria-hidden="true"></i>
-              <span>Backup Drive</span>
-            </button>
+          </div>
+
+          <div class="action-panel-dark no-print" style="margin-top:10px;">
+            <span class="action-panel-label">Ekspor &amp; Bagikan UAS</span>
+            <div class="toolbar-actions">
+              <button type="button" id="${scope}-uas-export-pdf" class="btn btn-secondary btn-sm">
+                <i data-lucide="file-text" aria-hidden="true"></i>
+                <span>Unduh PDF</span>
+              </button>
+              <button type="button" id="${scope}-uas-export-xlsx" class="btn btn-secondary btn-sm">
+                <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
+                <span>Unduh Excel (.xlsx)</span>
+              </button>
+              <button type="button" id="${scope}-uas-export-csv" class="btn btn-secondary btn-sm">
+                <i data-lucide="download" aria-hidden="true"></i>
+                <span>Ekspor CSV</span>
+              </button>
+              <button type="button" id="${scope}-uas-backup-drive" class="btn btn-secondary btn-sm">
+                <i data-lucide="upload-cloud" aria-hidden="true"></i>
+                <span>Backup Drive</span>
+              </button>
+              <button type="button" id="${scope}-uas-share-wa" class="btn btn-secondary btn-sm">
+                <i data-lucide="share-2" aria-hidden="true"></i>
+                <span>Bagikan WA</span>
+              </button>
+            </div>
           </div>
         </section>
 
@@ -379,6 +394,8 @@
     const sendRaportAllBtn = document.getElementById(`${scope}-uas-send-raport-all`);
     const exportCsvBtn = document.getElementById(`${scope}-uas-export-csv`);
     const exportUasPdfBtn = document.getElementById(`${scope}-uas-export-pdf`);
+    const exportUasXlsxBtn = document.getElementById(`${scope}-uas-export-xlsx`);
+    const shareUasWaBtn = document.getElementById(`${scope}-uas-share-wa`);
     const backupUasDriveBtn = document.getElementById(`${scope}-uas-backup-drive`);
     const clearSessionBtn = document.getElementById(`${scope}-uas-clear-session`);
     const refreshHistBtn = document.getElementById(`${scope}-uas-refresh-hist`);
@@ -1287,6 +1304,53 @@
       });
     }
 
+    if (exportUasXlsxBtn) {
+      exportUasXlsxBtn.addEventListener('click', () => {
+        const { rowsToExport, activeMapel, activeKelasFilter } = collectUasExportRows();
+        if (rowsToExport.length === 0) {
+          UI.toast('Belum ada nilai UAS untuk diekspor ke Excel.', 'warn');
+          return;
+        }
+        const headers = ['No', 'ID Santri', 'Nama Santri', 'Kelas', 'Mapel', 'Periode', 'Skema Soal', 'PG Benar', 'Essay Benar', 'Setengah Benar', 'Skor UAS', 'Predikat'];
+        const xlsxRows = rowsToExport.map((r, i) => [
+          i + 1, r.id_santri, r.nama_santri, r.kelas, r.mapel, r.periode, r.skema_soal,
+          r.pg_benar, r.essay_benar, r.setengah_benar, r.nilai_uas, r.predikat,
+        ]);
+        const mapelSlug = activeMapel ? `-${activeMapel.replace(/[^a-zA-Z0-9]+/g, '_')}` : '';
+        const kelasSlug = activeKelasFilter ? `-${activeKelasFilter.replace(/[^a-zA-Z0-9]+/g, '_')}` : '';
+        if (root.MDTA_EXPORT && typeof root.MDTA_EXPORT.downloadExcelXLSX === 'function') {
+          root.MDTA_EXPORT.downloadExcelXLSX(`Nilai-UAS-MDTA${kelasSlug}${mapelSlug}.xlsx`, [
+            { name: 'Nilai UAS', headers, rows: xlsxRows },
+          ]);
+          UI.toast(`Excel Nilai UAS (${rowsToExport.length} santri) berhasil diunduh.`, 'success');
+        }
+      });
+    }
+
+    if (shareUasWaBtn) {
+      shareUasWaBtn.addEventListener('click', () => {
+        const { rowsToExport, activeMapel, activeKelasFilter } = collectUasExportRows();
+        if (rowsToExport.length === 0) {
+          UI.toast('Belum ada nilai UAS untuk dibagikan.', 'warn');
+          return;
+        }
+        const avg = (rowsToExport.reduce((a, r) => a + (Number(r.nilai_uas) || 0), 0) / rowsToExport.length).toFixed(2);
+        const lines = [
+          `*REKAP NILAI UAS MDTA*`,
+          `Kelas: ${activeKelasFilter || 'Semua'} | Mapel: ${activeMapel || 'Umum'}`,
+          `Jumlah Santri: ${rowsToExport.length} | Rata-rata: ${avg}`,
+          ``,
+        ];
+        rowsToExport.slice(0, 20).forEach((r, idx) => {
+          lines.push(`${idx + 1}. ${r.nama_santri}: *${r.nilai_uas}* [${r.predikat}]`);
+        });
+        if (rowsToExport.length > 20) lines.push(`...dan ${rowsToExport.length - 20} santri lainnya.`);
+        if (root.MDTA_EXPORT && typeof root.MDTA_EXPORT.shareWhatsAppSummary === 'function') {
+          root.MDTA_EXPORT.shareWhatsAppSummary(lines.join('\n'));
+        }
+      });
+    }
+
     if (backupUasDriveBtn) {
       backupUasDriveBtn.addEventListener('click', async () => {
         UI.setButtonLoading(backupUasDriveBtn, true, 'Mengunggah...');
@@ -1421,6 +1485,12 @@
         try {
           const savedResult = await saveAllUASRecords();
           if (savedResult) {
+            const syncPill = document.getElementById(`${scope}-uas-sync-pill`);
+            if (syncPill) {
+              const t = UI.nowTimeHMS ? UI.nowTimeHMS().slice(0, 5) : '';
+              syncPill.innerHTML = `<span class="sync-dot" aria-hidden="true"></span><span>Terkirim • ${UI.esc(t)}</span>`;
+              syncPill.hidden = false;
+            }
             UI.toast(
               `${savedResult.savedCount} nilai UAS tersimpan ke Beranda Laporan Admin. Form penilaian direset ke 0 untuk sesi baru.`,
               'success'
@@ -1701,7 +1771,24 @@
     if (cancelBtn) cancelBtn.addEventListener('click', () => UI.closeModal('modal-import-ai'));
 
     if (fileInput) {
-      fileInput.addEventListener('change', () => {
+      if (!document.getElementById('btn-download-template-nilai') && fileInput.parentElement) {
+        const tplBtn = document.createElement('button');
+        tplBtn.type = 'button';
+        tplBtn.id = 'btn-download-template-nilai';
+        tplBtn.className = 'btn btn-secondary btn-sm';
+        tplBtn.style.marginBottom = '8px';
+        tplBtn.innerHTML = '<i data-lucide="file-spreadsheet" aria-hidden="true"></i><span>Unduh Template Excel (.xlsx)</span>';
+        fileInput.parentElement.insertBefore(tplBtn, fileInput);
+        UI.refreshIcons(tplBtn);
+        tplBtn.addEventListener('click', () => {
+          if (root.MDTA_EXPORT && typeof root.MDTA_EXPORT.downloadTemplateXLSX === 'function') {
+            root.MDTA_EXPORT.downloadTemplateXLSX('nilai');
+            UI.toast('Template Excel Nilai berhasil diunduh.', 'success');
+          }
+        });
+      }
+      fileInput.setAttribute('accept', '.xlsx,.xls,.csv,.pdf,image/*');
+      fileInput.addEventListener('change', async () => {
         setError('');
         const file = fileInput.files && fileInput.files[0];
         if (!file) {
@@ -1714,6 +1801,45 @@
           fileInput.value = '';
           setError('Ukuran berkas maksimal 6 MB agar dapat diproses oleh Apps Script.');
           return;
+        }
+        if (root.MDTA_EXPORT && typeof root.MDTA_EXPORT.parseMultiFormatFile === 'function') {
+          try {
+            if (fileStatus) fileStatus.textContent = `Membaca ${file.name} secara lokal...`;
+            const parsed = await root.MDTA_EXPORT.parseMultiFormatFile(file);
+            if (parsed && parsed.mode === 'rows' && Array.isArray(parsed.rows) && parsed.rows.length > 0) {
+              const lines = parsed.rows
+                .map((r) => {
+                  const nama = r.nama || r.nama_santri || r['nama santri'] || Object.values(r)[0] || '';
+                  const h = r.harian || r.n_harian || r['nilai harian'] || 0;
+                  const u = r.uas || r.n_uas || r['nilai uas'] || 0;
+                  const k = r.kehadiran || r.n_kehadiran || r['kehadiran'] || 100;
+                  return nama ? `${nama}, ${h}, ${u}, ${k}` : '';
+                })
+                .filter(Boolean);
+              if (lines.length > 0 && textInput) {
+                textInput.value = lines.join('\n');
+                selectedFilePayload = null;
+                if (fileStatus) fileStatus.textContent = `${lines.length} baris berhasil diekstrak dari ${file.name}. Klik "Uraikan Teks Lokal".`;
+                UI.toast(`${lines.length} baris berhasil dibaca dari ${file.name}.`, 'success');
+                return;
+              }
+            } else if (parsed && parsed.mode === 'text' && parsed.text) {
+              if (textInput) textInput.value = parsed.text;
+              selectedFilePayload = null;
+              if (fileStatus) fileStatus.textContent = `Teks PDF dari ${file.name} berhasil diekstrak. Klik "Uraikan Teks Lokal".`;
+              return;
+            } else if (parsed && parsed.mode === 'ai_fallback' && parsed.base64Content) {
+              selectedFilePayload = {
+                filename: file.name,
+                mimeType: parsed.mimeType || file.type || 'image/jpeg',
+                base64Content: parsed.base64Content,
+              };
+              if (fileStatus) fileStatus.textContent = `${file.name} dikompresi & siap diproses Gemini AI.`;
+              return;
+            }
+          } catch (_err) {
+            // fallback ke FileReader standar
+          }
         }
         if (fileStatus) {
           fileStatus.textContent = `${file.name} (${Math.round(file.size / 1024)} KB) siap dikirim ke Gemini 2.5 Flash.`;
@@ -1861,32 +1987,69 @@
           </div>
         </div>
 
-        <!-- Pengaturan Bobot (Default 40 / 40 / 20) -->
+        <!-- Pengaturan Bobot Fleksibel ON/OFF -->
         <div class="sub-surface no-print">
           <div class="section-toolbar" style="margin-bottom:8px;">
             <strong style="font-size:0.9rem;">Pengaturan Bobot Penilaian (%)</strong>
             <div class="toolbar-actions">
               <span id="${scope}-raport-weight-badge" class="status-badge status-hadir mono-num">Total: 100%</span>
+              <button type="button" id="${scope}-raport-weight-balance" class="btn btn-secondary btn-sm">Seimbangkan 100%</button>
               <button type="button" id="${scope}-raport-weight-reset" class="btn btn-secondary btn-sm">Reset 40/40/20</button>
             </div>
           </div>
-          <div class="weights-bar">
-            <div class="field-group">
-              <label class="field-label" for="${scope}-w-harian">Bobot Harian (%)</label>
-              <input id="${scope}-w-harian" type="number" min="0" max="100" value="40" class="input-control mono-num" />
+          <div class="toolbar-actions" style="margin-bottom:10px;gap:6px;">
+            <span class="text-muted" style="font-size:0.78rem;">Preset:</span>
+            <button type="button" class="btn btn-secondary btn-sm" data-weight-preset="diniyyah">Standar Diniyyah</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-weight-preset="tahfidz">Fokus Tahfidz</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-weight-preset="kehadiran">Plus Kehadiran</button>
+          </div>
+          <div class="weights-bar" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;">
+            <div class="raport-weight-card">
+              <div class="raport-weight-head">
+                <label class="checkbox-pill"><input id="${scope}-w-on-harian" type="checkbox" checked /><span>Harian</span></label>
+              </div>
+              <input id="${scope}-w-harian" type="number" min="0" max="100" value="40" class="input-control mono-num" aria-label="Bobot Harian (%)" />
             </div>
-            <div class="field-group">
-              <label class="field-label" for="${scope}-w-uas">Bobot UAS (%)</label>
-              <input id="${scope}-w-uas" type="number" min="0" max="100" value="40" class="input-control mono-num" />
+            <div class="raport-weight-card">
+              <div class="raport-weight-head">
+                <label class="checkbox-pill"><input id="${scope}-w-on-sikap" type="checkbox" /><span>Sikap / Akhlak</span></label>
+              </div>
+              <input id="${scope}-w-sikap" type="number" min="0" max="100" value="0" class="input-control mono-num" aria-label="Bobot Sikap (%)" disabled />
             </div>
-            <div class="field-group">
-              <label class="field-label" for="${scope}-w-absensi">Bobot Kehadiran (%)</label>
-              <input id="${scope}-w-absensi" type="number" min="0" max="100" value="20" class="input-control mono-num" />
+            <div class="raport-weight-card">
+              <div class="raport-weight-head">
+                <label class="checkbox-pill"><input id="${scope}-w-on-praktek" type="checkbox" /><span>Hafalan / Praktek</span></label>
+              </div>
+              <input id="${scope}-w-praktek" type="number" min="0" max="100" value="0" class="input-control mono-num" aria-label="Bobot Praktek (%)" disabled />
             </div>
+            <div class="raport-weight-card">
+              <div class="raport-weight-head">
+                <label class="checkbox-pill"><input id="${scope}-w-on-uas" type="checkbox" checked /><span>UAS</span></label>
+              </div>
+              <input id="${scope}-w-uas" type="number" min="0" max="100" value="40" class="input-control mono-num" aria-label="Bobot UAS (%)" />
+            </div>
+            <div class="raport-weight-card">
+              <div class="raport-weight-head">
+                <label class="checkbox-pill"><input id="${scope}-w-on-absensi" type="checkbox" checked /><span>Kehadiran</span></label>
+              </div>
+              <input id="${scope}-w-absensi" type="number" min="0" max="100" value="20" class="input-control mono-num" aria-label="Bobot Kehadiran (%)" />
+            </div>
+          </div>
+          <div class="form-grid" style="margin-top:10px;">
             <div class="field-group">
               <label class="field-label" for="${scope}-raport-mapel">Mata Pelajaran (Cetak/WA)</label>
               <input id="${scope}-raport-mapel" list="${scope}-raport-mapel-list" type="text" class="input-control" placeholder="Contoh: Fiqih" />
               <datalist id="${scope}-raport-mapel-list">${mapelOptions}</datalist>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="${scope}-raport-kkm">KKM / KKTP</label>
+              <input id="${scope}-raport-kkm" type="number" min="0" max="100" value="70" class="input-control mono-num" />
+            </div>
+            <div class="field-group" style="justify-content:flex-end;">
+              <label class="checkbox-pill" style="margin-top:20px;">
+                <input id="${scope}-raport-toggle-catatan" type="checkbox" />
+                <span>Tampilkan Catatan / Deskripsi</span>
+              </label>
             </div>
           </div>
           <div class="form-grid" style="margin-top:8px;">
@@ -1929,31 +2092,46 @@
             </button>`
                 : ''
             }
-            <button type="button" id="${scope}-raport-copy-wa" class="btn btn-secondary">
-              <i data-lucide="copy" aria-hidden="true"></i>
-              <span>Salin Format WA</span>
-            </button>
-            <button type="button" id="${scope}-raport-print" class="btn btn-secondary">
-              <i data-lucide="printer" aria-hidden="true"></i>
-              <span>Cetak Laporan</span>
-            </button>
-            <button type="button" id="${scope}-raport-export-pdf" class="btn btn-secondary">
-              <i data-lucide="file-text" aria-hidden="true"></i>
-              <span>Ekspor PDF</span>
-            </button>
-            <button type="button" id="${scope}-raport-archive-drive" class="btn btn-secondary">
-              <i data-lucide="upload-cloud" aria-hidden="true"></i>
-              <span>Arsipkan ke Drive</span>
-            </button>
-          </div>
-          <div class="toolbar-actions">
             <button type="button" id="${scope}-raport-clear-session" class="btn btn-danger btn-sm">
               <i data-lucide="eraser" aria-hidden="true"></i>
               <span>Bersihkan Log / Reset Sesi</span>
             </button>
+          </div>
+          <div class="toolbar-actions">
+            <span id="${scope}-raport-sync-pill" class="sync-status-pill" hidden><span class="sync-dot" aria-hidden="true"></span><span>Terkirim</span></span>
             <button type="button" id="${scope}-raport-save-sheets" class="btn btn-accent">
-              <i data-lucide="save" aria-hidden="true"></i>
-              <span>Simpan ke Database</span>
+              <i data-lucide="send" aria-hidden="true"></i>
+              <span>Kirim Leger &amp; Raport ke Admin</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="action-panel-dark no-print">
+          <span class="action-panel-label">Ekspor, Cetak &amp; Bagikan Raport</span>
+          <div class="toolbar-actions">
+            <button type="button" id="${scope}-raport-export-pdf" class="btn btn-secondary btn-sm">
+              <i data-lucide="file-text" aria-hidden="true"></i>
+              <span>Unduh PDF</span>
+            </button>
+            <button type="button" id="${scope}-raport-export-xlsx" class="btn btn-secondary btn-sm">
+              <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
+              <span>Unduh Excel (.xlsx)</span>
+            </button>
+            <button type="button" id="${scope}-raport-print" class="btn btn-secondary btn-sm">
+              <i data-lucide="printer" aria-hidden="true"></i>
+              <span>Cetak Laporan</span>
+            </button>
+            <button type="button" id="${scope}-raport-archive-drive" class="btn btn-secondary btn-sm">
+              <i data-lucide="upload-cloud" aria-hidden="true"></i>
+              <span>Arsipkan ke Drive</span>
+            </button>
+            <button type="button" id="${scope}-raport-copy-wa" class="btn btn-secondary btn-sm">
+              <i data-lucide="copy" aria-hidden="true"></i>
+              <span>Salin WA</span>
+            </button>
+            <button type="button" id="${scope}-raport-share-wa" class="btn btn-secondary btn-sm">
+              <i data-lucide="share-2" aria-hidden="true"></i>
+              <span>Bagikan WA</span>
             </button>
           </div>
         </div>
@@ -1967,11 +2145,15 @@
                 <th style="width:48px;">No</th>
                 <th>Nama Santri</th>
                 <th style="width:140px;">Kelas</th>
-                <th style="width:104px;">Harian</th>
-                <th style="width:104px;">UAS</th>
-                <th style="width:116px;">Kehadiran (%)</th>
-                <th style="width:110px;">Nilai Akhir</th>
-                <th style="width:165px;">Predikat</th>
+                <th class="rc-harian-col" style="width:94px;">Harian</th>
+                <th class="rc-sikap-col" style="width:94px;" hidden>Sikap</th>
+                <th class="rc-praktek-col" style="width:94px;" hidden>Praktek</th>
+                <th class="rc-uas-col" style="width:94px;">UAS</th>
+                <th class="rc-absensi-col" style="width:104px;">Kehadiran (%)</th>
+                <th style="width:100px;">Nilai Akhir</th>
+                <th style="width:74px;">Peringkat</th>
+                <th style="width:150px;">Predikat</th>
+                <th class="rc-catatan-col" style="min-width:160px;" hidden>Catatan</th>
                 <th class="no-print" style="width:74px;">Aksi</th>
               </tr>
             </thead>
@@ -2019,6 +2201,16 @@
     const wHarian = document.getElementById(`${scope}-w-harian`);
     const wUas = document.getElementById(`${scope}-w-uas`);
     const wAbsensi = document.getElementById(`${scope}-w-absensi`);
+    const wSikap = document.getElementById(`${scope}-w-sikap`);
+    const wPraktek = document.getElementById(`${scope}-w-praktek`);
+    const wOnHarian = document.getElementById(`${scope}-w-on-harian`);
+    const wOnSikap = document.getElementById(`${scope}-w-on-sikap`);
+    const wOnPraktek = document.getElementById(`${scope}-w-on-praktek`);
+    const wOnUas = document.getElementById(`${scope}-w-on-uas`);
+    const wOnAbsensi = document.getElementById(`${scope}-w-on-absensi`);
+    const balanceWeightBtn = document.getElementById(`${scope}-raport-weight-balance`);
+    const kkmInput = document.getElementById(`${scope}-raport-kkm`);
+    const toggleCatatanEl = document.getElementById(`${scope}-raport-toggle-catatan`);
     const weightBadge = document.getElementById(`${scope}-raport-weight-badge`);
     const resetWeightBtn = document.getElementById(`${scope}-raport-weight-reset`);
     const kelasFilter = document.getElementById(`${scope}-raport-kelas-filter`);
@@ -2029,8 +2221,10 @@
     const aiBtn = document.getElementById(`${scope}-raport-ai`);
     const addRowBtn = document.getElementById(`${scope}-raport-add-row`);
     const copyWaBtn = document.getElementById(`${scope}-raport-copy-wa`);
+    const shareWaBtn = document.getElementById(`${scope}-raport-share-wa`);
     const printBtn = document.getElementById(`${scope}-raport-print`);
     const exportRaportPdfBtn = document.getElementById(`${scope}-raport-export-pdf`);
+    const exportRaportXlsxBtn = document.getElementById(`${scope}-raport-export-xlsx`);
     const archiveRaportDriveBtn = document.getElementById(`${scope}-raport-archive-drive`);
     const clearSessionBtn = document.getElementById(`${scope}-raport-clear-session`);
     const saveBtn = document.getElementById(`${scope}-raport-save-sheets`);
@@ -2161,29 +2355,89 @@
     }
 
     function getWeights() {
-      const harian = Math.max(0, Number(wHarian.value) || 0);
-      const uas = Math.max(0, Number(wUas.value) || 0);
-      const absensi = Math.max(0, Number(wAbsensi.value) || 0);
-      const total = harian + uas + absensi;
-      return { harian, uas, absensi, total };
+      const onHarian = wOnHarian ? wOnHarian.checked : true;
+      const onSikap = wOnSikap ? wOnSikap.checked : false;
+      const onPraktek = wOnPraktek ? wOnPraktek.checked : false;
+      const onUas = wOnUas ? wOnUas.checked : true;
+      const onAbsensi = wOnAbsensi ? wOnAbsensi.checked : true;
+      const harian = onHarian ? Math.max(0, Number(wHarian.value) || 0) : 0;
+      const sikap = onSikap && wSikap ? Math.max(0, Number(wSikap.value) || 0) : 0;
+      const praktek = onPraktek && wPraktek ? Math.max(0, Number(wPraktek.value) || 0) : 0;
+      const uas = onUas ? Math.max(0, Number(wUas.value) || 0) : 0;
+      const absensi = onAbsensi ? Math.max(0, Number(wAbsensi.value) || 0) : 0;
+      const total = harian + sikap + praktek + uas + absensi;
+      return {
+        harian, sikap, praktek, uas, absensi, total,
+        onHarian, onSikap, onPraktek, onUas, onAbsensi,
+      };
     }
 
     function computeRowScore(row, w) {
       const sumW = w.total > 0 ? w.total : 100;
-      const raw = (Number(row.n_harian) || 0) * w.harian + (Number(row.n_uas) || 0) * w.uas + (Number(row.n_kehadiran) || 0) * w.absensi;
+      const raw =
+        (Number(row.n_harian) || 0) * w.harian +
+        (Number(row.n_sikap) || 0) * (w.sikap || 0) +
+        (Number(row.n_praktek) || 0) * (w.praktek || 0) +
+        (Number(row.n_uas) || 0) * w.uas +
+        (Number(row.n_kehadiran) || 0) * w.absensi;
       return Math.round((raw / sumW) * 100) / 100;
+    }
+
+    function syncRaportColumnVisibility(w) {
+      const table = tbody ? tbody.closest('table') : null;
+      if (!table) return;
+      const showCatatan = Boolean(toggleCatatanEl && toggleCatatanEl.checked);
+      const colFlags = [
+        ['rc-harian-col', w.onHarian],
+        ['rc-sikap-col', w.onSikap],
+        ['rc-praktek-col', w.onPraktek],
+        ['rc-uas-col', w.onUas],
+        ['rc-absensi-col', w.onAbsensi],
+        ['rc-catatan-col', showCatatan],
+      ];
+      colFlags.forEach(([cls, vis]) => {
+        table.querySelectorAll(`.${cls}`).forEach((el) => {
+          el.hidden = !vis;
+        });
+      });
     }
 
     function updateWeightUI() {
       const w = getWeights();
+      if (wHarian) wHarian.disabled = !w.onHarian;
+      if (wSikap) wSikap.disabled = !w.onSikap;
+      if (wPraktek) wPraktek.disabled = !w.onPraktek;
+      if (wUas) wUas.disabled = !w.onUas;
+      if (wAbsensi) wAbsensi.disabled = !w.onAbsensi;
       weightBadge.textContent = w.total === 100 ? 'Total: 100%' : `Total: ${w.total}% (harus 100%)`;
       weightBadge.className = `status-badge mono-num ${w.total === 100 ? 'status-hadir' : 'status-sakit'}`;
+      syncRaportColumnVisibility(w);
       return w;
+    }
+
+    function computeRankMap(rows, w) {
+      const scored = rows
+        .filter((r) => isValidNamaSantri(r.nama_santri))
+        .map((r) => ({ uid: r.uid, score: computeRowScore(r, w) }))
+        .sort((a, b) => b.score - a.score);
+      const rankMap = new Map();
+      let currentRank = 0;
+      let prevScore = null;
+      scored.forEach((item, idx) => {
+        if (prevScore === null || item.score < prevScore) {
+          currentRank = idx + 1;
+          prevScore = item.score;
+        }
+        rankMap.set(item.uid, currentRank);
+      });
+      return rankMap;
     }
 
     function updateSummaryAndScores() {
       const w = updateWeightUI();
+      const kkmVal = kkmInput ? Math.max(0, Math.min(100, Number(kkmInput.value) || 70)) : 70;
       const visible = getVisibleRaportRows();
+      const rankMap = computeRankMap(visible, w);
       const validVisible = [];
       const scores = [];
       let tuntas = 0;
@@ -2195,13 +2449,15 @@
         if (isValidNamaSantri(row.nama_santri)) {
           validVisible.push(row);
           scores.push(finalScore);
-          if (['A', 'B', 'C'].includes(pred.code)) tuntas++;
+          if (finalScore >= kkmVal) tuntas++;
           else bimbingan++;
         }
 
         const scoreCell = tbody.querySelector(`[data-score-for="${row.uid}"]`);
+        const rankCell = tbody.querySelector(`[data-rank-for="${row.uid}"]`);
         const predCell = tbody.querySelector(`[data-pred-for="${row.uid}"]`);
         if (scoreCell) scoreCell.textContent = finalScore.toFixed(2);
+        if (rankCell) rankCell.textContent = rankMap.has(row.uid) ? `#${rankMap.get(row.uid)}` : '-';
         if (predCell) {
           predCell.textContent = `${pred.code} (${pred.label})`;
           predCell.className = `status-badge ${pred.cls} mono-num`;
@@ -2266,10 +2522,13 @@
       const startRowIdx = useRaportPagination ? (raportPage - 1) * RAPORT_PAGE_SIZE : 0;
       const pageVisible = useRaportPagination ? visible.slice(startRowIdx, startRowIdx + RAPORT_PAGE_SIZE) : visible;
 
+      const rankMap = computeRankMap(visible, w);
+      const showCatatan = Boolean(toggleCatatanEl && toggleCatatanEl.checked);
       tbody.innerHTML = pageVisible
         .map((row, idx) => {
           const finalScore = computeRowScore(row, w);
           const pred = getPredicate(finalScore);
+          const rankVal = rankMap.has(row.uid) ? `#${rankMap.get(row.uid)}` : '-';
           return `
             <tr data-row-uid="${UI.esc(row.uid)}">
               <td class="mono-num rc-no" data-label="No">${startRowIdx + idx + 1}</td>
@@ -2281,17 +2540,27 @@
                   ${buildRowKelasOptionsHtml(row.kelas)}
                 </select>
               </td>
-              <td class="rc-harian" data-label="N. Harian">
+              <td class="rc-harian rc-harian-col" data-label="N. Harian"${w.onHarian ? '' : ' hidden'}>
                 <input type="number" min="0" max="100" step="0.1" class="table-input table-input-num" data-field="n_harian" value="${UI.esc(row.n_harian)}" aria-label="Nilai harian ${UI.esc(row.nama_santri || `baris ${idx + 1}`)}" />
               </td>
-              <td class="rc-uas" data-label="N. UAS">
+              <td class="rc-sikap rc-sikap-col" data-label="N. Sikap"${w.onSikap ? '' : ' hidden'}>
+                <input type="number" min="0" max="100" step="0.1" class="table-input table-input-num" data-field="n_sikap" value="${UI.esc(row.n_sikap || 0)}" aria-label="Nilai sikap ${UI.esc(row.nama_santri || `baris ${idx + 1}`)}" />
+              </td>
+              <td class="rc-praktek rc-praktek-col" data-label="N. Praktek"${w.onPraktek ? '' : ' hidden'}>
+                <input type="number" min="0" max="100" step="0.1" class="table-input table-input-num" data-field="n_praktek" value="${UI.esc(row.n_praktek || 0)}" aria-label="Nilai praktek ${UI.esc(row.nama_santri || `baris ${idx + 1}`)}" />
+              </td>
+              <td class="rc-uas rc-uas-col" data-label="N. UAS"${w.onUas ? '' : ' hidden'}>
                 <input type="number" min="0" max="100" step="0.1" class="table-input table-input-num" data-field="n_uas" value="${UI.esc(row.n_uas)}" aria-label="Nilai UAS ${UI.esc(row.nama_santri || `baris ${idx + 1}`)}" />
               </td>
-              <td class="rc-hadir" data-label="Kehadiran (%)">
+              <td class="rc-hadir rc-absensi-col" data-label="Kehadiran (%)"${w.onAbsensi ? '' : ' hidden'}>
                 <input type="number" min="0" max="100" step="0.1" class="table-input table-input-num" data-field="n_kehadiran" value="${UI.esc(row.n_kehadiran)}" aria-label="Persentase kehadiran ${UI.esc(row.nama_santri || `baris ${idx + 1}`)}" />
               </td>
               <td class="mono-num rc-akhir" style="font-weight:700;" data-label="Nilai Akhir" data-score-for="${UI.esc(row.uid)}">${finalScore.toFixed(2)}</td>
+              <td class="mono-num rc-rank" data-label="Peringkat" data-rank-for="${UI.esc(row.uid)}">${rankVal}</td>
               <td class="rc-pred" data-label="Predikat"><span class="status-badge ${pred.cls} mono-num" data-pred-for="${UI.esc(row.uid)}">${pred.code} (${pred.label})</span></td>
+              <td class="rc-catatan-col" data-label="Catatan"${showCatatan ? '' : ' hidden'}>
+                <input type="text" class="table-input" data-field="catatan" value="${UI.esc(row.catatan || '')}" placeholder="Catatan guru..." />
+              </td>
               <td class="no-print rc-del" data-label="Hapus">
                 <button type="button" class="btn btn-danger btn-icon-sm" data-delete-uid="${UI.esc(row.uid)}" aria-label="Hapus baris ${UI.esc(row.nama_santri || `nomor ${idx + 1}`)}">
                   <i data-lucide="trash-2" aria-hidden="true"></i>
@@ -2349,6 +2618,8 @@
             renderRows();
             return;
           }
+        } else if (field === 'catatan') {
+          targetRow.catatan = el.value;
         } else {
           if (field === 'n_kehadiran') {
             targetRow._dirtyKehadiran = true;
@@ -2704,6 +2975,8 @@
       }
 
       const periode = `${semSelect.value} ${tahunInput.value.trim()}`;
+      const rankMap = computeRankMap(validRows, w);
+      const kkmVal = kkmInput ? Math.max(0, Math.min(100, Number(kkmInput.value) || 70)) : 70;
       const itemsArray = validRows.map((r) => {
         const finalScore = computeRowScore(r, w);
         const pred = getPredicate(finalScore);
@@ -2714,12 +2987,19 @@
           kelas: r.kelas.trim(),
           periode,
           n_harian: Number(r.n_harian) || 0,
+          n_sikap: Number(r.n_sikap) || 0,
+          n_praktek: Number(r.n_praktek) || 0,
           n_uas: Number(r.n_uas) || 0,
           n_kehadiran: Number(r.n_kehadiran) || 0,
           bobot_harian: w.harian,
+          bobot_sikap: w.sikap,
+          bobot_praktek: w.praktek,
           bobot_uas: w.uas,
           bobot_kehadiran: w.absensi,
           n_akhir: finalScore,
+          peringkat: rankMap.get(r.uid) || '',
+          kkm: kkmVal,
+          catatan: String(r.catatan || '').trim(),
           grade: pred.code,
           keterangan: pred.label,
         };
@@ -2769,13 +3049,83 @@
       };
     }
 
-    [wHarian, wUas, wAbsensi].forEach((inp) => {
+    [wHarian, wSikap, wPraktek, wUas, wAbsensi, kkmInput].forEach((inp) => {
+      if (!inp) return;
       inp.addEventListener('input', updateSummaryAndScores);
       inp.addEventListener('change', updateSummaryAndScores);
     });
 
+    [wOnHarian, wOnSikap, wOnPraktek, wOnUas, wOnAbsensi, toggleCatatanEl].forEach((chk) => {
+      if (!chk) return;
+      chk.addEventListener('change', () => {
+        updateSummaryAndScores();
+      });
+    });
+
+    if (balanceWeightBtn) {
+      balanceWeightBtn.addEventListener('click', () => {
+        const activePairs = [
+          [wOnHarian, wHarian],
+          [wOnSikap, wSikap],
+          [wOnPraktek, wPraktek],
+          [wOnUas, wUas],
+          [wOnAbsensi, wAbsensi],
+        ].filter(([chk, inp]) => chk && chk.checked && inp);
+        if (activePairs.length === 0) {
+          UI.toast('Aktifkan minimal satu komponen bobot terlebih dahulu.', 'warn');
+          return;
+        }
+        const rawVals = activePairs.map(([, inp]) => Math.max(0, Number(inp.value) || 0));
+        const sumRaw = rawVals.reduce((a, b) => a + b, 0);
+        let allocated = 0;
+        activePairs.forEach(([, inp], idx) => {
+          if (idx === activePairs.length - 1) {
+            inp.value = String(Math.max(0, 100 - allocated));
+          } else {
+            const v = sumRaw > 0
+              ? Math.round((rawVals[idx] / sumRaw) * 100)
+              : Math.round(100 / activePairs.length);
+            allocated += v;
+            inp.value = String(v);
+          }
+        });
+        updateSummaryAndScores();
+        UI.toast('Bobot komponen aktif diseimbangkan menjadi 100%.', 'success');
+      });
+    }
+
+    container.querySelectorAll('[data-weight-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.weightPreset;
+        const presets = {
+          diniyyah: { h: [true, 40], s: [false, 0], p: [false, 0], u: [true, 40], a: [true, 20] },
+          tahfidz: { h: [true, 20], s: [true, 10], p: [true, 40], u: [true, 20], a: [true, 10] },
+          kehadiran: { h: [true, 25], s: [true, 15], p: [true, 15], u: [true, 30], a: [true, 15] },
+        };
+        const cfg = presets[key] || presets.diniyyah;
+        if (wOnHarian) wOnHarian.checked = cfg.h[0];
+        if (wHarian) wHarian.value = String(cfg.h[1]);
+        if (wOnSikap) wOnSikap.checked = cfg.s[0];
+        if (wSikap) wSikap.value = String(cfg.s[1]);
+        if (wOnPraktek) wOnPraktek.checked = cfg.p[0];
+        if (wPraktek) wPraktek.value = String(cfg.p[1]);
+        if (wOnUas) wOnUas.checked = cfg.u[0];
+        if (wUas) wUas.value = String(cfg.u[1]);
+        if (wOnAbsensi) wOnAbsensi.checked = cfg.a[0];
+        if (wAbsensi) wAbsensi.value = String(cfg.a[1]);
+        updateSummaryAndScores();
+      });
+    });
+
     resetWeightBtn.addEventListener('click', () => {
+      if (wOnHarian) wOnHarian.checked = true;
+      if (wOnSikap) wOnSikap.checked = false;
+      if (wOnPraktek) wOnPraktek.checked = false;
+      if (wOnUas) wOnUas.checked = true;
+      if (wOnAbsensi) wOnAbsensi.checked = true;
       wHarian.value = String(CONFIG.DEFAULT_RAPORT_WEIGHTS.harian);
+      if (wSikap) wSikap.value = '0';
+      if (wPraktek) wPraktek.value = '0';
       wUas.value = String(CONFIG.DEFAULT_RAPORT_WEIGHTS.uas);
       wAbsensi.value = String(CONFIG.DEFAULT_RAPORT_WEIGHTS.absensi);
       updateSummaryAndScores();
@@ -2950,6 +3300,73 @@
       });
     }
 
+    if (exportRaportXlsxBtn) {
+      exportRaportXlsxBtn.addEventListener('click', () => {
+        const list = getScopedRaportList();
+        if (list.length === 0) {
+          UI.toast('Belum ada data nilai raport untuk diekspor ke Excel.', 'warn');
+          return;
+        }
+        const w = getWeights();
+        const rankMap = computeRankMap(list, w);
+        const kelasPrint = kelasFilter.value || (scope === 'guru' ? (getAllowedClasses(scope)[0] || '-') : 'Semua_Kelas');
+        const mapelVal = mapelInput.value.trim() || 'Umum';
+        const headers = ['No', 'Nama Santri', 'Kelas', 'Harian', 'Sikap', 'Praktek', 'UAS', 'Kehadiran (%)', 'Nilai Akhir', 'Peringkat', 'Predikat', 'Catatan'];
+        const rows = list.map((r, i) => {
+          const finalScore = computeRowScore(r, w);
+          const pred = getPredicate(finalScore);
+          return [
+            i + 1,
+            r.nama_santri,
+            r.kelas || '-',
+            Number(r.n_harian) || 0,
+            Number(r.n_sikap) || 0,
+            Number(r.n_praktek) || 0,
+            Number(r.n_uas) || 0,
+            Number(r.n_kehadiran) || 0,
+            finalScore.toFixed(2),
+            rankMap.get(r.uid) || '-',
+            `${pred.code} (${pred.label})`,
+            r.catatan || '',
+          ];
+        });
+        if (root.MDTA_EXPORT && typeof root.MDTA_EXPORT.downloadExcelXLSX === 'function') {
+          root.MDTA_EXPORT.downloadExcelXLSX(
+            `Raport-MDTA-${kelasPrint.replace(/[^a-zA-Z0-9]+/g, '_')}-${mapelVal.replace(/[^a-zA-Z0-9]+/g, '_')}.xlsx`,
+            [{ name: 'Nilai Raport', headers, rows }]
+          );
+          UI.toast(`Excel Raport (${list.length} santri) berhasil diunduh.`, 'success');
+        }
+      });
+    }
+
+    if (shareWaBtn) {
+      shareWaBtn.addEventListener('click', () => {
+        const w = getWeights();
+        const visible = getVisibleRaportRows().filter((r) => isValidNamaSantri(r.nama_santri));
+        if (visible.length === 0) {
+          UI.toast('Tidak ada baris santri bernilai untuk dibagikan.', 'warn');
+          return;
+        }
+        const mapel = mapelInput.value.trim() || 'Penilaian MDTA';
+        const kelasTitle = kelasFilter.value || (scope === 'guru' ? (getAllowedClasses(scope)[0] || '-') : 'Semua');
+        const lines = [
+          `*LEGER NILAI RAPORT MDTA*`,
+          `Mapel: ${mapel} | Kelas: ${kelasTitle} | ${semSelect.value} ${tahunInput.value.trim()}`,
+          ``,
+        ];
+        visible.slice(0, 20).forEach((r, idx) => {
+          const finalScore = computeRowScore(r, w);
+          const pred = getPredicate(finalScore);
+          lines.push(`${idx + 1}. ${r.nama_santri}: *${finalScore.toFixed(2)}* [${pred.code}]`);
+        });
+        if (visible.length > 20) lines.push(`...dan ${visible.length - 20} santri lainnya.`);
+        if (root.MDTA_EXPORT && typeof root.MDTA_EXPORT.shareWhatsAppSummary === 'function') {
+          root.MDTA_EXPORT.shareWhatsAppSummary(lines.join('\n'));
+        }
+      });
+    }
+
     if (archiveRaportDriveBtn) {
       archiveRaportDriveBtn.addEventListener('click', async () => {
         UI.setButtonLoading(archiveRaportDriveBtn, true, 'Mengarsipkan...');
@@ -2974,6 +3391,12 @@
       try {
         const res = await saveRaportToSheets();
         if (res) {
+          const syncPill = document.getElementById(`${scope}-raport-sync-pill`);
+          if (syncPill) {
+            const t = UI.nowTimeHMS ? UI.nowTimeHMS().slice(0, 5) : '';
+            syncPill.innerHTML = `<span class="sync-dot" aria-hidden="true"></span><span>Terkirim • ${UI.esc(t)}</span>`;
+            syncPill.hidden = false;
+          }
           UI.toast(
             `${res.count} baris nilai raport tersimpan ke Beranda Laporan Admin. Form input direset ke 0 untuk sesi baru.`,
             'success'

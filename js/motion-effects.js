@@ -78,12 +78,7 @@
   }
 
   function hasMotion() {
-    return Boolean(
-      root.Motion &&
-        typeof root.Motion.animate === 'function' &&
-        typeof root.Motion.inView === 'function' &&
-        typeof root.Motion.hover === 'function'
-    );
+    return false;
   }
 
   function hasLenis() {
@@ -184,6 +179,7 @@
 
   function initLenis() {
     if (lenisInstance || isReducedMotion() || !hasLenis()) return;
+    if (typeof root.matchMedia !== 'function' || !root.matchMedia('(pointer: fine)').matches) return;
     lenisInstance = new root.Lenis({
       duration: 1.05,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
@@ -260,6 +256,13 @@
 
   function splitHeadingToWords(headingEl) {
     if (!headingEl || typeof document === 'undefined') return [];
+    if (
+      headingEl.id === 'guru-banner-name' ||
+      headingEl.id === 'guru-piket-name' ||
+      (typeof headingEl.closest === 'function' && headingEl.closest('.guru-banner, [data-no-split]'))
+    ) {
+      return [];
+    }
     const targetEl = resolveHeadingTextTarget(headingEl);
     if (!targetEl) return [];
 

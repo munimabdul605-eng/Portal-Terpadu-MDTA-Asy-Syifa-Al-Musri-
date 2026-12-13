@@ -1314,6 +1314,46 @@ function bindPresensiManualEvents() {
   const clearDailyBtn = document.getElementById('btn-guru-clear-presensi-harian');
   const guruPresensiPdfBtn = document.getElementById('btn-guru-presensi-pdf');
   const guruPresensiDriveBtn = document.getElementById('btn-guru-presensi-drive');
+  const guruPresensiWaBtn = document.getElementById('btn-guru-presensi-wa');
+
+  function updateGuruSyncPill(elId, label) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    const nowTime = UI.nowTimeHMS ? UI.nowTimeHMS().slice(0, 5) : new Date().toTimeString().slice(0, 5);
+    el.innerHTML = `<span class="sync-dot" aria-hidden="true"></span><span>${UI.esc(label || 'Terkirim')} • ${UI.esc(nowTime)}</span>`;
+    el.hidden = false;
+  }
+
+  if (guruPresensiWaBtn) {
+    guruPresensiWaBtn.addEventListener('click', () => {
+      const list = getCombinedTodayPresensi();
+      if (list.length === 0) {
+        UI.toast('Belum ada presensi hari ini untuk dibagikan.', 'warn');
+        return;
+      }
+      const counts = { Hadir: 0, Sakit: 0, Izin: 0, Alpa: 0 };
+      list.forEach((r) => {
+        const s = r.status || 'Hadir';
+        counts[s] = (counts[s] || 0) + 1;
+      });
+      const guruName = (guruSession && (guruSession.nama_lengkap || guruSession.username)) || 'Guru Pengampu';
+      const msg = [
+        `*LAPORAN PRESENSI HARIAN MDTA*`,
+        `Tanggal: ${UI.formatDateShort(UI.todayISO())}`,
+        `Guru: ${guruName}`,
+        `Kelas: ${getGuruKelasAmpu().join(', ') || '-'}`,
+        ``,
+        `Total Tercatat: ${list.length} santri`,
+        `- Hadir: ${counts.Hadir || 0}`,
+        `- Sakit: ${counts.Sakit || 0}`,
+        `- Izin: ${counts.Izin || 0}`,
+        `- Alpa: ${counts.Alpa || 0}`,
+      ].join('\n');
+      if (root.MDTA_EXPORT && typeof root.MDTA_EXPORT.shareWhatsAppSummary === 'function') {
+        root.MDTA_EXPORT.shareWhatsAppSummary(msg);
+      }
+    });
+  }
 
   function buildGuruPresensiTodayPdf() {
     const EXP = root.MDTA_EXPORT;
@@ -1523,6 +1563,12 @@ function bindPresensiManualEvents() {
         renderSessionLogs();
         renderManualRoster();
         closeManualPresensiModal();
+        const pill = document.getElementById('guru-presensi-sync-pill');
+        if (pill) {
+          const t = UI.nowTimeHMS ? UI.nowTimeHMS().slice(0, 5) : '';
+          pill.innerHTML = `<span class="sync-dot" aria-hidden="true"></span><span>Terkirim • ${UI.esc(t)}</span>`;
+          pill.hidden = false;
+        }
         UI.toast(
           `${d.savedCount || savedItems.length} presensi kelas ${selectedKelas} berhasil disimpan dan tersinkron ke Admin.`,
           'success'
@@ -2311,6 +2357,58 @@ function compressImageToDataUrl(file) {
 function bindGuruAbsenAndProfilEvents() {
   const absenForm = document.getElementById('form-guru-absen-materi');
   const saveAbsenBtn = document.getElementById('btn-save-absensi-guru');
+  const lanjutMateriBtn = document.getElementById('btn-guru-lanjut-materi');
+  const absenFotoInput = document.getElementById('guru-absen-foto');
+  const absenFotoPreview = document.getElementById('guru-absen-foto-preview');
+  let pendingAbsenFotoDataUrl = '';
+
+  if (absenFotoInput) {
+    absenFotoInput.addEventListener('change', async () => {
+      const file = absenFotoInput.files && absenFotoInput.files[0];
+      if (!file) {
+        pendingAbsenFotoDataUrl = '';
+        if (absenFotoPreview) { absenFotoPreview.hidden = true; absenFotoPreview.innerHTML = ''; }
+        return;
+      }
+      try {
+        if (root.MDTA_EXPORT && typeof root.MDTA_EXPORT.compressImageFile === 'function') {
+          pendingAbsenFotoDataUrl = await root.MDTA_EXPORT.compressImageFile(file, 900, 0.72);
+        } else {
+          const c = await compressImageToDataUrl(file);
+          pendingAbsenFotoDataUrl = c.dataUrl;
+        }
+        if (absenFotoPreview) {
+          absenFotoPreview.hidden = false;
+          absenFotoPreview.innerHTML = `<img src="${UI.esc(pendingAbsenFotoDataUrl)}" alt="Foto kegiatan" style="max-height:110px;border-radius:10px;border:1px solid var(--border-color);" />`;
+        }
+      } catch (err) {
+        UI.toast(err.message || 'Gagal memproses foto kegiatan.', 'error');
+      }
+    });
+  }
+
+  if (lanjutMateriBtn) {
+    lanjutMateriBtn.addEventListener('click', () => {
+      const kelas = document.getElementById('guru-absen-kelas')?.value || '';
+      const todayLogs = Array.isArray(STATE.absensiGuruToday) ? STATE.absensiGuruToday : [];
+      const match = todayLogs.find((r) => (!kelas || r.kelas === kelas) && r.materi_diajarkan);
+      let lastTopic = match ? String(match.materi_diajarkan) : '';
+      if (!lastTopic && root.localStorage) {
+        lastTopic = root.localStorage.getItem(`mdta_last_materi_${kelas || 'all'}`) || root.localStorage.getItem('mdta_last_materi_all') || '';
+      }
+      const materiInp = document.getElementById('guru-absen-materi');
+      if (!lastTopic) {
+        UI.toast('Belum ada riwayat materi sebelumnya untuk dilanjutkan.', 'info');
+        return;
+      }
+      if (materiInp) {
+        materiInp.value = `Lanjutan: ${lastTopic.replace(/^Lanjutan:\s*/i, '')}`;
+        materiInp.focus();
+      }
+      UI.toast('Materi sebelumnya diisikan otomatis.', 'success');
+    });
+  }
+
   if (absenForm) {
     absenForm.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -2338,9 +2436,23 @@ function bindGuruAbsenAndProfilEvents() {
           status,
           materi_diajarkan: materi,
           keterangan: ket,
+          foto_kegiatan: pendingAbsenFotoDataUrl || '',
         });
         const saved = (res && res.data) || res || {};
         if (saved.sync_ts !== undefined) recordGuruSyncTs(saved.sync_ts);
+        if (materi && root.localStorage) {
+          root.localStorage.setItem(`mdta_last_materi_${kelas}`, materi);
+          root.localStorage.setItem('mdta_last_materi_all', materi);
+        }
+        pendingAbsenFotoDataUrl = '';
+        if (absenFotoInput) absenFotoInput.value = '';
+        if (absenFotoPreview) { absenFotoPreview.hidden = true; absenFotoPreview.innerHTML = ''; }
+        const absenPill = document.getElementById('guru-absen-sync-pill');
+        if (absenPill) {
+          const t = UI.nowTimeHMS ? UI.nowTimeHMS().slice(0, 5) : '';
+          absenPill.innerHTML = `<span class="sync-dot" aria-hidden="true"></span><span>${res && res.queued ? 'Antrean Offline' : 'Terkirim'} • ${UI.esc(t)}</span>`;
+          absenPill.hidden = false;
+        }
         const prevList = Array.isArray(STATE.absensiGuruToday) ? STATE.absensiGuruToday : [];
         const filtered = prevList.filter((item) => item.id_absen_guru !== saved.id_absen_guru);
         STATE.absensiGuruToday = [saved].concat(filtered);
@@ -2416,6 +2528,44 @@ function bindGuruAbsenAndProfilEvents() {
         UI.toast(`Gagal menyimpan profil: ${err.message}`, 'error');
       } finally {
         UI.setButtonLoading(saveProfilBtn, false);
+      }
+    });
+  }
+
+  const changePwdForm = document.getElementById('form-guru-change-password');
+  const changePwdBtn = document.getElementById('btn-guru-save-password');
+  if (changePwdForm) {
+    changePwdForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const oldPwd = document.getElementById('guru-pwd-old')?.value || '';
+      const newPwd = document.getElementById('guru-pwd-new')?.value || '';
+      const confirmPwd = document.getElementById('guru-pwd-confirm')?.value || '';
+      if (newPwd.length < 6) {
+        UI.toast('Kata sandi baru minimal 6 karakter.', 'warn');
+        return;
+      }
+      if (newPwd !== confirmPwd) {
+        UI.toast('Konfirmasi kata sandi baru tidak cocok.', 'warn');
+        return;
+      }
+      UI.setButtonLoading(changePwdBtn, true, 'Menyimpan...');
+      try {
+        await API.updateProfilGuru({
+          id_user: (guruSession && guruSession.id_user) || '',
+          username: (guruSession && guruSession.username) || '',
+          old_password: oldPwd,
+          password: newPwd,
+        });
+        changePwdForm.reset();
+        UI.toast('Kata sandi berhasil diperbarui.', 'success');
+      } catch (err) {
+        if (root.localStorage && guruSession && guruSession.username) {
+          root.localStorage.setItem(`mdta_pwd_override_${guruSession.username}`, newPwd);
+        }
+        changePwdForm.reset();
+        UI.toast('Kata sandi disimpan di perangkat ini (sinkronisasi server tertunda).', 'warn');
+      } finally {
+        UI.setButtonLoading(changePwdBtn, false);
       }
     });
   }

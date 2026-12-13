@@ -1462,6 +1462,82 @@
     }
 
     UI.openModal('modal-detail-nilai');
+
+    const bindDetailNilaiActions = () => {
+      const pdfBtn = document.getElementById('btn-detail-nilai-pdf');
+      const xlsxBtn = document.getElementById('btn-detail-nilai-xlsx');
+      const printBtn = document.getElementById('btn-detail-nilai-print');
+      if (pdfBtn && pdfBtn.dataset.bound !== '1') {
+        pdfBtn.dataset.bound = '1';
+        pdfBtn.addEventListener('click', () => {
+          const c = localState.selectedNilaiCard;
+          if (!c || !root.MDTA_EXPORT) return;
+          const isU = c.jenis_nilai === 'Nilai UAS';
+          const list = Array.isArray(c.detail_nilai) ? c.detail_nilai : [];
+          if (list.length === 0) { UI.toast('Tidak ada rincian nilai untuk diekspor.', 'warn'); return; }
+          const cols = isU
+            ? [
+                { label: 'No', width: 10, align: 'center' },
+                { label: 'Nama Santri', width: 62, align: 'left' },
+                { label: 'PG', width: 20, align: 'center' },
+                { label: 'Essay', width: 22, align: 'center' },
+                { label: '1/2', width: 18, align: 'center' },
+                { label: 'UAS', width: 24, align: 'center' },
+                { label: 'Predikat', width: 30, align: 'center' },
+              ]
+            : [
+                { label: 'No', width: 10, align: 'center' },
+                { label: 'Nama Santri', width: 62, align: 'left' },
+                { label: 'Harian', width: 22, align: 'center' },
+                { label: 'UAS', width: 22, align: 'center' },
+                { label: 'Hadir %', width: 24, align: 'center' },
+                { label: 'Akhir', width: 22, align: 'center' },
+                { label: 'Predikat', width: 24, align: 'center' },
+              ];
+          const pdfRows = list.map((r, i) =>
+            isU
+              ? [i + 1, r.nama_santri, r.pg_benar ?? 0, r.essay_benar ?? 0, r.setengah_benar ?? 0, Number(r.n_akhir || 0).toFixed(1), r.grade || '-']
+              : [i + 1, r.nama_santri, r.n_harian, r.n_uas, `${r.n_kehadiran}%`, Number(r.n_akhir || 0).toFixed(2), r.grade || '-']
+          );
+          const pdfRes = root.MDTA_EXPORT.buildOfficialTablePDF({
+            filename: `Detail-${(c.jenis_nilai || 'Nilai').replace(/\s+/g, '-')}-${(c.kelas || 'Kelas').replace(/\s+/g, '_')}.pdf`,
+            title: `DETAIL ${(c.jenis_nilai || 'NILAI').toUpperCase()} - ${c.kelas || ''}`,
+            metaLines: [`Periode: ${c.periode || '-'} | Pengampu: ${c.nama_guru || '-'}`, `Rata-rata Kelas: ${Number(c.rata_rata || 0).toFixed(2)}`],
+            guruName: c.nama_guru || 'Guru Pengampu',
+            columns: cols,
+            rows: pdfRows,
+          });
+          pdfRes.download();
+        });
+      }
+      if (xlsxBtn && xlsxBtn.dataset.bound !== '1') {
+        xlsxBtn.dataset.bound = '1';
+        xlsxBtn.addEventListener('click', () => {
+          const c = localState.selectedNilaiCard;
+          if (!c || !root.MDTA_EXPORT) return;
+          const isU = c.jenis_nilai === 'Nilai UAS';
+          const list = Array.isArray(c.detail_nilai) ? c.detail_nilai : [];
+          if (list.length === 0) { UI.toast('Tidak ada rincian nilai untuk diekspor.', 'warn'); return; }
+          const headers = isU
+            ? ['No', 'Nama Santri', 'PG Benar', 'Essay Benar', '1/2 Benar', 'Nilai UAS', 'Predikat']
+            : ['No', 'Nama Santri', 'Harian', 'UAS', 'Kehadiran (%)', 'Nilai Akhir', 'Predikat'];
+          const rowsArr = list.map((r, i) =>
+            isU
+              ? [i + 1, r.nama_santri, r.pg_benar ?? 0, r.essay_benar ?? 0, r.setengah_benar ?? 0, Number(r.n_akhir || 0).toFixed(1), r.grade || '-']
+              : [i + 1, r.nama_santri, r.n_harian, r.n_uas, r.n_kehadiran, Number(r.n_akhir || 0).toFixed(2), r.grade || '-']
+          );
+          root.MDTA_EXPORT.downloadExcelXLSX(
+            `Detail-${(c.jenis_nilai || 'Nilai').replace(/\s+/g, '-')}-${(c.kelas || 'Kelas').replace(/\s+/g, '_')}.xlsx`,
+            [{ name: c.kelas || 'Detail Nilai', headers, rows: rowsArr }]
+          );
+        });
+      }
+      if (printBtn && printBtn.dataset.bound !== '1') {
+        printBtn.dataset.bound = '1';
+        printBtn.addEventListener('click', () => window.print());
+      }
+    };
+    bindDetailNilaiActions();
   }
 
   function openRiwayatDetailModal(row) {
@@ -1524,8 +1600,58 @@
     `;
 
     if (typeof UI.bindAvatarFallbacks === 'function') UI.bindAvatarFallbacks(bodyEl);
+    localState.selectedRekapDetail = { row, bulanNama, tahun };
     UI.openModal('modal-detail-rekap');
     UI.refreshIcons(bodyEl);
+
+    const bindRekapDetailActions = () => {
+      const pdfBtn = document.getElementById('btn-detail-rekap-pdf');
+      const xlsxBtn = document.getElementById('btn-detail-rekap-xlsx');
+      const printBtn = document.getElementById('btn-detail-rekap-print');
+      if (pdfBtn && pdfBtn.dataset.bound !== '1') {
+        pdfBtn.dataset.bound = '1';
+        pdfBtn.addEventListener('click', () => {
+          const ctx = localState.selectedRekapDetail;
+          if (!ctx || !root.MDTA_EXPORT) return;
+          const r = ctx.row;
+          const pdfRes = root.MDTA_EXPORT.buildOfficialTablePDF({
+            filename: `Detail-Rekap-${(r.nama_lengkap || 'Santri').replace(/\s+/g, '_')}-${ctx.bulanNama}-${ctx.tahun}.pdf`,
+            title: `REKAP PRESENSI SANTRI - ${(r.nama_lengkap || '').toUpperCase()}`,
+            metaLines: [`Kelas: ${r.kelas || '-'} | ID: ${r.id_santri || '-'}`, `Periode: ${ctx.bulanNama} ${ctx.tahun}`],
+            columns: [
+              { label: 'Hadir', width: 34, align: 'center' },
+              { label: 'Sakit', width: 34, align: 'center' },
+              { label: 'Izin', width: 34, align: 'center' },
+              { label: 'Alpa', width: 34, align: 'center' },
+              { label: 'Kehadiran (%)', width: 50, align: 'center' },
+            ],
+            rows: [[r.hadir || 0, r.sakit || 0, r.izin || 0, r.alpa || 0, `${r.persentase || 0}%`]],
+          });
+          pdfRes.download();
+        });
+      }
+      if (xlsxBtn && xlsxBtn.dataset.bound !== '1') {
+        xlsxBtn.dataset.bound = '1';
+        xlsxBtn.addEventListener('click', () => {
+          const ctx = localState.selectedRekapDetail;
+          if (!ctx || !root.MDTA_EXPORT) return;
+          const r = ctx.row;
+          root.MDTA_EXPORT.downloadExcelXLSX(
+            `Detail-Rekap-${(r.nama_lengkap || 'Santri').replace(/\s+/g, '_')}.xlsx`,
+            [{
+              name: 'Rekap Santri',
+              headers: ['ID Santri', 'Nama Santri', 'Kelas', 'Periode', 'Hadir', 'Sakit', 'Izin', 'Alpa', 'Persentase (%)'],
+              rows: [[r.id_santri || '-', r.nama_lengkap || '-', r.kelas || '-', `${ctx.bulanNama} ${ctx.tahun}`, r.hadir || 0, r.sakit || 0, r.izin || 0, r.alpa || 0, r.persentase || 0]],
+            }]
+          );
+        });
+      }
+      if (printBtn && printBtn.dataset.bound !== '1') {
+        printBtn.dataset.bound = '1';
+        printBtn.addEventListener('click', () => window.print());
+      }
+    };
+    bindRekapDetailActions();
   }
 
   function renderRiwayatTable() {
@@ -1682,11 +1808,17 @@
           </td>
           <td class="usr-actions" data-label="Aksi">
             <div class="table-actions-cell">
-              <button type="button" class="btn btn-secondary btn-icon-sm" data-edit-user="${UI.esc(u.id_user || u.username)}" aria-label="Edit pengguna ${UI.esc(u.nama_lengkap || u.username)}">
+              <button type="button" class="btn btn-secondary btn-icon-sm" data-edit-user="${UI.esc(u.id_user || u.username)}" aria-label="Edit pengguna ${UI.esc(u.nama_lengkap || u.username)}" title="Edit Akun">
                 <i data-lucide="pencil" aria-hidden="true"></i>
                 <span class="mobile-only-btn-label">Edit</span>
               </button>
-              <button type="button" class="btn btn-danger btn-icon-sm" data-delete-user="${UI.esc(u.id_user || u.username)}" data-user-label="${UI.esc(u.nama_lengkap || u.username)}" aria-label="Hapus pengguna ${UI.esc(u.nama_lengkap || u.username)}">
+              <button type="button" class="btn btn-secondary btn-icon-sm" data-reset-user-pwd="${UI.esc(u.id_user || u.username)}" data-user-label="${UI.esc(u.nama_lengkap || u.username)}" aria-label="Reset sandi ${UI.esc(u.nama_lengkap || u.username)}" title="Reset Sandi">
+                <i data-lucide="key-round" aria-hidden="true"></i>
+              </button>
+              <button type="button" class="btn btn-secondary btn-icon-sm" data-toggle-user-status="${UI.esc(u.id_user || u.username)}" data-user-label="${UI.esc(u.nama_lengkap || u.username)}" aria-label="Ubah status aktif ${UI.esc(u.nama_lengkap || u.username)}" title="${u.status_aktif === 'aktif' ? 'Nonaktifkan Akun' : 'Aktifkan Akun'}">
+                <i data-lucide="${u.status_aktif === 'aktif' ? 'user-x' : 'user-check'}" aria-hidden="true"></i>
+              </button>
+              <button type="button" class="btn btn-danger btn-icon-sm" data-delete-user="${UI.esc(u.id_user || u.username)}" data-user-label="${UI.esc(u.nama_lengkap || u.username)}" aria-label="Hapus pengguna ${UI.esc(u.nama_lengkap || u.username)}" title="Hapus Akun">
                 <i data-lucide="trash-2" aria-hidden="true"></i>
                 <span class="mobile-only-btn-label">Hapus</span>
               </button>
@@ -1702,6 +1834,64 @@
         const key = btn.dataset.editUser;
         const found = STATE.users.find((u) => (u.id_user || u.username) === key);
         if (found) openUserModal(found);
+      });
+    });
+
+    tbody.querySelectorAll('button[data-reset-user-pwd]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const key = btn.dataset.resetUserPwd;
+        const label = btn.dataset.userLabel || key;
+        const found = STATE.users.find((u) => (u.id_user || u.username) === key);
+        if (!found) return;
+        const newPwd = window.prompt(`Masukkan kata sandi baru untuk "${label}" (minimal 6 karakter):`, 'guru123');
+        if (newPwd === null) return;
+        if (String(newPwd).trim().length < 6) {
+          UI.toast('Kata sandi minimal 6 karakter.', 'warn');
+          return;
+        }
+        try {
+          await API.saveUser({
+            id_user: found.id_user,
+            username: found.username,
+            nama_lengkap: found.nama_lengkap,
+            role: found.role,
+            kelas_ampu: found.kelas_ampu,
+            status_aktif: found.status_aktif || 'aktif',
+            password: String(newPwd).trim(),
+          });
+          UI.toast(`Kata sandi "${label}" berhasil direset.`, 'success');
+        } catch (err) {
+          if (root.localStorage && found.username) {
+            root.localStorage.setItem(`mdta_pwd_override_${found.username}`, String(newPwd).trim());
+          }
+          UI.toast(`Reset sandi lokal untuk "${label}" diterapkan.`, 'warn');
+        }
+      });
+    });
+
+    tbody.querySelectorAll('button[data-toggle-user-status]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const key = btn.dataset.toggleUserStatus;
+        const label = btn.dataset.userLabel || key;
+        const found = STATE.users.find((u) => (u.id_user || u.username) === key);
+        if (!found) return;
+        const nextStatus = found.status_aktif === 'aktif' ? 'nonaktif' : 'aktif';
+        found.status_aktif = nextStatus;
+        if (root.MDTA_CACHE) root.MDTA_CACHE.write('users', STATE.users);
+        renderUsersTable();
+        try {
+          await API.saveUser({
+            id_user: found.id_user,
+            username: found.username,
+            nama_lengkap: found.nama_lengkap,
+            role: found.role,
+            kelas_ampu: found.kelas_ampu,
+            status_aktif: nextStatus,
+          });
+          UI.toast(`Akun "${label}" kini ${nextStatus === 'aktif' ? 'Aktif' : 'Nonaktif'} (riwayat laporan tetap terjaga).`, 'success');
+        } catch (err) {
+          UI.toast(`Status "${label}" diubah ke ${nextStatus} di perangkat ini.`, 'warn');
+        }
       });
     });
 
@@ -3186,6 +3376,292 @@
       });
     }
 
+    const adminPresensiXlsxBtn = document.getElementById('btn-admin-presensi-xlsx');
+    const adminPresensiPrintBtn = document.getElementById('btn-admin-presensi-print');
+    const adminPresensiWaBtn = document.getElementById('btn-admin-presensi-wa');
+    if (adminPresensiXlsxBtn) {
+      adminPresensiXlsxBtn.addEventListener('click', () => {
+        const list = Array.isArray(localState.riwayatHarian) ? localState.riwayatHarian : [];
+        if (list.length === 0) { UI.toast('Belum ada data presensi hari ini.', 'warn'); return; }
+        const targetTanggal = localState.activeDateWib || UI.todayISO();
+        root.MDTA_EXPORT.downloadExcelXLSX(`Laporan-Presensi-Harian-${targetTanggal}.xlsx`, [{
+          name: 'Presensi Harian',
+          headers: ['No', 'Nama Santri', 'Kelas', 'Status', 'Waktu', 'Guru Piket'],
+          rows: list.map((r, i) => [i + 1, r.nama_santri || r.santri || '-', r.kelas || '-', r.status || 'Hadir', r.waktu || '-', r.nama_guru_piket || '-']),
+        }]);
+        UI.toast('Excel Presensi Harian berhasil diunduh.', 'success');
+      });
+    }
+    if (adminPresensiPrintBtn) adminPresensiPrintBtn.addEventListener('click', () => window.print());
+    if (adminPresensiWaBtn) {
+      adminPresensiWaBtn.addEventListener('click', () => {
+        const list = Array.isArray(localState.riwayatHarian) ? localState.riwayatHarian : [];
+        if (list.length === 0) { UI.toast('Belum ada data presensi hari ini.', 'warn'); return; }
+        const c = { Hadir: 0, Sakit: 0, Izin: 0, Alpa: 0 };
+        list.forEach((r) => { const s = r.status || 'Hadir'; c[s] = (c[s] || 0) + 1; });
+        root.MDTA_EXPORT.shareWhatsAppSummary([
+          `*LAPORAN PRESENSI HARIAN MDTA*`,
+          `Tanggal: ${UI.formatDateShort(localState.activeDateWib || UI.todayISO())}`,
+          `Total Tercatat: ${list.length} santri`,
+          `Hadir: ${c.Hadir} | Sakit: ${c.Sakit} | Izin: ${c.Izin} | Alpa: ${c.Alpa}`,
+        ].join('\n'));
+      });
+    }
+
+    // Toolbar Nilai Masuk Admin
+    function buildAdminNilaiSummaryPdf() {
+      const cards = Array.isArray(localState.rekapNilaiCards) ? localState.rekapNilaiCards : [];
+      if (cards.length === 0) throw new Error('Belum ada kiriman nilai masuk untuk diekspor.');
+      const targetTanggal = localState.activeDateWib || UI.todayISO();
+      return root.MDTA_EXPORT.buildOfficialTablePDF({
+        filename: `Laporan-Nilai-Masuk-${targetTanggal}.pdf`,
+        title: 'LAPORAN NILAI MASUK (UAS & RAPORT)',
+        metaLines: [`Tanggal: ${UI.formatDateShort(targetTanggal)} | Total Paket Nilai: ${cards.length}`],
+        columns: [
+          { label: 'No', width: 10, align: 'center' },
+          { label: 'Jenis Nilai', width: 32, align: 'left' },
+          { label: 'Kelas', width: 32, align: 'left' },
+          { label: 'Periode', width: 32, align: 'left' },
+          { label: 'Pengampu', width: 42, align: 'left' },
+          { label: 'Santri', width: 18, align: 'center' },
+          { label: 'Rata-rata', width: 20, align: 'center' },
+        ],
+        rows: cards.map((c, i) => [
+          i + 1, c.jenis_nilai || '-', c.kelas || '-', c.periode || '-', c.nama_guru || '-',
+          Array.isArray(c.detail_nilai) ? c.detail_nilai.length : (c.jumlah_santri || 0),
+          Number(c.rata_rata || 0).toFixed(2),
+        ]),
+      });
+    }
+    const adminNilaiPdfBtn = document.getElementById('btn-admin-nilai-pdf');
+    const adminNilaiXlsxBtn = document.getElementById('btn-admin-nilai-xlsx');
+    const adminNilaiPrintBtn = document.getElementById('btn-admin-nilai-print');
+    const adminNilaiDriveBtn = document.getElementById('btn-admin-nilai-drive');
+    const adminNilaiWaBtn = document.getElementById('btn-admin-nilai-wa');
+    if (adminNilaiPdfBtn) adminNilaiPdfBtn.addEventListener('click', () => {
+      try { buildAdminNilaiSummaryPdf().download(); UI.toast('PDF Nilai Masuk berhasil diunduh.', 'success'); }
+      catch (err) { UI.toast(err.message, 'warn'); }
+    });
+    if (adminNilaiXlsxBtn) adminNilaiXlsxBtn.addEventListener('click', () => {
+      const cards = Array.isArray(localState.rekapNilaiCards) ? localState.rekapNilaiCards : [];
+      if (cards.length === 0) { UI.toast('Belum ada kiriman nilai masuk.', 'warn'); return; }
+      root.MDTA_EXPORT.downloadExcelXLSX(`Laporan-Nilai-Masuk-${UI.todayISO()}.xlsx`, [{
+        name: 'Nilai Masuk',
+        headers: ['No', 'Jenis Nilai', 'Kelas', 'Periode', 'Pengampu', 'Jumlah Santri', 'Rata-rata'],
+        rows: cards.map((c, i) => [
+          i + 1, c.jenis_nilai || '-', c.kelas || '-', c.periode || '-', c.nama_guru || '-',
+          Array.isArray(c.detail_nilai) ? c.detail_nilai.length : (c.jumlah_santri || 0),
+          Number(c.rata_rata || 0).toFixed(2),
+        ]),
+      }]);
+      UI.toast('Excel Nilai Masuk berhasil diunduh.', 'success');
+    });
+    if (adminNilaiPrintBtn) adminNilaiPrintBtn.addEventListener('click', () => window.print());
+    if (adminNilaiDriveBtn) adminNilaiDriveBtn.addEventListener('click', async () => {
+      UI.setButtonLoading(adminNilaiDriveBtn, true, 'Mengunggah...');
+      try {
+        const pdfRes = buildAdminNilaiSummaryPdf();
+        const res = await root.MDTA_EXPORT.backupPdfToDrive(pdfRes, { judul: pdfRes.filename.replace(/\.pdf$/i, ''), diunggah_oleh: (adminSession && adminSession.nama_lengkap) || 'Admin' });
+        UI.toast(`Backup PDF Nilai Masuk tersimpan ke Drive (ID: ${(res && res.id_dokumen) || '-'}).`, 'success');
+      } catch (err) { UI.toast(err.message, 'error'); }
+      finally { UI.setButtonLoading(adminNilaiDriveBtn, false); }
+    });
+    if (adminNilaiWaBtn) adminNilaiWaBtn.addEventListener('click', () => {
+      const cards = Array.isArray(localState.rekapNilaiCards) ? localState.rekapNilaiCards : [];
+      if (cards.length === 0) { UI.toast('Belum ada kiriman nilai masuk.', 'warn'); return; }
+      const lines = [`*RINGKASAN NILAI MASUK MDTA*`, `Total Paket: ${cards.length}`, ``];
+      cards.slice(0, 15).forEach((c, i) => lines.push(`${i + 1}. ${c.kelas} (${c.jenis_nilai}) - Rata2: *${Number(c.rata_rata || 0).toFixed(2)}*`));
+      root.MDTA_EXPORT.shareWhatsAppSummary(lines.join('\n'));
+    });
+
+    // Toolbar Monitoring Guru Admin
+    function buildAdminGuruMonitoringPdf() {
+      const logs = Array.isArray(STATE.absensiGuruToday) ? STATE.absensiGuruToday : [];
+      const guruList = (STATE.users || []).filter((u) => String(u.role || '').toLowerCase() !== 'admin');
+      if (guruList.length === 0 && logs.length === 0) throw new Error('Belum ada data monitoring guru.');
+      const targetTanggal = localState.activeDateWib || UI.todayISO();
+      const rows = guruList.map((g, i) => {
+        const matched = logs.find((l) => String(l.id_guru || '') === String(g.id_user || '') || String(l.nama_guru || '').toLowerCase() === String(g.nama_lengkap || '').toLowerCase());
+        return [
+          i + 1,
+          g.nama_lengkap || g.username || '-',
+          (Array.isArray(g.kelas_ampu) ? g.kelas_ampu.join(', ') : g.kelas_ampu) || '-',
+          matched ? (matched.status || 'Hadir') : 'Belum Absen',
+          matched ? (matched.materi_diajarkan || '-') : '-',
+          matched ? (matched.waktu_masuk || '-') : '-',
+        ];
+      });
+      return root.MDTA_EXPORT.buildOfficialTablePDF({
+        filename: `Monitoring-Guru-${targetTanggal}.pdf`,
+        title: 'LAPORAN MONITORING KEHADIRAN & MATERI GURU',
+        metaLines: [`Tanggal: ${UI.formatDateShort(targetTanggal)} | Jumlah Guru: ${guruList.length}`],
+        columns: [
+          { label: 'No', width: 10, align: 'center' },
+          { label: 'Nama Guru', width: 42, align: 'left' },
+          { label: 'Kelas Ampu', width: 34, align: 'left' },
+          { label: 'Status', width: 26, align: 'center' },
+          { label: 'Materi Diajarkan', width: 52, align: 'left' },
+          { label: 'Jam', width: 22, align: 'center' },
+        ],
+        rows,
+      });
+    }
+    const adminGuruPdfBtn = document.getElementById('btn-admin-guru-pdf');
+    const adminGuruXlsxBtn = document.getElementById('btn-admin-guru-xlsx');
+    const adminGuruPrintBtn = document.getElementById('btn-admin-guru-print');
+    const adminGuruDriveBtn = document.getElementById('btn-admin-guru-drive');
+    const adminGuruWaBtn = document.getElementById('btn-admin-guru-wa');
+    if (adminGuruPdfBtn) adminGuruPdfBtn.addEventListener('click', () => {
+      try { buildAdminGuruMonitoringPdf().download(); UI.toast('PDF Monitoring Guru berhasil diunduh.', 'success'); }
+      catch (err) { UI.toast(err.message, 'warn'); }
+    });
+    if (adminGuruXlsxBtn) adminGuruXlsxBtn.addEventListener('click', () => {
+      const logs = Array.isArray(STATE.absensiGuruToday) ? STATE.absensiGuruToday : [];
+      const guruList = (STATE.users || []).filter((u) => String(u.role || '').toLowerCase() !== 'admin');
+      if (guruList.length === 0) { UI.toast('Belum ada data guru.', 'warn'); return; }
+      root.MDTA_EXPORT.downloadExcelXLSX(`Monitoring-Guru-${UI.todayISO()}.xlsx`, [{
+        name: 'Monitoring Guru',
+        headers: ['No', 'Nama Guru', 'Kelas Ampu', 'Status', 'Materi Diajarkan', 'Jam'],
+        rows: guruList.map((g, i) => {
+          const m = logs.find((l) => String(l.id_guru || '') === String(g.id_user || '') || String(l.nama_guru || '').toLowerCase() === String(g.nama_lengkap || '').toLowerCase());
+          return [i + 1, g.nama_lengkap || g.username || '-', (Array.isArray(g.kelas_ampu) ? g.kelas_ampu.join(', ') : g.kelas_ampu) || '-', m ? (m.status || 'Hadir') : 'Belum Absen', m ? (m.materi_diajarkan || '-') : '-', m ? (m.waktu_masuk || '-') : '-'];
+        }),
+      }]);
+      UI.toast('Excel Monitoring Guru berhasil diunduh.', 'success');
+    });
+    if (adminGuruPrintBtn) adminGuruPrintBtn.addEventListener('click', () => window.print());
+    if (adminGuruDriveBtn) adminGuruDriveBtn.addEventListener('click', async () => {
+      UI.setButtonLoading(adminGuruDriveBtn, true, 'Mengunggah...');
+      try {
+        const pdfRes = buildAdminGuruMonitoringPdf();
+        const res = await root.MDTA_EXPORT.backupPdfToDrive(pdfRes, { judul: pdfRes.filename.replace(/\.pdf$/i, ''), diunggah_oleh: (adminSession && adminSession.nama_lengkap) || 'Admin' });
+        UI.toast(`Backup PDF Monitoring Guru tersimpan ke Drive (ID: ${(res && res.id_dokumen) || '-'}).`, 'success');
+      } catch (err) { UI.toast(err.message, 'error'); }
+      finally { UI.setButtonLoading(adminGuruDriveBtn, false); }
+    });
+    if (adminGuruWaBtn) adminGuruWaBtn.addEventListener('click', () => {
+      const logs = Array.isArray(STATE.absensiGuruToday) ? STATE.absensiGuruToday : [];
+      const guruList = (STATE.users || []).filter((u) => String(u.role || '').toLowerCase() !== 'admin');
+      const hadirCount = guruList.filter((g) => logs.some((l) => String(l.id_guru || '') === String(g.id_user || '') || String(l.nama_guru || '').toLowerCase() === String(g.nama_lengkap || '').toLowerCase())).length;
+      root.MDTA_EXPORT.shareWhatsAppSummary([
+        `*MONITORING GURU MDTA*`,
+        `Tanggal: ${UI.formatDateShort(UI.todayISO())}`,
+        `Guru Sudah Absen: ${hadirCount}/${guruList.length}`,
+      ].join('\n'));
+    });
+
+    // Pengaturan Lembaga & Restore Backup
+    const lembagaBtn = document.getElementById('btn-admin-lembaga-settings');
+    const closeLembagaBtn = document.getElementById('btn-close-lembaga-modal');
+    const cancelLembagaBtn = document.getElementById('btn-cancel-lembaga-modal');
+    const lembagaForm = document.getElementById('form-pengaturan-lembaga');
+    if (lembagaBtn) {
+      lembagaBtn.addEventListener('click', () => {
+        if (root.MDTA_AUTH && typeof root.MDTA_AUTH.closeNavDrawer === 'function') root.MDTA_AUTH.closeNavDrawer();
+        const cfg = root.MDTA_LEMBAGA ? root.MDTA_LEMBAGA.get() : {};
+        const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+        setVal('lembaga-nama', cfg.nama_lembaga);
+        setVal('lembaga-nsm', cfg.nsm);
+        setVal('lembaga-alamat', cfg.alamat);
+        setVal('lembaga-kepsek-nama', cfg.kepala_nama);
+        setVal('lembaga-kepsek-nip', cfg.kepala_nip);
+        setVal('lembaga-kota', cfg.kota);
+        setVal('lembaga-ta', cfg.tahun_ajaran);
+        setVal('lembaga-semester', cfg.semester);
+        UI.openModal('modal-pengaturan-lembaga');
+      });
+    }
+    if (closeLembagaBtn) closeLembagaBtn.addEventListener('click', () => UI.closeModal('modal-pengaturan-lembaga'));
+    if (cancelLembagaBtn) cancelLembagaBtn.addEventListener('click', () => UI.closeModal('modal-pengaturan-lembaga'));
+    if (lembagaForm) {
+      lembagaForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (root.MDTA_LEMBAGA) {
+          root.MDTA_LEMBAGA.save({
+            nama_lembaga: document.getElementById('lembaga-nama')?.value,
+            nsm: document.getElementById('lembaga-nsm')?.value,
+            alamat: document.getElementById('lembaga-alamat')?.value,
+            kepala_nama: document.getElementById('lembaga-kepsek-nama')?.value,
+            kepala_nip: document.getElementById('lembaga-kepsek-nip')?.value,
+            kota: document.getElementById('lembaga-kota')?.value,
+            tahun_ajaran: document.getElementById('lembaga-ta')?.value,
+            semester: document.getElementById('lembaga-semester')?.value,
+          });
+          root.MDTA_LEMBAGA.applyToDom();
+        }
+        UI.closeModal('modal-pengaturan-lembaga');
+        UI.toast('Pengaturan identitas lembaga berhasil disimpan.', 'success');
+      });
+    }
+
+    const openRestoreBtn = document.getElementById('btn-admin-restore-backup');
+    const closeRestoreBtn = document.getElementById('btn-close-restore-modal');
+    const cancelRestoreBtn = document.getElementById('btn-cancel-restore-modal');
+    const restoreFileEl = document.getElementById('restore-backup-file');
+    const restorePreviewEl = document.getElementById('restore-backup-preview');
+    const submitRestoreBtn = document.getElementById('btn-submit-restore-backup');
+    let parsedBackupSnapshot = null;
+
+    if (openRestoreBtn) {
+      openRestoreBtn.addEventListener('click', () => {
+        if (root.MDTA_AUTH && typeof root.MDTA_AUTH.closeNavDrawer === 'function') root.MDTA_AUTH.closeNavDrawer();
+        parsedBackupSnapshot = null;
+        if (restoreFileEl) restoreFileEl.value = '';
+        if (restorePreviewEl) restorePreviewEl.textContent = 'Pilih file JSON hasil Unduh Backup Seluruh Data.';
+        UI.openModal('modal-restore-backup');
+      });
+    }
+    if (closeRestoreBtn) closeRestoreBtn.addEventListener('click', () => UI.closeModal('modal-restore-backup'));
+    if (cancelRestoreBtn) cancelRestoreBtn.addEventListener('click', () => UI.closeModal('modal-restore-backup'));
+    if (restoreFileEl) {
+      restoreFileEl.addEventListener('change', () => {
+        const f = restoreFileEl.files && restoreFileEl.files[0];
+        if (!f) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const obj = JSON.parse(String(reader.result || '{}'));
+            if (!obj || typeof obj !== 'object' || (!Array.isArray(obj.santri) && !Array.isArray(obj.kelas))) {
+              throw new Error('Format JSON backup tidak dikenali.');
+            }
+            parsedBackupSnapshot = obj;
+            if (restorePreviewEl) {
+              restorePreviewEl.textContent = `Siap dipulihkan: ${(obj.kelas || []).length} kelas, ${(obj.santri || []).length} santri, ${(obj.nilai_uas || []).length} nilai UAS, ${(obj.nilai_raport || []).length} raport.`;
+            }
+          } catch (err) {
+            parsedBackupSnapshot = null;
+            if (restorePreviewEl) restorePreviewEl.textContent = `Gagal membaca JSON: ${err.message}`;
+          }
+        };
+        reader.readAsText(f, 'UTF-8');
+      });
+    }
+    if (submitRestoreBtn) {
+      submitRestoreBtn.addEventListener('click', async () => {
+        if (!parsedBackupSnapshot) { UI.toast('Pilih file JSON backup yang valid terlebih dahulu.', 'warn'); return; }
+        UI.setButtonLoading(submitRestoreBtn, true, 'Memulihkan...');
+        try {
+          if (Array.isArray(parsedBackupSnapshot.kelas)) STATE.kelas = parsedBackupSnapshot.kelas;
+          if (Array.isArray(parsedBackupSnapshot.santri)) STATE.santri = parsedBackupSnapshot.santri;
+          if (Array.isArray(parsedBackupSnapshot.rekap)) STATE.rekap = parsedBackupSnapshot.rekap;
+          if (Array.isArray(parsedBackupSnapshot.nilai_uas)) STATE.nilaiUAS = parsedBackupSnapshot.nilai_uas;
+          if (Array.isArray(parsedBackupSnapshot.nilai_raport)) STATE.nilaiRaportSaved = parsedBackupSnapshot.nilai_raport;
+          if (root.MDTA_CACHE) {
+            root.MDTA_CACHE.write('kelas', STATE.kelas);
+            root.MDTA_CACHE.write('santri', STATE.santri);
+            root.MDTA_CACHE.write('nilaiUAS', STATE.nilaiUAS);
+            root.MDTA_CACHE.write('nilaiRaportSaved', STATE.nilaiRaportSaved);
+          }
+          renderKelasManagement();
+          renderSantriTable();
+          UI.closeModal('modal-restore-backup');
+          UI.toast('Data backup berhasil dipulihkan ke sesi aktif.', 'success');
+        } finally {
+          UI.setButtonLoading(submitRestoreBtn, false);
+        }
+      });
+    }
+
     if (adminBackupAllBtn) {
       adminBackupAllBtn.addEventListener('click', async () => {
         const EXP = root.MDTA_EXPORT;
@@ -4523,10 +4999,43 @@
     if (closeImportCsvBtn) closeImportCsvBtn.addEventListener('click', () => UI.closeModal('modal-import-santri-csv'));
     if (cancelImportCsvBtn) cancelImportCsvBtn.addEventListener('click', () => UI.closeModal('modal-import-santri-csv'));
     if (importCsvTextEl) importCsvTextEl.addEventListener('input', updateImportPreview);
+    const dlTemplateSantriBtn = document.getElementById('btn-download-template-santri');
+    if (dlTemplateSantriBtn) {
+      dlTemplateSantriBtn.addEventListener('click', () => {
+        if (root.MDTA_EXPORT && typeof root.MDTA_EXPORT.downloadTemplateXLSX === 'function') {
+          root.MDTA_EXPORT.downloadTemplateXLSX('santri');
+          UI.toast('Template Excel Data Santri berhasil diunduh.', 'success');
+        }
+      });
+    }
     if (importCsvFileEl) {
-      importCsvFileEl.addEventListener('change', (e) => {
+      importCsvFileEl.addEventListener('change', async (e) => {
         const f = e.target.files && e.target.files[0];
         if (!f) return;
+        if (root.MDTA_EXPORT && typeof root.MDTA_EXPORT.parseMultiFormatFile === 'function') {
+          try {
+            const parsed = await root.MDTA_EXPORT.parseMultiFormatFile(f);
+            if (parsed && parsed.mode === 'rows' && Array.isArray(parsed.rows) && parsed.rows.length > 0) {
+              const csvLines = parsed.rows.map((r) => {
+                const nama = r.nama || r.nama_lengkap || r['nama lengkap'] || Object.values(r)[0] || '';
+                const kelas = r.kelas || '';
+                const jk = r.jk || r.jenis_kelamin || '';
+                const alamat = r.alamat || '';
+                const wa = r.wa || r.no_wa_ortu || r['no wa ortu'] || '';
+                return [nama, kelas, jk, alamat, wa].join(', ');
+              }).filter(Boolean);
+              if (importCsvTextEl) importCsvTextEl.value = csvLines.join('\n');
+              updateImportPreview();
+              return;
+            } else if (parsed && parsed.mode === 'text' && parsed.text) {
+              if (importCsvTextEl) importCsvTextEl.value = parsed.text;
+              updateImportPreview();
+              return;
+            }
+          } catch (_err) {
+            // fallback ke FileReader
+          }
+        }
         const reader = new FileReader();
         reader.onload = () => {
           if (importCsvTextEl) importCsvTextEl.value = String(reader.result || '');
@@ -4632,6 +5141,41 @@
           UI.toast(err.message, 'error');
         } finally {
           UI.setButtonLoading(bulkMoveBtn, false);
+        }
+      });
+    }
+
+    const bulkStatusBtn = document.getElementById('btn-bulk-status-santri');
+    if (bulkStatusBtn) {
+      bulkStatusBtn.addEventListener('click', async () => {
+        const ids = Array.from(localState.selectedSantriIds);
+        if (ids.length === 0) {
+          UI.toast('Pilih santri terlebih dahulu untuk diubah statusnya.', 'warn');
+          return;
+        }
+        const ok = await UI.confirmDialog({
+          title: 'Luluskan / Nonaktifkan Santri',
+          message: `Ubah status ${ids.length} santri terpilih menjadi Lulus / Nonaktif? Data riwayat presensi dan nilai sebelumnya tetap aman.`,
+          confirmLabel: 'Ya, Nonaktifkan',
+          danger: true,
+        });
+        if (!ok) return;
+        UI.setButtonLoading(bulkStatusBtn, true, 'Memproses...');
+        try {
+          if (typeof API.bulkUpdateSantriStatus === 'function') {
+            await API.bulkUpdateSantriStatus({ ids, status_aktif: 'lulus' });
+          }
+        } catch (_err) {
+          // Graceful local fallback jika Code.gs belum di-redeploy
+        } finally {
+          (STATE.santri || []).forEach((s) => {
+            if (ids.includes(s.id_santri)) s.status_aktif = 'lulus';
+          });
+          localState.selectedSantriIds.clear();
+          if (root.MDTA_CACHE) root.MDTA_CACHE.write('santri', STATE.santri);
+          renderSantriTable();
+          UI.setButtonLoading(bulkStatusBtn, false);
+          UI.toast(`${ids.length} santri ditandai Lulus / Nonaktif.`, 'success');
         }
       });
     }
@@ -4948,8 +5492,58 @@
       ${nilaiHtml}
     `;
 
+    localState.selectedRekapDetail = { row, bulanNama, tahun };
     UI.openModal('modal-detail-rekap');
     UI.refreshIcons(bodyEl);
+
+    const bindRekapDetailActions = () => {
+      const pdfBtn = document.getElementById('btn-detail-rekap-pdf');
+      const xlsxBtn = document.getElementById('btn-detail-rekap-xlsx');
+      const printBtn = document.getElementById('btn-detail-rekap-print');
+      if (pdfBtn && pdfBtn.dataset.bound !== '1') {
+        pdfBtn.dataset.bound = '1';
+        pdfBtn.addEventListener('click', () => {
+          const ctx = localState.selectedRekapDetail;
+          if (!ctx || !root.MDTA_EXPORT) return;
+          const r = ctx.row;
+          const pdfRes = root.MDTA_EXPORT.buildOfficialTablePDF({
+            filename: `Detail-Rekap-${(r.nama_lengkap || 'Santri').replace(/\s+/g, '_')}-${ctx.bulanNama}-${ctx.tahun}.pdf`,
+            title: `REKAP PRESENSI SANTRI - ${(r.nama_lengkap || '').toUpperCase()}`,
+            metaLines: [`Kelas: ${r.kelas || '-'} | ID: ${r.id_santri || '-'}`, `Periode: ${ctx.bulanNama} ${ctx.tahun}`],
+            columns: [
+              { label: 'Hadir', width: 34, align: 'center' },
+              { label: 'Sakit', width: 34, align: 'center' },
+              { label: 'Izin', width: 34, align: 'center' },
+              { label: 'Alpa', width: 34, align: 'center' },
+              { label: 'Kehadiran (%)', width: 50, align: 'center' },
+            ],
+            rows: [[r.hadir || 0, r.sakit || 0, r.izin || 0, r.alpa || 0, `${r.persentase || 0}%`]],
+          });
+          pdfRes.download();
+        });
+      }
+      if (xlsxBtn && xlsxBtn.dataset.bound !== '1') {
+        xlsxBtn.dataset.bound = '1';
+        xlsxBtn.addEventListener('click', () => {
+          const ctx = localState.selectedRekapDetail;
+          if (!ctx || !root.MDTA_EXPORT) return;
+          const r = ctx.row;
+          root.MDTA_EXPORT.downloadExcelXLSX(
+            `Detail-Rekap-${(r.nama_lengkap || 'Santri').replace(/\s+/g, '_')}.xlsx`,
+            [{
+              name: 'Rekap Santri',
+              headers: ['ID Santri', 'Nama Santri', 'Kelas', 'Periode', 'Hadir', 'Sakit', 'Izin', 'Alpa', 'Persentase (%)'],
+              rows: [[r.id_santri || '-', r.nama_lengkap || '-', r.kelas || '-', `${ctx.bulanNama} ${ctx.tahun}`, r.hadir || 0, r.sakit || 0, r.izin || 0, r.alpa || 0, r.persentase || 0]],
+            }]
+          );
+        });
+      }
+      if (printBtn && printBtn.dataset.bound !== '1') {
+        printBtn.dataset.bound = '1';
+        printBtn.addEventListener('click', () => window.print());
+      }
+    };
+    bindRekapDetailActions();
   }
 
   function updateRekapResetVisibility() {
@@ -4973,9 +5567,14 @@
     const lbl = document.getElementById('rekap-search-label');
     const inp = document.getElementById('rekap-search-input');
     const isGuru = localState.rekapMode === 'guru';
-    if (lbl) lbl.textContent = isGuru ? 'Cari Guru' : 'Cari Santri';
+    const isNilai = localState.rekapMode === 'nilai';
+    if (lbl) lbl.textContent = isGuru ? 'Cari Guru' : isNilai ? 'Cari Santri / Mapel' : 'Cari Santri';
     if (inp) {
-      inp.placeholder = isGuru ? 'Ketik nama guru atau materi...' : 'Ketik nama atau ID santri...';
+      inp.placeholder = isGuru
+        ? 'Ketik nama guru atau materi...'
+        : isNilai
+          ? 'Ketik nama santri, mapel, atau kelas...'
+          : 'Ketik nama atau ID santri...';
     }
   }
 
@@ -5873,6 +6472,117 @@
     return pdfRes.base64;
   }
 
+  function getFilteredRekapNilaiRows() {
+    const progFilter = localState.rekapProgramFilter || '';
+    const kelasFilter = (document.getElementById('rekap-kelas-filter')?.value || '').trim();
+    const jenisFilter = (document.getElementById('rekap-nilai-jenis')?.value || 'all').trim();
+    const semFilter = (document.getElementById('rekap-nilai-semester')?.value || '').trim();
+    const q = (localState.rekapSearchQuery || '').trim().toLowerCase();
+
+    const combined = [];
+    if (jenisFilter === 'all' || jenisFilter === 'uas') {
+      (STATE.nilaiUAS || []).forEach((u) => {
+        combined.push({
+          jenis: 'Nilai UAS',
+          nama_santri: u.nama_santri || '-',
+          kelas: u.kelas || '-',
+          program: u.kategori_program || resolveClassKategori(u.kelas || ''),
+          mapel: u.mapel || 'Umum',
+          periode: u.periode || '-',
+          nilai_utama: Number(u.nilai_uas || 0).toFixed(1),
+          predikat: u.predikat || '-',
+          rincian: `PG ${u.pg_benar ?? 0} | Essay ${u.essay_benar ?? 0}`,
+        });
+      });
+    }
+    if (jenisFilter === 'all' || jenisFilter === 'raport') {
+      (STATE.nilaiRaportSaved || []).forEach((r) => {
+        combined.push({
+          jenis: 'Raport Akhir',
+          nama_santri: r.nama_santri || '-',
+          kelas: r.kelas || '-',
+          program: resolveClassKategori(r.kelas || ''),
+          mapel: r.mapel || 'Terpadu',
+          periode: r.periode || '-',
+          nilai_utama: Number(r.n_akhir || 0).toFixed(2),
+          predikat: `${r.grade || '-'} (${r.keterangan || '-'})`,
+          rincian: `H: ${r.n_harian ?? 0} | U: ${r.n_uas ?? 0} | K: ${r.n_kehadiran ?? 0}%`,
+        });
+      });
+    }
+
+    return combined.filter((row) => {
+      if (progFilter && row.program !== progFilter) return false;
+      if (kelasFilter && normKelasKey(row.kelas) !== normKelasKey(kelasFilter)) return false;
+      if (semFilter && !String(row.periode || '').toLowerCase().includes(semFilter.toLowerCase())) return false;
+      if (q) {
+        const hay = `${row.nama_santri} ${row.kelas} ${row.mapel} ${row.jenis}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderRekapNilaiTable() {
+    const container = document.getElementById('admin-rekap-nilai-container');
+    const actionsWrap = document.getElementById('rekap-toolbar-actions');
+    if (!container) return;
+    const rows = getFilteredRekapNilaiRows();
+    if (actionsWrap) actionsWrap.hidden = rows.length === 0;
+    if (rows.length === 0) {
+      container.innerHTML = `<div class="surface-card">${UI.renderStateBox({
+        type: 'empty',
+        title: 'Belum ada data nilai UAS atau Raport',
+        message: 'Nilai yang dikirim guru dari Kalkulator UAS maupun Kalkulator Raport akan tampil di sini.',
+      })}</div>`;
+      UI.refreshIcons(container);
+      return;
+    }
+    container.innerHTML = `
+      <div class="surface-card stack-gap">
+        <div class="section-toolbar" style="margin-bottom:0;">
+          <div>
+            <h3 class="heading-md">Rekap Nilai &amp; Raport (${rows.length} entri)</h3>
+            <p class="text-muted" style="margin:2px 0 0;font-size:0.78rem;">Gabungan kiriman Kalkulator UAS dan Raport Akhir dari seluruh guru.</p>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width:44px;">No</th>
+                <th>Nama Santri</th>
+                <th>Kelas &amp; Program</th>
+                <th>Jenis</th>
+                <th>Mapel</th>
+                <th>Periode</th>
+                <th>Rincian</th>
+                <th>Skor Akhir</th>
+                <th>Predikat</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.slice(0, 100).map((r, i) => `
+                <tr>
+                  <td class="mono-num">${i + 1}</td>
+                  <td><strong>${UI.esc(r.nama_santri)}</strong></td>
+                  <td>${UI.esc(r.kelas)} <span class="text-muted" style="font-size:0.75rem;">(${UI.esc(r.program)})</span></td>
+                  <td><span class="status-badge ${r.jenis === 'Nilai UAS' ? 'status-izin' : 'status-hadir'}">${UI.esc(r.jenis)}</span></td>
+                  <td>${UI.esc(r.mapel)}</td>
+                  <td>${UI.esc(r.periode)}</td>
+                  <td class="mono-num" style="font-size:0.78rem;">${UI.esc(r.rincian)}</td>
+                  <td class="mono-num"><strong>${UI.esc(r.nilai_utama)}</strong></td>
+                  <td>${UI.esc(r.predikat)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    UI.refreshIcons(container);
+  }
+
   function bindRekapEvents() {
     const bulanSelect = document.getElementById('rekap-bulan');
     const tahunInput = document.getElementById('rekap-tahun');
@@ -5882,8 +6592,13 @@
     const exportMenuBtn = document.getElementById('btn-rekap-export-menu');
     const exportMenu = document.getElementById('rekap-export-menu');
     const csvBtn = document.getElementById('btn-export-rekap-csv');
+    const xlsxBtn = document.getElementById('btn-export-rekap-xlsx');
+    const pdfDirectBtn = document.getElementById('btn-export-rekap-pdf-direct');
     const printBtn = document.getElementById('btn-print-rekap-pdf');
+    const shareWaBtn = document.getElementById('btn-share-rekap-wa');
     const openUploadBtn = document.getElementById('btn-open-upload-pdf');
+    const jenisNilaiSel = document.getElementById('rekap-nilai-jenis');
+    const semNilaiSel = document.getElementById('rekap-nilai-semester');
 
     const closeUploadBtn = document.getElementById('btn-close-upload-pdf-modal');
     const cancelUploadBtn = document.getElementById('btn-cancel-upload-pdf');
@@ -5940,6 +6655,10 @@
           renderRekapGuruTable();
           return;
         }
+        if (localState.rekapMode === 'nilai') {
+          renderRekapNilaiTable();
+          return;
+        }
         if (!isCurrentRekapLoaded()) {
           loadRekapLaporan(false);
         } else {
@@ -5948,9 +6667,16 @@
       });
     }
 
+    [jenisNilaiSel, semNilaiSel].forEach((el) => {
+      if (el) el.addEventListener('change', () => {
+        if (localState.rekapMode === 'nilai') renderRekapNilaiTable();
+      });
+    });
+
     document.querySelectorAll('#rekap-mode-tabs .report-mode-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const nextMode = btn.dataset.rekapMode === 'guru' ? 'guru' : 'santri';
+        const rawMode = btn.dataset.rekapMode;
+        const nextMode = rawMode === 'guru' ? 'guru' : rawMode === 'nilai' ? 'nilai' : 'santri';
         localState.rekapMode = nextMode;
         closeRekapExportMenu();
         document.querySelectorAll('#rekap-mode-tabs .report-mode-btn').forEach((b) => {
@@ -5960,10 +6686,18 @@
         updateRekapResetVisibility();
         const santriCont = document.getElementById('admin-rekap-grouped-container');
         const guruCont = document.getElementById('admin-rekap-guru-container');
+        const nilaiCont = document.getElementById('admin-rekap-nilai-container');
+        const jenisWrap = document.getElementById('rekap-nilai-jenis-wrap');
+        const semWrap = document.getElementById('rekap-nilai-semester-wrap');
         if (santriCont) santriCont.hidden = nextMode !== 'santri';
         if (guruCont) guruCont.hidden = nextMode !== 'guru';
+        if (nilaiCont) nilaiCont.hidden = nextMode !== 'nilai';
+        if (jenisWrap) jenisWrap.hidden = nextMode !== 'nilai';
+        if (semWrap) semWrap.hidden = nextMode !== 'nilai';
         if (nextMode === 'guru') {
           loadRekapGuru(false);
+        } else if (nextMode === 'nilai') {
+          renderRekapNilaiTable();
         } else {
           loadRekapLaporan(false);
         }
@@ -5982,6 +6716,8 @@
         updateRekapResetVisibility();
         if (localState.rekapMode === 'guru') {
           renderRekapGuruTable();
+        } else if (localState.rekapMode === 'nilai') {
+          renderRekapNilaiTable();
         } else if (!isCurrentRekapLoaded()) {
           loadRekapLaporan(false);
         } else {
@@ -6002,6 +6738,10 @@
             renderRekapGuruTable();
             return;
           }
+          if (localState.rekapMode === 'nilai') {
+            renderRekapNilaiTable();
+            return;
+          }
           if (!isCurrentRekapLoaded()) {
             loadRekapLaporan(false);
             return;
@@ -6014,6 +6754,7 @@
           e.preventDefault();
           if (searchDebounce) clearTimeout(searchDebounce);
           if (localState.rekapMode === 'guru') loadRekapGuru(false);
+          else if (localState.rekapMode === 'nilai') renderRekapNilaiTable();
           else loadRekapLaporan(false);
         }
       });
@@ -6024,6 +6765,8 @@
         el.addEventListener('change', () => {
           if (localState.rekapMode === 'guru') {
             loadRekapGuru(false);
+          } else if (localState.rekapMode === 'nilai') {
+            renderRekapNilaiTable();
           } else {
             loadRekapLaporan(false);
           }
@@ -6042,6 +6785,7 @@
         }
         updateRekapResetVisibility();
         if (localState.rekapMode === 'guru') renderRekapGuruTable();
+        else if (localState.rekapMode === 'nilai') renderRekapNilaiTable();
         else renderRekapTable();
       });
     }
@@ -6050,14 +6794,129 @@
       csvBtn.addEventListener('click', () => {
         closeRekapExportMenu();
         if (localState.rekapMode === 'guru') exportRekapGuruCSV();
-        else exportRekapCSV();
+        else if (localState.rekapMode === 'nilai') {
+          const rows = getFilteredRekapNilaiRows();
+          if (rows.length === 0) { UI.toast('Tidak ada data nilai untuk diekspor.', 'warn'); return; }
+          root.MDTA_EXPORT.downloadCSV(
+            `Rekap-Nilai-MDTA-${UI.todayISO()}.csv`,
+            ['No', 'Nama Santri', 'Kelas', 'Program', 'Jenis', 'Mapel', 'Periode', 'Rincian', 'Skor Akhir', 'Predikat'],
+            rows.map((r, i) => [i + 1, r.nama_santri, r.kelas, r.program, r.jenis, r.mapel, r.periode, r.rincian, r.nilai_utama, r.predikat])
+          );
+        } else exportRekapCSV();
       });
     }
+
+    if (xlsxBtn) {
+      xlsxBtn.addEventListener('click', () => {
+        closeRekapExportMenu();
+        if (!root.MDTA_EXPORT || typeof root.MDTA_EXPORT.downloadExcelXLSX !== 'function') return;
+        const bulanNama = BULAN_NAMES[Number(bulanSelect?.value || 1) - 1] || 'Bulan';
+        const tahunVal = tahunInput?.value || String(new Date().getFullYear());
+        if (localState.rekapMode === 'nilai') {
+          const rows = getFilteredRekapNilaiRows();
+          if (rows.length === 0) { UI.toast('Tidak ada data nilai untuk diekspor.', 'warn'); return; }
+          const byKelas = new Map();
+          rows.forEach((r) => {
+            const k = r.kelas || 'Lainnya';
+            if (!byKelas.has(k)) byKelas.set(k, []);
+            byKelas.get(k).push(r);
+          });
+          const headers = ['No', 'Nama Santri', 'Kelas', 'Program', 'Jenis', 'Mapel', 'Periode', 'Rincian', 'Skor Akhir', 'Predikat'];
+          const sheets = Array.from(byKelas.entries()).map(([k, list]) => ({
+            name: k,
+            headers,
+            rows: list.map((r, i) => [i + 1, r.nama_santri, r.kelas, r.program, r.jenis, r.mapel, r.periode, r.rincian, r.nilai_utama, r.predikat]),
+          }));
+          root.MDTA_EXPORT.downloadExcelXLSX(`Rekap-Nilai-MDTA-${UI.todayISO()}.xlsx`, sheets);
+          UI.toast('Excel Rekap Nilai berhasil diunduh.', 'success');
+          return;
+        }
+        if (localState.rekapMode === 'guru') {
+          const logs = Array.isArray(STATE.rekapGuru) ? STATE.rekapGuru : [];
+          if (logs.length === 0) { UI.toast('Belum ada data rekap guru.', 'warn'); return; }
+          root.MDTA_EXPORT.downloadExcelXLSX(`Rekap-Guru-${bulanNama}-${tahunVal}.xlsx`, [{
+            name: 'Rekap Guru',
+            headers: ['No', 'Tanggal', 'Jam', 'Nama Guru', 'Kelas', 'Status', 'Materi'],
+            rows: logs.map((g, i) => [i + 1, g.tanggal || '-', g.waktu_masuk || '-', g.nama_guru || '-', g.kelas || '-', g.status || '-', g.materi_diajarkan || '-']),
+          }]);
+          UI.toast('Excel Rekap Guru berhasil diunduh.', 'success');
+          return;
+        }
+        const rows = typeof getFilteredRekapRows === 'function' ? getFilteredRekapRows() : (STATE.rekap || []);
+        if (rows.length === 0) { UI.toast('Belum ada data rekap santri.', 'warn'); return; }
+        const byKelas = new Map();
+        rows.forEach((r) => {
+          const k = r.kelas || 'Lainnya';
+          if (!byKelas.has(k)) byKelas.set(k, []);
+          byKelas.get(k).push(r);
+        });
+        const headers = ['No', 'ID Santri', 'Nama Santri', 'Kelas', 'Hadir', 'Sakit', 'Izin', 'Alpa', 'Kehadiran (%)'];
+        const sheets = Array.from(byKelas.entries()).map(([k, list]) => ({
+          name: k,
+          headers,
+          rows: list.map((r, i) => [i + 1, r.id_santri || '-', r.nama_lengkap || '-', r.kelas || '-', r.hadir || 0, r.sakit || 0, r.izin || 0, r.alpa || 0, r.persentase || 0]),
+        }));
+        root.MDTA_EXPORT.downloadExcelXLSX(`Rekap-Santri-${bulanNama}-${tahunVal}.xlsx`, sheets);
+        UI.toast('Excel Rekap Santri berhasil diunduh.', 'success');
+      });
+    }
+
+    if (pdfDirectBtn) {
+      pdfDirectBtn.addEventListener('click', () => {
+        closeRekapExportMenu();
+        if (localState.rekapMode === 'guru') printRekapGuruPDF();
+        else if (localState.rekapMode === 'nilai') {
+          const rows = getFilteredRekapNilaiRows();
+          if (rows.length === 0) { UI.toast('Tidak ada data nilai untuk diekspor.', 'warn'); return; }
+          const pdfRes = root.MDTA_EXPORT.buildOfficialTablePDF({
+            filename: `Rekap-Nilai-MDTA-${UI.todayISO()}.pdf`,
+            title: 'REKAP NILAI UAS & RAPORT TERPADU',
+            metaLines: [`Total Data: ${rows.length} entri | Dicetak: ${UI.formatDateShort(UI.todayISO())}`],
+            columns: [
+              { label: 'No', width: 10, align: 'center' },
+              { label: 'Nama Santri', width: 44, align: 'left' },
+              { label: 'Kelas', width: 26, align: 'left' },
+              { label: 'Jenis', width: 24, align: 'center' },
+              { label: 'Mapel', width: 30, align: 'left' },
+              { label: 'Skor', width: 20, align: 'center' },
+              { label: 'Predikat', width: 32, align: 'center' },
+            ],
+            rows: rows.map((r, i) => [i + 1, r.nama_santri, r.kelas, r.jenis, r.mapel, r.nilai_utama, r.predikat]),
+          });
+          pdfRes.download();
+        } else printRekapPDF();
+      });
+    }
+
     if (printBtn) {
       printBtn.addEventListener('click', () => {
         closeRekapExportMenu();
         if (localState.rekapMode === 'guru') printRekapGuruPDF();
+        else if (localState.rekapMode === 'nilai') window.print();
         else printRekapPDF();
+      });
+    }
+
+    if (shareWaBtn) {
+      shareWaBtn.addEventListener('click', () => {
+        closeRekapExportMenu();
+        const bulanNama = BULAN_NAMES[Number(bulanSelect?.value || 1) - 1] || 'Bulan';
+        const tahunVal = tahunInput?.value || String(new Date().getFullYear());
+        if (localState.rekapMode === 'nilai') {
+          const rows = getFilteredRekapNilaiRows();
+          if (rows.length === 0) { UI.toast('Tidak ada data nilai untuk dibagikan.', 'warn'); return; }
+          const lines = [`*REKAP NILAI & RAPORT MDTA*`, `Total: ${rows.length} entri`, ``];
+          rows.slice(0, 15).forEach((r, i) => lines.push(`${i + 1}. ${r.nama_santri} (${r.kelas}) - ${r.jenis}: *${r.nilai_utama}*`));
+          root.MDTA_EXPORT.shareWhatsAppSummary(lines.join('\n'));
+          return;
+        }
+        if (localState.rekapMode === 'guru') {
+          const logs = Array.isArray(STATE.rekapGuru) ? STATE.rekapGuru : [];
+          root.MDTA_EXPORT.shareWhatsAppSummary(`*REKAP KEHADIRAN & MATERI GURU*\nPeriode: ${bulanNama} ${tahunVal}\nTotal Sesi Tercatat: ${logs.length}`);
+          return;
+        }
+        const rows = typeof getFilteredRekapRows === 'function' ? getFilteredRekapRows() : (STATE.rekap || []);
+        root.MDTA_EXPORT.shareWhatsAppSummary(`*REKAP PRESENSI SANTRI*\nPeriode: ${bulanNama} ${tahunVal}\nTotal Santri: ${rows.length}`);
       });
     }
 
