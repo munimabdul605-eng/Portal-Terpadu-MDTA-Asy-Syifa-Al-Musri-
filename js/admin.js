@@ -2004,6 +2004,21 @@
     if (updatedEl) {
       updatedEl.textContent = UI.formatDateId(targetTanggal);
     }
+    const pillText = document.getElementById('admin-status-pill-text');
+    const pillMetric = document.getElementById('admin-status-pill-metric');
+    const lembagaCfg = root.MDTA_LEMBAGA ? root.MDTA_LEMBAGA.get() : {};
+    if (pillText) {
+      pillText.textContent = `Live Sync Aktif · ${lembagaCfg.semester || 'Ganjil'} ${lembagaCfg.tahun_ajaran || '2026/2027'}`;
+    }
+    if (pillMetric) {
+      pillMetric.textContent = `${(STATE.santri || []).length} Santri`;
+    }
+    const mSantri = document.getElementById('admin-card-metric-santri');
+    const mKelas = document.getElementById('admin-card-metric-kelas');
+    const mUsers = document.getElementById('admin-card-metric-users');
+    if (mSantri) mSantri.textContent = `${(STATE.santri || []).length} santri`;
+    if (mKelas) mKelas.textContent = `${(STATE.kelas || []).length} kelas`;
+    if (mUsers) mUsers.textContent = `${(STATE.users || []).length} akun`;
 
     const allBlocksUnfiltered = buildLaporanPerKelas(rk, targetTanggal, '');
     const allAbsensiToday = allBlocksUnfiltered
@@ -2063,6 +2078,12 @@
 
     if (absCountEl) absCountEl.textContent = String(absensiBlocksToday.length);
     if (nilaiCountEl) nilaiCountEl.textContent = String(nilaiCardsToday.length);
+    const mAbsensi = document.getElementById('admin-card-metric-absensi');
+    const mNilai = document.getElementById('admin-card-metric-nilai');
+    const mGuru = document.getElementById('admin-card-metric-guru');
+    if (mAbsensi) mAbsensi.textContent = `${absensiBlocksToday.length} kelas`;
+    if (mNilai) mNilai.textContent = `${nilaiCardsToday.length} paket`;
+    if (mGuru) mGuru.textContent = `${(STATE.absensiGuruToday || []).length} hadir`;
 
     const abs = rk.absensi_harian || {};
     const todayAgregat = absensiBlocksToday.reduce(
@@ -7329,6 +7350,28 @@
           if (tabController) tabController.selectByName('dashboard', true);
         });
       });
+
+      const homeGrid = document.getElementById('admin-home-feature-grid');
+      if (homeGrid) {
+        homeGrid.addEventListener('click', (e) => {
+          const card = e.target && e.target.closest ? e.target.closest('[data-feature-action]') : null;
+          if (!card) return;
+          const act = card.dataset.featureAction;
+          if (act === 'absensi' || act === 'nilai' || act === 'guru') {
+            const modeBtn = document.getElementById(`btn-kepsek-mode-${act}`);
+            if (modeBtn) modeBtn.click();
+            const targetSec = document.getElementById(`kepsek-${act}-panel`) || document.getElementById('kepsek-report-tabs');
+            if (targetSec && typeof targetSec.scrollIntoView === 'function') {
+              targetSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+          } else if (act === 'arsip') {
+            const arsipBtn = document.getElementById('btn-arsip-drive');
+            if (arsipBtn) arsipBtn.click();
+          } else if (tabController) {
+            tabController.selectByName(act, true);
+          }
+        });
+      }
 
       tabController = UI.initSlidingTabs(tablist, (tabName) => {
         closeAdminCalculators();

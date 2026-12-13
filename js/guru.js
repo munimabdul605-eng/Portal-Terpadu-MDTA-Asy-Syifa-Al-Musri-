@@ -148,6 +148,24 @@
     if (dateEl) dateEl.textContent = UI.formatDateId();
 
     const kelasAmpu = API.parseKelasAmpu(sess.kelas_ampu);
+    const guruPillText = document.getElementById('guru-status-pill-text');
+    const guruPillMetric = document.getElementById('guru-status-pill-metric');
+    const scopedSantriCount = typeof API.filterByGuruScope === 'function'
+      ? API.filterByGuruScope(STATE.santri || [], sess, 'kelas').length
+      : (STATE.santri || []).length;
+    if (guruPillText) {
+      guruPillText.textContent = kelasAmpu.length > 0 ? `Pengampu: ${kelasAmpu.join(', ')}` : 'Pengampu: Belum dipetakan';
+    }
+    if (guruPillMetric) {
+      guruPillMetric.textContent = `${scopedSantriCount} Santri`;
+    }
+    const mPresensi = document.getElementById('guru-card-metric-presensi');
+    const mAbsen = document.getElementById('guru-card-metric-absen');
+    if (mPresensi) mPresensi.textContent = `${getCombinedTodayPresensi().length} tercatat`;
+    if (mAbsen) {
+      const hasAbsenToday = Array.isArray(STATE.absensiGuruToday) && STATE.absensiGuruToday.some((r) => String(r.id_guru || '') === String(sess.id_user || '') || String(r.nama_guru || '').toLowerCase() === String(displayName).toLowerCase());
+      mAbsen.textContent = hasAbsenToday ? 'Sudah kirim' : 'Belum kirim';
+    }
     if (ampuBadge && ampuText) {
       if (kelasAmpu.length > 0) {
         ampuBadge.className = 'status-badge status-izin';
@@ -2604,6 +2622,21 @@ function init(session) {
     bindPresensiManualEvents();
     bindGuruAbsenAndProfilEvents();
     bindScheduleReminderEvents();
+
+    const guruHomeGrid = document.getElementById('guru-home-feature-grid');
+    if (guruHomeGrid) {
+      guruHomeGrid.addEventListener('click', (e) => {
+        const card = e.target && e.target.closest ? e.target.closest('[data-guru-feature]') : null;
+        if (!card) return;
+        const feat = card.dataset.guruFeature;
+        if (tabController && feat) tabController.selectByName(feat, true);
+      });
+    }
+    document.querySelectorAll('#view-guru [data-guru-back]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (tabController) tabController.selectByName('presensi', true);
+      });
+    });
 
     tabController = UI.initSlidingTabs(tablist, (tabName) => {
       activeGuruTab = String(tabName || 'presensi');

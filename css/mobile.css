@@ -1,0 +1,295 @@
+/* ============================================================================
+   MOBILE LAYOUT (max-width: 959px) - ASISTEN GURU V2 + FLOATING CAPSULE DOCK
+   ============================================================================ */
+
+body {
+  background: var(--bg-canvas);
+  padding: 0;
+  margin: 0;
+}
+
+.app-shell,
+body.is-authenticated .app-shell {
+  max-width: 100%;
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: var(--bg-canvas);
+  box-shadow: none;
+  display: block;
+}
+
+.main-sheet,
+body.is-authenticated .main-sheet {
+  width: 100%;
+  min-width: 0;
+  border-radius: 0;
+  background: var(--bg-canvas);
+  box-shadow: none;
+}
+
+/* Hapus tombol hamburger kiri atas */
+#btn-nav-drawer,
+.drawer-trigger-btn {
+  display: none !important;
+}
+
+/* Topbar Asisten Guru: Kiri Logo + Sapaan Nama Depan & Tanggal, Kanan Tombol Bulat */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: rgba(248, 250, 252, 0.96);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  padding: 0;
+}
+
+html.dark .site-header {
+  background: rgba(15, 23, 42, 0.96);
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+.site-header .header-inner {
+  padding: 10px 14px;
+  gap: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.brand-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.brand-text {
+  display: none !important;
+}
+
+.header-logo-frame {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+
+.header-greeting-wrap {
+  display: flex !important;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+
+.header-greeting-title {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.header-greeting-date {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* Tombol Kanan Bulat Ringkas */
+#btn-header-quick-qr,
+#btn-theme-toggle {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  padding: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-bg);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+#btn-theme-toggle #theme-toggle-label {
+  display: none;
+}
+
+#header-user-chip {
+  padding: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid rgba(5, 150, 105, 0.28);
+  background: var(--surface-bg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+#header-user-chip[hidden] {
+  display: none !important;
+}
+
+#header-user-chip .header-chip-name,
+#header-user-chip .user-role-tag {
+  display: none !important;
+}
+
+#header-user-chip .user-avatar-circle {
+  width: 34px;
+  height: 34px;
+  font-size: 0.82rem;
+}
+
+/* Padding bawah agar footer tidak terintip di bawah kapsul melayang */
+body.is-authenticated .app-main {
+  padding: 12px 14px 112px;
+}
+
+body.is-authenticated .site-footer {
+  padding-bottom: 100px;
+}
+
+/* Floating Capsule Bottom Bar Persis Asisten Guru */
+#mobile-bottom-dock.mobile-dock {
+  position: fixed;
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  height: 64px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+  padding: 6px 10px;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#mobile-bottom-dock.mobile-dock[hidden] {
+  display: none !important;
+}
+
+html.dark #mobile-bottom-dock.mobile-dock {
+  background: rgba(30, 41, 59, 0.96);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48);
+}
+
+#mobile-bottom-dock .mobile-dock-group {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  width: 100%;
+  height: 100%;
+  gap: 4px;
+}
+
+#mobile-bottom-dock .mobile-dock-group[hidden] {
+  display: none !important;
+}
+
+#mobile-bottom-dock .mobile-dock-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: #64748B;
+  border: none;
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.14s ease;
+}
+
+html.dark #mobile-bottom-dock .mobile-dock-btn {
+  color: #94A3B8;
+}
+
+#mobile-bottom-dock .mobile-dock-btn span {
+  display: none !important;
+}
+
+#mobile-bottom-dock .mobile-dock-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+#mobile-bottom-dock .mobile-dock-btn.active {
+  background: #14171F;
+  color: #FFFFFF;
+  box-shadow: 0 6px 16px rgba(20, 23, 31, 0.28);
+}
+
+html.dark #mobile-bottom-dock .mobile-dock-btn.active {
+  background: #10B981;
+  color: #052E16;
+  box-shadow: 0 6px 16px rgba(16, 185, 129, 0.34);
+}
+
+/* Snackbar / Toast di atas Floating Capsule */
+#toast-container {
+  bottom: 90px !important;
+  left: 14px !important;
+  right: 14px !important;
+  max-width: none !important;
+  z-index: 120;
+}
+
+/* Grid Kartu Fitur 2-Kolom di Mobile */
+.home-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* Segmented Tab 1 Baris Ketat di Mobile (390px) */
+#kepsek-report-tabs,
+#rekap-mode-tabs {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+  width: 100%;
+}
+
+#kepsek-report-tabs .report-mode-btn,
+#rekap-mode-tabs .report-mode-btn {
+  white-space: nowrap !important;
+  font-size: 12.5px !important;
+  padding: 9px 6px !important;
+  min-width: 0;
+  justify-content: center;
+  gap: 4px;
+}
+
+#kepsek-report-tabs .report-mode-btn svg,
+#rekap-mode-tabs .report-mode-btn svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+#kepsek-report-tabs .mode-count-pill {
+  font-size: 11px;
+  padding: 1px 6px;
+}

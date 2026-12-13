@@ -653,8 +653,19 @@
       const isAdmin = String(session.role || '').toLowerCase() === 'admin';
       const kelasList = API.parseKelasAmpu(session.kelas_ampu);
 
-      if (greetingTitle) greetingTitle.textContent = `Assalamu'alaikum, ${firstName}`;
+      if (greetingTitle) greetingTitle.textContent = `Halo, ${firstName}`;
       if (quickQrBtn) quickQrBtn.hidden = isAdmin;
+      if (chip) {
+        chip.onclick = () => {
+          if (!isAdmin) {
+            const profTab = document.getElementById('guru-tab-profil');
+            if (profTab) profTab.click();
+          } else {
+            const dashTab = document.getElementById('admin-tab-dashboard');
+            if (dashTab) dashTab.click();
+          }
+        };
+      }
 
       if (drawerBtn) drawerBtn.hidden = false;
       if (chip) chip.hidden = false;

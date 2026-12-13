@@ -1,0 +1,201 @@
+/* ============================================================================
+   DESKTOP LAYOUT (min-width: 960px) - CLEAN SHELL ALA ASISTEN GURU V2
+   ============================================================================ */
+
+body {
+  background: var(--bg-canvas);
+  padding: 0;
+  margin: 0;
+}
+
+/* Hilangkan bingkai hitam tebal mengelilingi layar */
+body.is-authenticated .app-shell {
+  max-width: 100%;
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: var(--bg-canvas);
+  box-shadow: none;
+  border: none;
+  display: flex;
+  align-items: stretch;
+}
+
+/* Clean Left Sidebar adaptif Light/Dark Mode dengan label menu jelas */
+body.is-authenticated .nav-drawer {
+  position: sticky;
+  top: 0;
+  left: auto;
+  bottom: auto;
+  height: 100vh;
+  width: 248px;
+  min-width: 248px;
+  flex-shrink: 0;
+  display: flex !important;
+  flex-direction: column;
+  background: var(--surface-bg);
+  border-right: 1px solid var(--border-color);
+  box-shadow: none;
+  transform: none !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  z-index: 40;
+  padding: 18px 14px;
+  overflow-y: auto;
+}
+
+html.dark body.is-authenticated .nav-drawer {
+  background: #141824;
+  border-right-color: rgba(255, 255, 255, 0.08);
+}
+
+body.is-authenticated .nav-drawer-backdrop,
+body.is-authenticated #btn-close-nav-drawer,
+#btn-nav-drawer,
+#mobile-bottom-dock {
+  display: none !important;
+}
+
+body.is-authenticated .nav-drawer .drawer-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px 14px;
+  border-bottom: 1px solid var(--border-color);
+  margin-bottom: 12px;
+}
+
+body.is-authenticated .nav-drawer .drawer-user-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 16px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-color);
+  margin-bottom: 12px;
+}
+
+body.is-authenticated .nav-drawer .drawer-section-label {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  padding: 8px 10px 4px;
+}
+
+body.is-authenticated .nav-drawer .drawer-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+body.is-authenticated .nav-drawer .drawer-nav-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid transparent;
+  text-align: left;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+body.is-authenticated .nav-drawer .drawer-nav-item:hover {
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+}
+
+body.is-authenticated .nav-drawer .drawer-nav-item[aria-selected="true"] {
+  background: rgba(5, 150, 105, 0.12);
+  color: #059669;
+  border-color: rgba(5, 150, 105, 0.22);
+  font-weight: 700;
+}
+
+html.dark body.is-authenticated .nav-drawer .drawer-nav-item[aria-selected="true"] {
+  background: rgba(16, 185, 129, 0.18);
+  color: #34D399;
+  border-color: rgba(16, 185, 129, 0.3);
+}
+
+body.is-authenticated .nav-drawer .drawer-nav-item .tab-label-desktop {
+  display: inline !important;
+}
+
+body.is-authenticated .nav-drawer .drawer-nav-item .tab-label-mobile {
+  display: none !important;
+}
+
+body.is-authenticated .nav-drawer .drawer-footer {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color);
+}
+
+body.is-authenticated .nav-drawer .drawer-footer span {
+  display: inline !important;
+}
+
+/* Area Konten Kanan */
+body.is-authenticated .main-sheet {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg-canvas);
+  border-radius: 0;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+}
+
+body.is-authenticated .site-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: rgba(248, 250, 252, 0.96);
+  border-bottom: 1px solid var(--border-color);
+  box-shadow: none;
+}
+
+html.dark body.is-authenticated .site-header {
+  background: rgba(15, 23, 42, 0.96);
+}
+
+.header-greeting-wrap {
+  display: none;
+}
+
+body.is-authenticated .app-main {
+  max-width: 1200px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 24px 28px 48px;
+}
+
+/* Grid Kartu Fitur 4 Kolom di Desktop */
+.home-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.home-feature-grid.is-guru-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* Toast Desktop */
+#toast-container {
+  bottom: 24px;
+  right: 24px;
+  left: auto;
+  max-width: 400px;
+}

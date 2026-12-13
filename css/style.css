@@ -8341,3 +8341,381 @@ html.dark .action-panel-dark {
     height: 14px;
   }
 }
+
+
+/* ============================================================================
+   ASISTEN GURU V2 SHARED COMPONENTS + UAS HARD VALIDATION
+   ============================================================================ */
+
+/* Status Pill Bar di bawah Topbar */
+.status-pill-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--surface-bg);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+html.dark .status-pill-bar {
+  background: #1E293B;
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+.status-pill-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.status-pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10B981;
+  box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.18);
+  flex-shrink: 0;
+}
+
+.status-pill-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #059669;
+  background: rgba(5, 150, 105, 0.1);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+html.dark .status-pill-right {
+  color: #34D399;
+  background: rgba(16, 185, 129, 0.16);
+}
+
+/* Section Semua Fitur & Kartu Grid 2-Kolom */
+.home-features-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.home-features-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+}
+
+.home-features-heading h2 {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.home-feature-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 10px;
+  width: 100%;
+  padding: 16px;
+  border-radius: 22px;
+  background: var(--surface-bg);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.home-feature-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(5, 150, 105, 0.3);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.07);
+}
+
+.home-feature-card:active {
+  transform: scale(0.98);
+}
+
+html.dark .home-feature-card {
+  background: #1E293B;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.home-feature-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.home-feature-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.home-feature-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.icon-pastel-emerald { background: #DCFCE7; color: #059669; }
+.icon-pastel-sky     { background: #E0F2FE; color: #0284C7; }
+.icon-pastel-amber   { background: #FEF3C7; color: #D97706; }
+.icon-pastel-lavender{ background: #EDE9FE; color: #7C3AED; }
+.icon-pastel-rose    { background: #FFE4E6; color: #E11D48; }
+.icon-pastel-slate   { background: #F1F5F9; color: #475569; }
+
+html.dark .icon-pastel-emerald { background: rgba(16, 185, 129, 0.18); color: #34D399; }
+html.dark .icon-pastel-sky     { background: rgba(56, 189, 248, 0.18); color: #38BDF8; }
+html.dark .icon-pastel-amber   { background: rgba(251, 191, 36, 0.18); color: #FBBF24; }
+html.dark .icon-pastel-lavender{ background: rgba(167, 139, 250, 0.18); color: #C4B5FD; }
+html.dark .icon-pastel-rose    { background: rgba(251, 113, 133, 0.18); color: #FDA4AF; }
+html.dark .icon-pastel-slate   { background: rgba(148, 163, 184, 0.18); color: #CBD5E1; }
+
+.home-feature-arrow {
+  color: var(--text-muted);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.home-feature-title {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.25;
+  margin: 0;
+}
+
+.home-feature-desc {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  line-height: 1.38;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.home-feature-metric {
+  margin-top: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(5, 150, 105, 0.1);
+  color: #059669;
+}
+
+html.dark .home-feature-metric {
+  background: rgba(16, 185, 129, 0.16);
+  color: #34D399;
+}
+
+/* Tombol Kembali ke Beranda di Sub-Halaman */
+.subpage-back-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.btn-back-beranda {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  background: var(--surface-bg);
+  border: 1px solid var(--border-color);
+  cursor: pointer;
+}
+
+.btn-back-beranda:hover {
+  border-color: #059669;
+  color: #059669;
+}
+
+/* Kartu Hero Gelap Jadwal Guru (Kontras Putih Tinggi di Light & Dark Mode) */
+#guru-schedule-reminder.schedule-reminder-card {
+  background: #14171F !important;
+  color: #FFFFFF !important;
+  border-radius: 22px !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 14px 32px rgba(20, 23, 31, 0.22);
+}
+
+#guru-schedule-reminder #guru-sched-kelas-name,
+#guru-schedule-reminder .sched-time-range,
+#guru-schedule-reminder .sched-wib-clock,
+#guru-schedule-reminder .sched-seg,
+#guru-schedule-reminder .sched-sep {
+  color: #FFFFFF !important;
+}
+
+#guru-schedule-reminder .sched-note,
+#guru-schedule-reminder .sched-next-queue,
+#guru-schedule-reminder .sched-countdown-label {
+  color: #CBD5E1 !important;
+}
+
+#guru-schedule-reminder .sched-countdown-box {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 16px;
+}
+
+#guru-schedule-reminder .sched-notif-btn,
+#guru-schedule-reminder #btn-sched-isi-materi {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+}
+
+#guru-schedule-reminder #btn-sched-start-presensi {
+  background: #10B981 !important;
+  color: #052E16 !important;
+  border: none !important;
+  font-weight: 800;
+}
+
+/* Panel Aksi Gelap Terpusat (Dark Action Panel) */
+.action-panel-dark {
+  background: #14171F !important;
+  color: #FFFFFF !important;
+  border-radius: 22px !important;
+  padding: 18px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.action-panel-dark .action-panel-label {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #FFFFFF;
+}
+
+.action-panel-dark .action-panel-primary {
+  width: 100%;
+  justify-content: center;
+  background: #10B981;
+  color: #052E16;
+  border: none;
+  border-radius: 999px;
+  font-weight: 800;
+  padding: 10px 16px;
+}
+
+.action-panel-dark .toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.action-panel-dark .btn-secondary {
+  background: rgba(255, 255, 255, 0.08);
+  color: #F8FAFC;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+}
+
+.action-panel-dark .btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* Proteksi Keras Kalkulator UAS */
+.uas-weight-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  border-radius: 14px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+
+.uas-weight-banner.is-valid {
+  background: #ECFDF5;
+  color: #047857;
+  border-color: #A7F3D0;
+}
+
+html.dark .uas-weight-banner.is-valid {
+  background: rgba(16, 185, 129, 0.14);
+  color: #6EE7B7;
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+.uas-weight-banner.is-error {
+  background: #FEF2F2;
+  color: #B91C1C;
+  border-color: #FCA5A5;
+}
+
+html.dark .uas-weight-banner.is-error {
+  background: #3B1519;
+  color: #FCA5A5;
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+.uas-weight-banner-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.input-error-hard {
+  border-color: #DC2626 !important;
+  background: #FEF2F2 !important;
+  color: #991B1B !important;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16) !important;
+}
+
+html.dark .input-error-hard {
+  border-color: #F87171 !important;
+  background: #3B1519 !important;
+  color: #FECACA !important;
+}
+
+.uas-row-inline-error {
+  margin-top: 4px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #DC2626;
+  line-height: 1.3;
+}
+
+html.dark .uas-row-inline-error {
+  color: #FCA5A5;
+}

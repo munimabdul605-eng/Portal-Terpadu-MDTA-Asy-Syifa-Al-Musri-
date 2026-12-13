@@ -30,9 +30,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./css/tokens.css?v=20261213-01" />
+  <link rel="stylesheet" href="./css/tokens.css?v=20261213-02" />
   <link rel="stylesheet" href="./libs/lenis.css" />
-  <link rel="stylesheet" href="./css/style.css?v=20261213-01" />
+  <link rel="stylesheet" href="./css/style.css?v=20261213-02" />
+  <link rel="stylesheet" href="./css/desktop.css?v=20261213-02" media="(min-width: 960px)" />
+  <link rel="stylesheet" href="./css/mobile.css?v=20261213-02" media="(max-width: 959px)" />
 
   <script defer src="./libs/lucide.min.js"></script>
   <script defer src="./libs/qrcode.min.js"></script>
@@ -361,6 +363,97 @@
 
       <!-- TAB 1: BERANDA KEPALA MADRASAH -->
       <div id="admin-panel-dashboard" class="tab-panel stack-gap" role="tabpanel" aria-labelledby="admin-tab-dashboard">
+        <!-- Status Pill Bar -->
+        <div id="admin-status-pill-bar" class="status-pill-bar no-print">
+          <div class="status-pill-left">
+            <span class="status-pill-dot" aria-hidden="true"></span>
+            <span id="admin-status-pill-text">Live Sync Aktif · Semester Ganjil 2026/2027</span>
+          </div>
+          <span id="admin-status-pill-metric" class="status-pill-right mono-num">0 Santri</span>
+        </div>
+
+        <!-- Grid 2-Kolom Semua Fitur Admin -->
+        <section class="home-features-section no-print" aria-label="Semua Fitur Admin">
+          <div class="home-features-heading">
+            <h2>Semua Fitur</h2>
+            <span class="text-muted" style="font-size:0.75rem;">Ketuk kartu untuk akses cepat</span>
+          </div>
+          <div id="admin-home-feature-grid" class="home-feature-grid">
+            <button type="button" class="home-feature-card" data-feature-action="absensi">
+              <div class="home-feature-top">
+                <span class="home-feature-icon icon-pastel-emerald"><i data-lucide="calendar-check-2" aria-hidden="true"></i></span>
+                <span class="home-feature-arrow" aria-hidden="true">&rarr;</span>
+              </div>
+              <h3 class="home-feature-title">Laporan Absensi</h3>
+              <p class="home-feature-desc">Pantau presensi harian santri per kelas dan program.</p>
+              <span id="admin-card-metric-absensi" class="home-feature-metric mono-num">0 tercatat</span>
+            </button>
+            <button type="button" class="home-feature-card" data-feature-action="nilai">
+              <div class="home-feature-top">
+                <span class="home-feature-icon icon-pastel-sky"><i data-lucide="award" aria-hidden="true"></i></span>
+                <span class="home-feature-arrow" aria-hidden="true">&rarr;</span>
+              </div>
+              <h3 class="home-feature-title">Laporan Nilai</h3>
+              <p class="home-feature-desc">Cek kiriman nilai UAS dan raport dari para guru.</p>
+              <span id="admin-card-metric-nilai" class="home-feature-metric mono-num">0 paket</span>
+            </button>
+            <button type="button" class="home-feature-card" data-feature-action="guru">
+              <div class="home-feature-top">
+                <span class="home-feature-icon icon-pastel-amber"><i data-lucide="user-check" aria-hidden="true"></i></span>
+                <span class="home-feature-arrow" aria-hidden="true">&rarr;</span>
+              </div>
+              <h3 class="home-feature-title">Monitoring Guru</h3>
+              <p class="home-feature-desc">Kehadiran mengajar hari ini, materi, dan pengingat WA.</p>
+              <span id="admin-card-metric-guru" class="home-feature-metric mono-num">0 hadir</span>
+            </button>
+            <button type="button" class="home-feature-card" data-feature-action="santri">
+              <div class="home-feature-top">
+                <span class="home-feature-icon icon-pastel-lavender"><i data-lucide="users" aria-hidden="true"></i></span>
+                <span class="home-feature-arrow" aria-hidden="true">&rarr;</span>
+              </div>
+              <h3 class="home-feature-title">Data Santri &amp; QR</h3>
+              <p class="home-feature-desc">Kelola profil santri, impor Excel, dan cetak kartu QR.</p>
+              <span id="admin-card-metric-santri" class="home-feature-metric mono-num">0 santri</span>
+            </button>
+            <button type="button" class="home-feature-card" data-feature-action="rekap">
+              <div class="home-feature-top">
+                <span class="home-feature-icon icon-pastel-emerald"><i data-lucide="bar-chart-3" aria-hidden="true"></i></span>
+                <span class="home-feature-arrow" aria-hidden="true">&rarr;</span>
+              </div>
+              <h3 class="home-feature-title">Rekap Bulanan</h3>
+              <p class="home-feature-desc">Rekap kehadiran santri, jurnal guru, dan leger nilai.</p>
+              <span class="home-feature-metric">3 Tab Rekap</span>
+            </button>
+            <button type="button" class="home-feature-card" data-feature-action="kelas">
+              <div class="home-feature-top">
+                <span class="home-feature-icon icon-pastel-sky"><i data-lucide="book-open" aria-hidden="true"></i></span>
+                <span class="home-feature-arrow" aria-hidden="true">&rarr;</span>
+              </div>
+              <h3 class="home-feature-title">Kelas &amp; Jadwal</h3>
+              <p class="home-feature-desc">Atur kelas resmi, jadwal mengajar, dan wali kelas.</p>
+              <span id="admin-card-metric-kelas" class="home-feature-metric mono-num">0 kelas</span>
+            </button>
+            <button type="button" class="home-feature-card" data-feature-action="users">
+              <div class="home-feature-top">
+                <span class="home-feature-icon icon-pastel-rose"><i data-lucide="shield" aria-hidden="true"></i></span>
+                <span class="home-feature-arrow" aria-hidden="true">&rarr;</span>
+              </div>
+              <h3 class="home-feature-title">Akun Guru</h3>
+              <p class="home-feature-desc">Pemetaan kelas ampu, reset sandi, dan status akun.</p>
+              <span id="admin-card-metric-users" class="home-feature-metric mono-num">0 akun</span>
+            </button>
+            <button type="button" class="home-feature-card" data-feature-action="arsip">
+              <div class="home-feature-top">
+                <span class="home-feature-icon icon-pastel-slate"><i data-lucide="folder-cog" aria-hidden="true"></i></span>
+                <span class="home-feature-arrow" aria-hidden="true">&rarr;</span>
+              </div>
+              <h3 class="home-feature-title">Arsip &amp; Pengaturan</h3>
+              <p class="home-feature-desc">Arsip Drive, kop surat lembaga, dan backup JSON.</p>
+              <span class="home-feature-metric">Administrasi</span>
+            </button>
+          </div>
+        </section>
+
         <!-- Bar Kontrol Kelas & Mode Laporan -->
         <section class="surface-card stack-gap kepsek-control-card no-print">
           <div class="card-spotlight-layer" aria-hidden="true"></div>
@@ -476,11 +569,18 @@
             <div class="card-spotlight-layer" aria-hidden="true"></div>
             <div class="section-toolbar" style="margin-bottom:0;">
               <h3 class="heading-md">Laporan Absensi Per Kelas</h3>
+              <button id="btn-admin-clear-presensi-harian" type="button" class="btn btn-danger btn-sm" hidden>
+                <i data-lucide="trash-2" aria-hidden="true"></i>
+                <span>Bersihkan Log Harian</span>
+              </button>
+            </div>
+            <div class="action-panel-dark no-print">
+              <span class="action-panel-label">Ekspor &amp; Arsip Laporan</span>
+              <button id="btn-admin-presensi-pdf" type="button" class="btn action-panel-primary">
+                <i data-lucide="file-text" aria-hidden="true"></i>
+                <span>Unduh PDF Resmi</span>
+              </button>
               <div class="toolbar-actions">
-                <button id="btn-admin-presensi-pdf" type="button" class="btn btn-secondary btn-sm">
-                  <i data-lucide="file-text" aria-hidden="true"></i>
-                  <span>Unduh PDF</span>
-                </button>
                 <button id="btn-admin-presensi-xlsx" type="button" class="btn btn-secondary btn-sm">
                   <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
                   <span>Excel</span>
@@ -491,15 +591,11 @@
                 </button>
                 <button id="btn-admin-presensi-drive" type="button" class="btn btn-secondary btn-sm">
                   <i data-lucide="upload-cloud" aria-hidden="true"></i>
-                  <span>Backup Drive</span>
+                  <span>Drive</span>
                 </button>
                 <button id="btn-admin-presensi-wa" type="button" class="btn btn-secondary btn-sm">
                   <i data-lucide="message-circle" aria-hidden="true"></i>
                   <span>WA</span>
-                </button>
-                <button id="btn-admin-clear-presensi-harian" type="button" class="btn btn-danger btn-sm" hidden>
-                  <i data-lucide="trash-2" aria-hidden="true"></i>
-                  <span>Bersihkan Log Harian</span>
                 </button>
               </div>
             </div>
@@ -545,11 +641,14 @@
             <div class="card-spotlight-layer" aria-hidden="true"></div>
             <div class="section-toolbar" style="margin-bottom:0;">
               <h3 class="heading-md">Laporan Nilai Per Kelas</h3>
+            </div>
+            <div class="action-panel-dark no-print">
+              <span class="action-panel-label">Ekspor &amp; Arsip Laporan</span>
+              <button id="btn-admin-nilai-pdf" type="button" class="btn action-panel-primary">
+                <i data-lucide="file-text" aria-hidden="true"></i>
+                <span>Unduh PDF Resmi</span>
+              </button>
               <div class="toolbar-actions">
-                <button id="btn-admin-nilai-pdf" type="button" class="btn btn-secondary btn-sm">
-                  <i data-lucide="file-text" aria-hidden="true"></i>
-                  <span>Unduh PDF</span>
-                </button>
                 <button id="btn-admin-nilai-xlsx" type="button" class="btn btn-secondary btn-sm">
                   <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
                   <span>Excel</span>
@@ -560,7 +659,7 @@
                 </button>
                 <button id="btn-admin-nilai-drive" type="button" class="btn btn-secondary btn-sm">
                   <i data-lucide="upload-cloud" aria-hidden="true"></i>
-                  <span>Backup Drive</span>
+                  <span>Drive</span>
                 </button>
                 <button id="btn-admin-nilai-wa" type="button" class="btn btn-secondary btn-sm">
                   <i data-lucide="message-circle" aria-hidden="true"></i>
@@ -581,11 +680,18 @@
                 <h3 class="heading-md">Monitoring Kehadiran &amp; Materi Guru</h3>
                 <p class="text-muted" style="margin:2px 0 0;font-size:0.78rem;">Pantau jam masuk, materi yang diajarkan hari ini sesuai jadwal mengajar, dan berikan catatan evaluasi Kepala Madrasah.</p>
               </div>
+              <button id="btn-toggle-offschedule-guru" type="button" class="btn btn-secondary btn-sm" aria-pressed="false" hidden>
+                <i data-lucide="eye-off" aria-hidden="true"></i>
+                <span>Sembunyikan Tanpa Jadwal</span>
+              </button>
+            </div>
+            <div class="action-panel-dark no-print">
+              <span class="action-panel-label">Ekspor &amp; Arsip Laporan</span>
+              <button id="btn-admin-guru-pdf" type="button" class="btn action-panel-primary">
+                <i data-lucide="file-text" aria-hidden="true"></i>
+                <span>Unduh PDF Resmi</span>
+              </button>
               <div class="toolbar-actions">
-                <button id="btn-admin-guru-pdf" type="button" class="btn btn-secondary btn-sm">
-                  <i data-lucide="file-text" aria-hidden="true"></i>
-                  <span>Unduh PDF</span>
-                </button>
                 <button id="btn-admin-guru-xlsx" type="button" class="btn btn-secondary btn-sm">
                   <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
                   <span>Excel</span>
@@ -596,15 +702,11 @@
                 </button>
                 <button id="btn-admin-guru-drive" type="button" class="btn btn-secondary btn-sm">
                   <i data-lucide="upload-cloud" aria-hidden="true"></i>
-                  <span>Backup Drive</span>
+                  <span>Drive</span>
                 </button>
                 <button id="btn-admin-guru-wa" type="button" class="btn btn-secondary btn-sm">
                   <i data-lucide="message-circle" aria-hidden="true"></i>
                   <span>WA</span>
-                </button>
-                <button id="btn-toggle-offschedule-guru" type="button" class="btn btn-secondary btn-sm" aria-pressed="false" hidden>
-                  <i data-lucide="eye-off" aria-hidden="true"></i>
-                  <span>Sembunyikan Tanpa Jadwal</span>
                 </button>
               </div>
             </div>
@@ -615,6 +717,9 @@
 
       <!-- TAB 2: DATABASE SANTRI -->
       <div id="admin-panel-santri" class="tab-panel" role="tabpanel" aria-labelledby="admin-tab-santri" hidden>
+        <div class="subpage-back-row no-print">
+          <button type="button" class="btn-back-beranda" data-back-to-dashboard="true">&larr; Beranda</button>
+        </div>
         <section class="surface-card stack-gap">
           <div class="card-spotlight-layer" aria-hidden="true"></div>
           <div class="section-toolbar toolbar-with-refresh" style="margin-bottom:0;">
@@ -698,6 +803,9 @@
 
       <!-- TAB 3: REKAP LAPORAN -->
       <div id="admin-panel-rekap" class="tab-panel" role="tabpanel" aria-labelledby="admin-tab-rekap" hidden>
+        <div class="subpage-back-row no-print">
+          <button type="button" class="btn-back-beranda" data-back-to-dashboard="true">&larr; Beranda</button>
+        </div>
         <section class="surface-card stack-gap">
           <div class="card-spotlight-layer" aria-hidden="true"></div>
 
@@ -834,6 +942,9 @@
 
       <!-- TAB 4: KELOLA KELAS & PEMETAAN GURU -->
       <div id="admin-panel-kelas" class="tab-panel stack-gap" role="tabpanel" aria-labelledby="admin-tab-kelas" hidden>
+        <div class="subpage-back-row no-print">
+          <button type="button" class="btn-back-beranda" data-back-to-dashboard="true">&larr; Beranda</button>
+        </div>
         <section id="admin-kelas-management-section" class="surface-card stack-gap no-print">
           <div class="card-spotlight-layer" aria-hidden="true"></div>
           <div class="section-toolbar toolbar-with-refresh" style="margin-bottom:0;">
@@ -965,6 +1076,15 @@
          PORTAL GURU (BANNER GURU PIKET + 3 TAB)
          ================================================================= -->
     <section id="view-guru" class="view-panel" aria-labelledby="guru-portal-heading" hidden>
+      <!-- Status Pill Bar Guru -->
+      <div id="guru-status-pill-bar" class="status-pill-bar no-print">
+        <div class="status-pill-left">
+          <span class="status-pill-dot" aria-hidden="true"></span>
+          <span id="guru-status-pill-text">Pengampu: -</span>
+        </div>
+        <span id="guru-status-pill-metric" class="status-pill-right mono-num">0 Santri</span>
+      </div>
+
       <!-- Header Banner GURU PIKET -->
       <div class="guru-banner no-print">
         <div class="guru-banner-identity">
@@ -1051,6 +1171,61 @@
         <i data-lucide="alert-triangle" aria-hidden="true" style="width:18px;height:18px;flex-shrink:0;margin-top:2px;"></i>
         <span id="guru-unmapped-alert-msg"></span>
       </div>
+
+      <!-- Grid 2-Kolom Semua Fitur Guru -->
+      <section class="home-features-section no-print" aria-label="Semua Fitur Guru">
+        <div class="home-features-heading">
+          <h2>Semua Fitur</h2>
+          <span class="text-muted" style="font-size:0.75rem;">Akses cepat tugas mengajar</span>
+        </div>
+        <div id="guru-home-feature-grid" class="home-feature-grid is-guru-grid">
+          <button type="button" class="home-feature-card" data-guru-feature="presensi">
+            <div class="home-feature-top">
+              <span class="home-feature-icon icon-pastel-emerald"><i data-lucide="qr-code" aria-hidden="true"></i></span>
+              <span class="home-feature-arrow" aria-hidden="true">&rarr;</span>
+            </div>
+            <h3 class="home-feature-title">Presensi QR &amp; Manual</h3>
+            <p class="home-feature-desc">Scan kartu QR santri atau catat kehadiran kelas.</p>
+            <span id="guru-card-metric-presensi" class="home-feature-metric mono-num">0 tercatat</span>
+          </button>
+          <button type="button" class="home-feature-card" data-guru-feature="absen-guru">
+            <div class="home-feature-top">
+              <span class="home-feature-icon icon-pastel-sky"><i data-lucide="book-check" aria-hidden="true"></i></span>
+              <span class="home-feature-arrow" aria-hidden="true">&rarr;</span>
+            </div>
+            <h3 class="home-feature-title">Absen &amp; Materi</h3>
+            <p class="home-feature-desc">Kirim kehadiran guru, materi ajar, dan foto kegiatan.</p>
+            <span id="guru-card-metric-absen" class="home-feature-metric">Belum kirim</span>
+          </button>
+          <button type="button" class="home-feature-card" data-guru-feature="uas">
+            <div class="home-feature-top">
+              <span class="home-feature-icon icon-pastel-amber"><i data-lucide="calculator" aria-hidden="true"></i></span>
+              <span class="home-feature-arrow" aria-hidden="true">&rarr;</span>
+            </div>
+            <h3 class="home-feature-title">Kalkulator UAS</h3>
+            <p class="home-feature-desc">Hitung skor PG &amp; Essay lalu kirim rekap ke Admin.</p>
+            <span class="home-feature-metric">Skema &amp; Mapel</span>
+          </button>
+          <button type="button" class="home-feature-card" data-guru-feature="raport">
+            <div class="home-feature-top">
+              <span class="home-feature-icon icon-pastel-lavender"><i data-lucide="clipboard-list" aria-hidden="true"></i></span>
+              <span class="home-feature-arrow" aria-hidden="true">&rarr;</span>
+            </div>
+            <h3 class="home-feature-title">Kalkulator Raport</h3>
+            <p class="home-feature-desc">Bobot fleksibel, peringkat kelas, dan ekspor PDF/Excel.</p>
+            <span class="home-feature-metric">Leger Terpadu</span>
+          </button>
+          <button type="button" class="home-feature-card" data-guru-feature="profil">
+            <div class="home-feature-top">
+              <span class="home-feature-icon icon-pastel-slate"><i data-lucide="user-circle" aria-hidden="true"></i></span>
+              <span class="home-feature-arrow" aria-hidden="true">&rarr;</span>
+            </div>
+            <h3 class="home-feature-title">Profil &amp; Pengaturan</h3>
+            <p class="home-feature-desc">Perbarui biodata guru, foto profil, dan kata sandi.</p>
+            <span class="home-feature-metric">Akun Guru</span>
+          </button>
+        </div>
+      </section>
 
       <!-- TAB 1: PRESENSI (SCAN QR RINGKAS + POPUP ABSENSI MANUAL) -->
       <div id="guru-panel-presensi" class="tab-panel stack-gap" role="tabpanel" aria-labelledby="guru-tab-presensi">
@@ -1178,16 +1353,25 @@
 
       <!-- TAB 2: KALKULATOR UAS -->
       <div id="guru-panel-uas" class="tab-panel stack-gap" role="tabpanel" aria-labelledby="guru-tab-uas" hidden>
+        <div class="subpage-back-row no-print">
+          <button type="button" class="btn-back-beranda" data-guru-back="true">&larr; Beranda</button>
+        </div>
         <div id="guru-uas-mount"></div>
       </div>
 
       <!-- TAB 3: KALKULATOR RAPORT -->
       <div id="guru-panel-raport" class="tab-panel stack-gap" role="tabpanel" aria-labelledby="guru-tab-raport" hidden>
+        <div class="subpage-back-row no-print">
+          <button type="button" class="btn-back-beranda" data-guru-back="true">&larr; Beranda</button>
+        </div>
         <div id="guru-raport-mount"></div>
       </div>
 
       <!-- TAB 4: ABSEN & MATERI HARIAN GURU -->
       <div id="guru-panel-absen-guru" class="tab-panel stack-gap" role="tabpanel" aria-labelledby="guru-tab-absen-guru" hidden>
+        <div class="subpage-back-row no-print">
+          <button type="button" class="btn-back-beranda" data-guru-back="true">&larr; Beranda</button>
+        </div>
         <section class="surface-card stack-gap">
           <div class="card-spotlight-layer" aria-hidden="true"></div>
             <div class="section-toolbar" style="margin-bottom:0;">

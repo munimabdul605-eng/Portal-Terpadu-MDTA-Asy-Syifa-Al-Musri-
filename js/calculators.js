@@ -250,6 +250,14 @@
             </div>
           </div>
 
+          <div id="${scope}-uas-weight-banner" class="uas-weight-banner is-valid" role="status" aria-live="polite">
+            <span class="uas-weight-banner-text">
+              <i data-lucide="check-circle-2" aria-hidden="true" style="width:16px;height:16px;"></i>
+              <span id="${scope}-uas-weight-banner-msg">Total Bobot: 100% &bull; Valid</span>
+            </span>
+            <button type="button" id="${scope}-uas-weight-balance" class="btn btn-secondary btn-sm" hidden>Seimbangkan 100%</button>
+          </div>
+
           <div class="sub-surface" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <span class="text-secondary" style="font-size:0.84rem;">Rumus Skema Aktif</span>
             <strong id="${scope}-uas-formula-txt" class="mono-num" style="font-size:0.82rem;">25 PG (70%) + 10 Essay (30%)</strong>
@@ -566,23 +574,31 @@
     }
 
     function computeRowUAS(draft, scheme) {
-      const pgVal = Math.max(0, UI.parseLocaleNumber(draft.pg_benar, 0));
-      const essayVal = Math.max(0, UI.parseLocaleNumber(draft.essay_benar, 0));
-      const halfVal = Math.max(0, UI.parseLocaleNumber(draft.setengah_benar, 0));
+      const rawPg = UI.parseLocaleNumber(draft.pg_benar, 0);
+      const rawEs = UI.parseLocaleNumber(draft.essay_benar, 0);
+      const rawHalf = UI.parseLocaleNumber(draft.setengah_benar, 0);
+      const pgVal = Math.max(0, rawPg);
+      const essayVal = Math.max(0, rawEs);
+      const halfVal = Math.max(0, rawHalf);
 
       const errors = [];
-      if (pgVal > scheme.maxPg) {
-        errors.push(`PG Benar (${pgVal}) melebihi maksimal ${scheme.maxPg} soal.`);
+      const pgError = rawPg < 0 || pgVal > scheme.maxPg;
+      const essayError = rawEs < 0 || rawHalf < 0 || essayVal + halfVal > scheme.maxEssay;
+      if (pgError) {
+        errors.push(`Melebihi batas! Maksimal ${scheme.maxPg} soal PG`);
       }
-      if (essayVal + halfVal > scheme.maxEssay) {
-        errors.push(`Essay + Setengah Benar (${essayVal + halfVal}) melebihi ${scheme.maxEssay} soal.`);
+      if (essayError) {
+        errors.push(`Melebihi batas! Maksimal ${scheme.maxEssay} soal Essay (termasuk 1/2 benar)`);
       }
 
       const clampedPg = Math.min(scheme.maxPg, pgVal);
       const clampedEsTotal = Math.min(scheme.maxEssay, essayVal + halfVal * 0.5);
       const scorePg = scheme.maxPg > 0 ? (clampedPg / scheme.maxPg) * scheme.bobotPg : 0;
       const scoreEssay = scheme.maxEssay > 0 ? (clampedEsTotal / scheme.maxEssay) * scheme.bobotEssay : 0;
-      const nilaiAkhir = Math.round((scorePg + scoreEssay) * 10) / 10;
+      const rawScore = (scheme.bobotPg + scheme.bobotEssay) === 100
+        ? Math.min(100, scorePg + scoreEssay)
+        : Math.min(100, (scorePg + scoreEssay));
+      const nilaiAkhir = Math.round(rawScore * 10) / 10;
       const pred = getPredicate(nilaiAkhir);
 
       return {
@@ -591,6 +607,8 @@
         halfVal,
         nilaiAkhir,
         pred,
+        pgError,
+        essayError,
         rowError: errors[0] || '',
         hasValue: Boolean(draft.touched || pgVal > 0 || essayVal > 0 || halfVal > 0),
       };
@@ -615,9 +633,29 @@
         rosterCountEl.textContent = `${roster.length} santri`;
       }
 
+      const totalW = scheme.bobotPg + scheme.bobotEssay;
+      const hasWeightError = totalW !== 100 || scheme.bobotPg < 0 || scheme.bobotEssay < 0;
+      const weightBanner = document.getElementById(`${scope}-uas-weight-banner`);
+      const weightBannerMsg = document.getElementById(`${scope}-uas-weight-banner-msg`);
+      const weightBalanceBtn = document.getElementById(`${scope}-uas-weight-balance`);
+      if (weightBanner && weightBannerMsg) {
+        if (hasWeightError) {
+          const desc = totalW > 100 ? `melebihi 100%` : `kurang dari 100%`;
+          weightBanner.className = 'uas-weight-banner is-error';
+          weightBannerMsg.textContent = `Total bobot ${totalW}% ${desc}! Harus tepat 100%.`;
+          if (weightBalanceBtn) weightBalanceBtn.hidden = false;
+        } else {
+          weightBanner.className = 'uas-weight-banner is-valid';
+          weightBannerMsg.textContent = 'Total Bobot: 100% • Valid';
+          if (weightBalanceBtn) weightBalanceBtn.hidden = true;
+        }
+      }
+      if (cPgW) cPgW.classList.toggle('input-error-hard', scheme.id === 'custom' && hasWeightError);
+      if (cEsW) cEsW.classList.toggle('input-error-hard', scheme.id === 'custom' && hasWeightError);
+
       const globalErrors = [];
-      if (scheme.id === 'custom' && scheme.bobotPg + scheme.bobotEssay !== 100) {
-        globalErrors.push(`Total bobot PG + Essay kustom saat ini ${scheme.bobotPg + scheme.bobotEssay}% (harus 100%).`);
+      if (hasWeightError) {
+        globalErrors.push(`Total bobot PG + Essay saat ini ${totalW}% (harus tepat 100%).`);
       }
 
       const enteredScores = [];
@@ -632,6 +670,23 @@
 
         if (calc.rowError && !firstRowError) {
           firstRowError = `${s.nama_lengkap}: ${calc.rowError}`;
+        }
+
+        const pgInp = tbody ? tbody.querySelector(`input[data-uas-skey="${sKey}"][data-uas-field="pg_benar"]`) : null;
+        const esInp = tbody ? tbody.querySelector(`input[data-uas-skey="${sKey}"][data-uas-field="essay_benar"]`) : null;
+        const hfInp = tbody ? tbody.querySelector(`input[data-uas-skey="${sKey}"][data-uas-field="setengah_benar"]`) : null;
+        const errMsgEl = tbody ? tbody.querySelector(`[data-uas-err-msg="${sKey}"]`) : null;
+        if (pgInp) pgInp.classList.toggle('input-error-hard', calc.pgError);
+        if (esInp) esInp.classList.toggle('input-error-hard', calc.essayError);
+        if (hfInp) hfInp.classList.toggle('input-error-hard', calc.essayError);
+        if (errMsgEl) {
+          if (calc.rowError) {
+            errMsgEl.textContent = calc.rowError;
+            errMsgEl.hidden = false;
+          } else {
+            errMsgEl.textContent = '';
+            errMsgEl.hidden = true;
+          }
         }
 
         const scoreEl = tbody ? tbody.querySelector(`[data-uas-score="${sKey}"]`) : null;
@@ -659,6 +714,8 @@
           validationEl.hidden = true;
         }
       }
+      if (saveAllBtn) saveAllBtn.disabled = Boolean(activeErr);
+      if (sendRaportAllBtn) sendRaportAllBtn.disabled = Boolean(activeErr);
 
       const sumCountEl = document.getElementById(`${scope}-uas-sum-count`);
       const sumAvgEl = document.getElementById(`${scope}-uas-sum-avg`);
@@ -746,15 +803,16 @@
               <td class="uas-nama" data-label="Nama Santri">
                 <strong>${UI.esc(s.nama_lengkap)}</strong>
                 <div class="text-muted" style="font-size:0.76rem;">${UI.esc(s.kelas || '-')}${s.id_santri ? ` · ${UI.esc(s.id_santri)}` : ''}</div>
+                <div class="uas-row-inline-error" data-uas-err-msg="${UI.esc(sKey)}"${calc.rowError ? '' : ' hidden'}>${UI.esc(calc.rowError)}</div>
               </td>
               <td class="uas-pg" data-label="PG Benar">
-                <input type="number" min="0" step="1" class="table-input table-input-num" data-uas-field="pg_benar" data-uas-skey="${UI.esc(sKey)}" value="${UI.esc(calc.pgVal)}" aria-label="PG Benar ${UI.esc(s.nama_lengkap)}" />
+                <input type="number" min="0" step="1" class="table-input table-input-num${calc.pgError ? ' input-error-hard' : ''}" data-uas-field="pg_benar" data-uas-skey="${UI.esc(sKey)}" value="${UI.esc(calc.pgVal)}" aria-label="PG Benar ${UI.esc(s.nama_lengkap)}" />
               </td>
               <td class="uas-essay" data-label="Essay Benar">
-                <input type="number" min="0" step="1" class="table-input table-input-num" data-uas-field="essay_benar" data-uas-skey="${UI.esc(sKey)}" value="${UI.esc(calc.essayVal)}" aria-label="Essay Benar ${UI.esc(s.nama_lengkap)}" />
+                <input type="number" min="0" step="1" class="table-input table-input-num${calc.essayError ? ' input-error-hard' : ''}" data-uas-field="essay_benar" data-uas-skey="${UI.esc(sKey)}" value="${UI.esc(calc.essayVal)}" aria-label="Essay Benar ${UI.esc(s.nama_lengkap)}" />
               </td>
               <td class="uas-half" data-label="Setengah Benar">
-                <input type="number" min="0" step="1" class="table-input table-input-num" data-uas-field="setengah_benar" data-uas-skey="${UI.esc(sKey)}" value="${UI.esc(calc.halfVal)}" aria-label="Setengah Benar ${UI.esc(s.nama_lengkap)}" />
+                <input type="number" min="0" step="1" class="table-input table-input-num${calc.essayError ? ' input-error-hard' : ''}" data-uas-field="setengah_benar" data-uas-skey="${UI.esc(sKey)}" value="${UI.esc(calc.halfVal)}" aria-label="Setengah Benar ${UI.esc(s.nama_lengkap)}" />
               </td>
               <td class="mono-num uas-skor" style="font-weight:700;" data-label="Skor UAS" data-uas-score="${UI.esc(sKey)}">${calc.nilaiAkhir.toFixed(1)}</td>
               <td class="uas-pred" data-label="Predikat"><span class="status-badge ${calc.pred.cls} mono-num" data-uas-pred="${UI.esc(sKey)}">${calc.pred.code} (${calc.pred.label})</span></td>
@@ -764,6 +822,7 @@
         .join('');
 
       tbody.querySelectorAll('input[data-uas-field]').forEach((inp) => {
+        let wasErr = false;
         const syncRowInput = () => {
           const sKey = inp.dataset.uasSkey || '';
           const field = inp.dataset.uasField;
@@ -771,11 +830,16 @@
           const cur = getRowDraft(sKey);
           const next = Object.assign({}, cur, {
             touched: true,
-            [field]: Math.max(0, UI.parseLocaleNumber(inp.value, 0)),
+            [field]: UI.parseLocaleNumber(inp.value, 0),
           });
           uasDraftMap.set(sKey, next);
           persistUasDrafts();
-          recalculateAllUASRows();
+          const evalRes = recalculateAllUASRows();
+          const rowCalc = computeRowUAS(next, evalRes.scheme);
+          if (rowCalc.rowError && !wasErr) {
+            UI.toast(rowCalc.rowError, 'error');
+          }
+          wasErr = Boolean(rowCalc.rowError);
         };
         inp.addEventListener('input', syncRowInput);
         inp.addEventListener('change', syncRowInput);
@@ -1059,6 +1123,13 @@
       }
       if (evalState.hasError) {
         UI.toast(evalState.errorMessage || 'Periksa validasi skema dan batas soal terlebih dahulu.', 'error');
+        const firstErrInput = document.querySelector(`#${scope}-uas-mount .input-error-hard`) || tbody?.querySelector('.input-error-hard');
+        if (firstErrInput) {
+          if (typeof firstErrInput.scrollIntoView === 'function') {
+            firstErrInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+          if (typeof firstErrInput.focus === 'function') firstErrInput.focus();
+        }
         return null;
       }
 
@@ -1375,6 +1446,26 @@
       el.addEventListener('input', recalculateAllUASRows);
       el.addEventListener('change', recalculateAllUASRows);
     });
+
+    const uasBalanceBtn = document.getElementById(`${scope}-uas-weight-balance`);
+    if (uasBalanceBtn) {
+      uasBalanceBtn.addEventListener('click', () => {
+        if (!cPgW || !cEsW) return;
+        const p = Math.max(0, UI.parseLocaleNumber(cPgW.value, 70));
+        const e = Math.max(0, UI.parseLocaleNumber(cEsW.value, 30));
+        const sum = p + e;
+        if (sum <= 0) {
+          cPgW.value = '70';
+          cEsW.value = '30';
+        } else {
+          const newPg = Math.round((p / sum) * 100);
+          cPgW.value = String(newPg);
+          cEsW.value = String(100 - newPg);
+        }
+        recalculateAllUASRows();
+        UI.toast('Bobot PG & Essay diseimbangkan menjadi 100%.', 'success');
+      });
+    }
 
     if (resetBtn) {
       resetBtn.addEventListener('click', () => {
