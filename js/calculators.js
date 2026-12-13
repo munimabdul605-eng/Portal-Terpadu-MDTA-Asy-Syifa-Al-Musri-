@@ -3532,10 +3532,11 @@
       if (!EXP || typeof EXP.buildOfficialTablePDF !== 'function') {
         throw new Error('Modul ekspor PDF belum termuat.');
       }
-      const list = getScopedRaportList();
+      const list = getVisibleRaportRows();
       if (list.length === 0) {
         throw new Error('Belum ada data nilai raport untuk diekspor ke PDF.');
       }
+      const w = getWeights();
       const sess = getScopeSession(scope) || {};
       const kelasPrint = kelasFilter.value || (scope === 'guru' ? (getAllowedClasses(scope)[0] || '-') : 'Semua Kelas');
       const mapelVal = mapelInput.value.trim() || 'Umum';
@@ -3561,7 +3562,8 @@
           { label: 'Predikat', width: 26, align: 'center' },
         ],
         rows: list.map((row, idx) => {
-          const calc = computeRaportRow(row);
+          const finalScore = computeRowScore(row, w);
+          const pred = getPredicate(finalScore);
           return [
             idx + 1,
             row.nama_santri || '-',
@@ -3569,8 +3571,8 @@
             Number(row.n_harian || 0).toFixed(0),
             Number(row.n_uas || 0).toFixed(0),
             `${Number(row.n_kehadiran || 0).toFixed(0)}%`,
-            calc.nilaiAkhir.toFixed(1),
-            `${calc.pred.code} (${calc.pred.label})`,
+            finalScore.toFixed(1),
+            `${pred.code} (${pred.label})`,
           ];
         }),
       });
@@ -3590,7 +3592,7 @@
 
     if (exportRaportXlsxBtn) {
       exportRaportXlsxBtn.addEventListener('click', () => {
-        const list = getScopedRaportList();
+        const list = getVisibleRaportRows();
         if (list.length === 0) {
           UI.toast('Belum ada data nilai raport untuk diekspor ke Excel.', 'warn');
           return;

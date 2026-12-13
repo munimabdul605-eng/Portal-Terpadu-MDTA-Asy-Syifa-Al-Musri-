@@ -6095,13 +6095,13 @@
 
   function getFilteredRekapGuruRows() {
     const progF = localState.rekapProgramFilter || '';
-    const kelasF = (document.getElementById('rekap-kelas-filter')?.value || '').trim().toLowerCase();
+    const kelasF = (document.getElementById('rekap-kelas-filter')?.value || '').trim();
     const q = (localState.rekapSearchQuery || '').trim().toLowerCase();
     return (localState.rekapGuruRows || [])
       .filter((r) => {
         const rProg = r.kategori_program || resolveClassKategori(r.kelas);
-        if (progF && rProg !== progF) return false;
-        if (kelasF && String(r.kelas || '').trim().toLowerCase() !== kelasF) return false;
+        if (progF && normProgramKey(rProg) !== normProgramKey(progF)) return false;
+        if (kelasF && normKelasKey(r.kelas) !== normKelasKey(kelasF)) return false;
         if (!q) return true;
         return (
           String(r.nama_guru || '').toLowerCase().includes(q) ||
