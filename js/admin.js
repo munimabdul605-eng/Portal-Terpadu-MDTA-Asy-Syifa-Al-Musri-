@@ -6101,7 +6101,14 @@
       .filter((r) => {
         const rProg = r.kategori_program || resolveClassKategori(r.kelas);
         if (progF && normProgramKey(rProg) !== normProgramKey(progF)) return false;
-        if (kelasF && normKelasKey(r.kelas) !== normKelasKey(kelasF)) return false;
+        if (kelasF) {
+          const rawKelas = String(r.kelas || '');
+          const matchSingle = normKelasKey(rawKelas) === normKelasKey(kelasF);
+          const matchMulti =
+            typeof API.parseKelasAmpu === 'function' &&
+            API.parseKelasAmpu(rawKelas).some((k) => normKelasKey(k) === normKelasKey(kelasF));
+          if (!matchSingle && !matchMulti) return false;
+        }
         if (!q) return true;
         return (
           String(r.nama_guru || '').toLowerCase().includes(q) ||
@@ -6643,7 +6650,7 @@
           jenis: 'Raport Akhir',
           nama_santri: r.nama_santri || '-',
           kelas: r.kelas || '-',
-          program: resolveClassKategori(r.kelas || ''),
+          program: r.kategori_program || resolveClassKategori(r.kelas || ''),
           mapel: r.mapel || 'Terpadu',
           periode: r.periode || '-',
           nilai_utama: Number(r.n_akhir || 0).toFixed(2),
@@ -7038,7 +7045,7 @@
       xlsxBtn.addEventListener('click', () => {
         closeRekapExportMenu();
         if (!root.MDTA_EXPORT || typeof root.MDTA_EXPORT.downloadExcelXLSX !== 'function') return;
-        const bulanNama = BULAN_NAMES[Number(bulanSelect?.value || 1) - 1] || 'Bulan';
+        const bulanNama = (CONFIG.MONTH_NAMES || [])[Number(bulanSelect?.value || 1) - 1] || 'Bulan';
         const tahunVal = tahunInput?.value || String(new Date().getFullYear());
         if (localState.rekapMode === 'nilai') {
           const rows = getFilteredRekapNilaiRows();
@@ -7060,7 +7067,7 @@
           return;
         }
         if (localState.rekapMode === 'guru') {
-          const logs = Array.isArray(STATE.rekapGuru) ? STATE.rekapGuru : [];
+          const logs = getFilteredRekapGuruRows();
           if (logs.length === 0) { UI.toast('Belum ada data rekap guru.', 'warn'); return; }
           root.MDTA_EXPORT.downloadExcelXLSX(`Rekap-Guru-${bulanNama}-${tahunVal}.xlsx`, [{
             name: 'Rekap Guru',
@@ -7128,7 +7135,7 @@
     if (shareWaBtn) {
       shareWaBtn.addEventListener('click', () => {
         closeRekapExportMenu();
-        const bulanNama = BULAN_NAMES[Number(bulanSelect?.value || 1) - 1] || 'Bulan';
+        const bulanNama = (CONFIG.MONTH_NAMES || [])[Number(bulanSelect?.value || 1) - 1] || 'Bulan';
         const tahunVal = tahunInput?.value || String(new Date().getFullYear());
         if (localState.rekapMode === 'nilai') {
           const rows = getFilteredRekapNilaiRows();
@@ -7139,8 +7146,11 @@
           return;
         }
         if (localState.rekapMode === 'guru') {
-          const logs = Array.isArray(STATE.rekapGuru) ? STATE.rekapGuru : [];
-          root.MDTA_EXPORT.shareWhatsAppSummary(`*REKAP KEHADIRAN & MATERI GURU*\nPeriode: ${bulanNama} ${tahunVal}\nTotal Sesi Tercatat: ${logs.length}`);
+          const logs = getFilteredRekapGuruRows();
+          const progLabel = localState.rekapProgramFilter ? ` | Program: ${localState.rekapProgramFilter}` : '';
+          const kelasVal = (document.getElementById('rekap-kelas-filter')?.value || '').trim();
+          const kelasLabel = kelasVal ? ` | Kelas: ${kelasVal}` : '';
+          root.MDTA_EXPORT.shareWhatsAppSummary(`*REKAP KEHADIRAN & MATERI GURU*\nPeriode: ${bulanNama} ${tahunVal}${progLabel}${kelasLabel}\nTotal Sesi Tercatat: ${logs.length}`);
           return;
         }
         const rows = typeof getFilteredRekapRows === 'function' ? getFilteredRekapRows() : (STATE.rekap || []);
@@ -7156,9 +7166,11 @@
         const bulanNama = CONFIG.MONTH_NAMES[bulan - 1] || String(bulan);
         const nameInp = document.getElementById('upload-pdf-filename');
         if (nameInp) {
-          nameInp.value = localState.rekapMode === 'guru'
-            ? `Rekap-Kehadiran-Guru-MDTA-${bulanNama}-${tahun}.pdf`
-            : `Rekap-Presensi-MDTA-${bulanNama}-${tahun}.pdf`;
+          nameInp.value = localState.rekapMode === 'nilai'
+            ? `Rekap-Nilai-MDTA-${UI.todayISO()}.pdf`
+            : localState.rekapMode === 'guru'
+              ? `Rekap-Kehadiran-Guru-MDTA-${bulanNama}-${tahun}.pdf`
+              : `Rekap-Presensi-MDTA-${bulanNama}-${tahun}.pdf`;
         }
         if (fileInput) fileInput.value = '';
         UI.openModal('modal-upload-pdf');
@@ -7194,6 +7206,28 @@
               reader.onerror = () => reject(new Error('Gagal membaca berkas PDF.'));
               reader.readAsDataURL(f);
             });
+          } else if (localState.rekapMode === 'nilai') {
+            const rows = getFilteredRekapNilaiRows();
+            if (rows.length === 0) {
+              UI.toast('Tidak ada data nilai untuk diunggah ke Drive.', 'warn');
+              return;
+            }
+            const pdfRes = root.MDTA_EXPORT.buildOfficialTablePDF({
+              filename,
+              title: 'REKAP NILAI UAS & RAPORT TERPADU',
+              metaLines: [`Total Data: ${rows.length} entri | Dicetak: ${UI.formatDateShort(UI.todayISO())}`],
+              columns: [
+                { label: 'No', width: 10, align: 'center' },
+                { label: 'Nama Santri', width: 44, align: 'left' },
+                { label: 'Kelas', width: 26, align: 'left' },
+                { label: 'Jenis', width: 24, align: 'center' },
+                { label: 'Mapel', width: 30, align: 'left' },
+                { label: 'Skor', width: 20, align: 'center' },
+                { label: 'Predikat', width: 32, align: 'center' },
+              ],
+              rows: rows.map((r, i) => [i + 1, r.nama_santri, r.kelas, r.jenis, r.mapel, r.nilai_utama, r.predikat]),
+            });
+            base64Content = pdfRes.base64 || (pdfRes.doc ? pdfRes.doc.output('datauristring').split(',')[1] : '');
           } else if (localState.rekapMode === 'guru') {
             if (getFilteredRekapGuruRows().length === 0) {
               UI.toast('Belum ada data rekap guru untuk dibuat menjadi PDF.', 'warn');
@@ -7214,9 +7248,11 @@
 
         UI.setButtonLoading(submitUploadBtn, true, 'Mengunggah ke Drive...');
         try {
-          const docJudul = localState.rekapMode === 'guru'
-            ? `Rekap Kehadiran Guru ${bulanNama} ${tahun}`
-            : `${getProgramDocumentTitle(localState.rekapProgramFilter)} ${bulanNama} ${tahun}`;
+          const docJudul = localState.rekapMode === 'nilai'
+            ? `Rekap Nilai UAS & Raport ${tahun}`
+            : localState.rekapMode === 'guru'
+              ? `Rekap Kehadiran Guru ${bulanNama} ${tahun}`
+              : `${getProgramDocumentTitle(localState.rekapProgramFilter)} ${bulanNama} ${tahun}`;
           const res = await API.uploadDokumenDrive({
             filename,
             mimeType: 'application/pdf',
