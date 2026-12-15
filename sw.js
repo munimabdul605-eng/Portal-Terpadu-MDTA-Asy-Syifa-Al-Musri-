@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'mdta-static-v20261215-04';
+const CACHE_NAME = 'mdta-static-v20261215-05';
 const PRECACHE_URLS = [
   './',
   './index.html',

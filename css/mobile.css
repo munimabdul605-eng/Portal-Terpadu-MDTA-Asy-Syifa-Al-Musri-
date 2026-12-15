@@ -339,3 +339,24 @@ html.dark #mobile-bottom-dock .mobile-dock-btn.active {
   object-fit: contain;
   background: transparent;
 }
+
+/* Anti-Slop Mobile Polish: 44px touch targets & zero horizontal body overflow */
+html,
+body {
+  overflow-x: clip;
+}
+
+.btn,
+.input-control,
+.select-control,
+.cselect-trigger,
+.filter-chip {
+  min-height: 44px;
+}
+
+.table-responsive,
+.table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
