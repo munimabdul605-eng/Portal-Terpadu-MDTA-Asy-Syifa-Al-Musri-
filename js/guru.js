@@ -313,6 +313,12 @@
       absenSel.hidden = isSingleAbsen;
       absenSel.required = !isSingleAbsen;
       if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(absenSel);
+      const cselectWrap = absenSel.closest ? absenSel.closest('.cselect-wrap') : null;
+      if (cselectWrap) cselectWrap.hidden = isSingleAbsen;
+      const nextSib = absenSel.nextElementSibling;
+      if (nextSib && (nextSib.classList.contains('cselect-trigger') || nextSib.classList.contains('cselect-wrap'))) {
+        nextSib.hidden = isSingleAbsen;
+      }
       if (absenStaticBadge) {
         absenStaticBadge.hidden = !isSingleAbsen;
         if (isSingleAbsen) UI.refreshIcons(absenStaticBadge);
@@ -2656,6 +2662,8 @@ function init(session) {
 
     tabController = UI.initSlidingTabs(tablist, (tabName) => {
       activeGuruTab = String(tabName || 'presensi');
+      const berandaSection = document.getElementById('guru-beranda-section');
+      if (berandaSection) berandaSection.hidden = activeGuruTab !== 'presensi';
       if (tabName !== 'presensi') {
         stopQRScanner();
         closeManualPresensiModal();
@@ -2681,6 +2689,8 @@ function init(session) {
   } else if (tabController) {
     tabController.selectByName('presensi', false);
   }
+  const berandaInitEl = document.getElementById('guru-beranda-section');
+  if (berandaInitEl) berandaInitEl.hidden = activeGuruTab !== 'presensi';
 
   syncGuruNotifButton();
   loadGuruBootstrapSWR(false);

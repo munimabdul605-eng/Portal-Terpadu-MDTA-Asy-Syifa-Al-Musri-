@@ -2403,6 +2403,7 @@
       setengah_benar: parseLocaleNumber(pick(raw, ['setengah_benar'], 0), 0),
       nilai_uas: parseLocaleNumber(pick(raw, ['nilai_uas'], 0), 0),
       id_guru: String(pick(raw, ['id_guru'], '')),
+      nama_guru: String(pick(raw, ['nama_guru', 'guru', 'pemeriksa'], '')).trim(),
       updated_at: formatSheetDate(pick(raw, ['updated_at'], '')),
     };
   }
@@ -2484,6 +2485,8 @@
       n_akhir: resolved.n_akhir,
       grade: resolved.grade,
       keterangan: resolved.keterangan,
+      id_guru: String(pick(raw, ['id_guru'], '')).trim(),
+      nama_guru: String(pick(raw, ['nama_guru', 'guru', 'pemeriksa'], '')).trim(),
       updated_at: formatSheetDate(pick(raw, ['updated_at'], '')),
     };
   }

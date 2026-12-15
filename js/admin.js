@@ -6647,6 +6647,24 @@
     return s;
   }
 
+  function resolveGuruPenilaiName(row) {
+    if (!row) return '-';
+    const direct = String(row.nama_guru || row.guru || row.pemeriksa || '').trim();
+    if (direct) return direct;
+    const idGuru = String(row.id_guru || '').trim();
+    if (idGuru && Array.isArray(STATE.users)) {
+      const matched = STATE.users.find((u) => String(u.id_user || '') === idGuru || String(u.username || '') === idGuru);
+      if (matched && (matched.nama_lengkap || matched.username)) {
+        return String(matched.nama_lengkap || matched.username).trim();
+      }
+    }
+    const gurus = typeof getGurusForClass === 'function' ? getGurusForClass(row.kelas || '') : [];
+    if (Array.isArray(gurus) && gurus.length > 0) {
+      return gurus.map((g) => g.nama_lengkap || g.username).filter(Boolean).join(', ');
+    }
+    return '-';
+  }
+
   function normMapelKey(val) {
     return String(val || '')
       .toLowerCase()
@@ -6760,6 +6778,7 @@
           periode: u.periode || '-',
           nilai_utama: Number(u.nilai_uas || 0).toFixed(1),
           predikat: predLabel,
+          guru_penilai: resolveGuruPenilaiName(u),
           rincian: `PG ${u.pg_benar ?? 0} | Essay ${u.essay_benar ?? 0}`,
         });
       });
@@ -6775,6 +6794,7 @@
           periode: r.periode || '-',
           nilai_utama: Number(r.n_akhir || 0).toFixed(2),
           predikat: `${r.grade || '-'} (${r.keterangan || '-'})`,
+          guru_penilai: resolveGuruPenilaiName(r),
           rincian: `H: ${r.n_harian ?? 0} | U: ${r.n_uas ?? 0} | K: ${r.n_kehadiran ?? 0}%`,
         });
       });
@@ -6851,6 +6871,7 @@
                 <th>Rincian</th>
                 <th>Skor Akhir</th>
                 <th>Predikat</th>
+                <th>Guru Pemeriksa</th>
               </tr>
             </thead>
             <tbody>
@@ -6865,6 +6886,7 @@
                   <td class="mono-num" style="font-size:0.78rem;">${UI.esc(r.rincian)}</td>
                   <td class="mono-num"><strong>${UI.esc(r.nilai_utama)}</strong></td>
                   <td>${UI.esc(r.predikat)}</td>
+                  <td>${UI.esc(r.guru_penilai || '-')}</td>
                 </tr>
               `).join('')}
             </tbody>
@@ -7160,8 +7182,8 @@
           if (rows.length === 0) { UI.toast('Tidak ada data nilai untuk diekspor.', 'warn'); return; }
           root.MDTA_EXPORT.downloadCSV(
             `Rekap-Nilai-MDTA-${UI.todayISO()}.csv`,
-            ['No', 'Nama Santri', 'Kelas', 'Program', 'Jenis', 'Mapel', 'Periode', 'Rincian', 'Skor Akhir', 'Predikat'],
-            rows.map((r, i) => [i + 1, r.nama_santri, r.kelas, r.program, r.jenis, r.mapel, r.periode, r.rincian, r.nilai_utama, r.predikat])
+            ['No', 'Nama Santri', 'Kelas', 'Program', 'Jenis', 'Mapel', 'Periode', 'Rincian', 'Skor Akhir', 'Predikat', 'Guru Pemeriksa'],
+            rows.map((r, i) => [i + 1, r.nama_santri, r.kelas, r.program, r.jenis, r.mapel, r.periode, r.rincian, r.nilai_utama, r.predikat, r.guru_penilai || '-'])
           );
         } else exportRekapCSV();
       });
@@ -7182,11 +7204,11 @@
             if (!byKelas.has(k)) byKelas.set(k, []);
             byKelas.get(k).push(r);
           });
-          const headers = ['No', 'Nama Santri', 'Kelas', 'Program', 'Jenis', 'Mapel', 'Periode', 'Rincian', 'Skor Akhir', 'Predikat'];
+          const headers = ['No', 'Nama Santri', 'Kelas', 'Program', 'Jenis', 'Mapel', 'Periode', 'Rincian', 'Skor Akhir', 'Predikat', 'Guru Pemeriksa'];
           const sheets = Array.from(byKelas.entries()).map(([k, list]) => ({
             name: k,
             headers,
-            rows: list.map((r, i) => [i + 1, r.nama_santri, r.kelas, r.program, r.jenis, r.mapel, r.periode, r.rincian, r.nilai_utama, r.predikat]),
+            rows: list.map((r, i) => [i + 1, r.nama_santri, r.kelas, r.program, r.jenis, r.mapel, r.periode, r.rincian, r.nilai_utama, r.predikat, r.guru_penilai || '-']),
           }));
           root.MDTA_EXPORT.downloadExcelXLSX(`Rekap-Nilai-MDTA-${UI.todayISO()}.xlsx`, sheets);
           UI.toast('Excel Rekap Nilai berhasil diunduh.', 'success');
@@ -7241,14 +7263,15 @@
             ],
             columns: [
               { label: 'No', width: 10, align: 'center' },
-              { label: 'Nama Santri', width: 44, align: 'left' },
-              { label: 'Kelas', width: 26, align: 'left' },
-              { label: 'Jenis', width: 24, align: 'center' },
-              { label: 'Mapel', width: 30, align: 'left' },
-              { label: 'Skor', width: 20, align: 'center' },
-              { label: 'Predikat', width: 32, align: 'center' },
+              { label: 'Nama Santri', width: 38, align: 'left' },
+              { label: 'Kelas', width: 22, align: 'left' },
+              { label: 'Jenis', width: 20, align: 'center' },
+              { label: 'Mapel', width: 24, align: 'left' },
+              { label: 'Skor', width: 16, align: 'center' },
+              { label: 'Predikat', width: 26, align: 'center' },
+              { label: 'Guru Pemeriksa', width: 30, align: 'left' },
             ],
-            rows: rows.map((r, i) => [i + 1, r.nama_santri, r.kelas, r.jenis, r.mapel, r.nilai_utama, r.predikat]),
+            rows: rows.map((r, i) => [i + 1, r.nama_santri, r.kelas, r.jenis, r.mapel, r.nilai_utama, r.predikat, r.guru_penilai || '-']),
           });
           pdfRes.download();
         } else printRekapPDF();
@@ -7365,14 +7388,15 @@
               ],
               columns: [
                 { label: 'No', width: 10, align: 'center' },
-                { label: 'Nama Santri', width: 44, align: 'left' },
-                { label: 'Kelas', width: 26, align: 'left' },
-                { label: 'Jenis', width: 24, align: 'center' },
-                { label: 'Mapel', width: 30, align: 'left' },
-                { label: 'Skor', width: 20, align: 'center' },
-                { label: 'Predikat', width: 32, align: 'center' },
+                { label: 'Nama Santri', width: 38, align: 'left' },
+                { label: 'Kelas', width: 22, align: 'left' },
+                { label: 'Jenis', width: 20, align: 'center' },
+                { label: 'Mapel', width: 24, align: 'left' },
+                { label: 'Skor', width: 16, align: 'center' },
+                { label: 'Predikat', width: 26, align: 'center' },
+                { label: 'Guru Pemeriksa', width: 30, align: 'left' },
               ],
-              rows: rows.map((r, i) => [i + 1, r.nama_santri, r.kelas, r.jenis, r.mapel, r.nilai_utama, r.predikat]),
+              rows: rows.map((r, i) => [i + 1, r.nama_santri, r.kelas, r.jenis, r.mapel, r.nilai_utama, r.predikat, r.guru_penilai || '-']),
             });
             base64Content = pdfRes.base64 || (pdfRes.doc ? pdfRes.doc.output('datauristring').split(',')[1] : '');
           } else if (localState.rekapMode === 'guru') {

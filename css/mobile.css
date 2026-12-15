@@ -273,10 +273,20 @@ html.dark #mobile-bottom-dock .mobile-dock-btn.active {
 }
 
 /* Grid Kartu Fitur 2-Kolom di Mobile */
+#guru-beranda-section {
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+#guru-beranda-section .status-pill-bar,
+#guru-beranda-section .home-features-section {
+  margin-bottom: 4px;
+}
+
 .home-feature-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
 }
 
 /* Segmented Tab 1 Baris Ketat di Mobile (390px) */
