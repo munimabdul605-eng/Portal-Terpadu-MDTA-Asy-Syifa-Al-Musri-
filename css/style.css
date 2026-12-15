@@ -8756,3 +8756,40 @@ html.dark .input-error-hard {
 html.dark .uas-row-inline-error {
   color: #FCA5A5;
 }
+
+
+/* 8. Logo Transparan Penuh & Utuh (Splash, Header, Drawer, Login) */
+.app-splash-logo {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  overflow: visible !important;
+}
+
+.app-splash-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: transparent;
+}
+
+.header-logo-frame,
+.drawer-header .header-logo-frame,
+#view-login .header-logo-frame {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  box-shadow: none !important;
+}
+
+.header-logo-frame img,
+.drawer-header img,
+#view-login img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: transparent;
+}

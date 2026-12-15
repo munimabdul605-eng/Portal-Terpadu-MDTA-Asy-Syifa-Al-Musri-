@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'mdta-static-v20261215-03';
+const CACHE_NAME = 'mdta-static-v20261215-04';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -20,6 +20,8 @@ const PRECACHE_URLS = [
   './js/motion-effects.js',
   './js/auth.js',
   './assets/logo-mdta-asy-syifa.png',
+  './assets/icon-192.png',
+  './assets/icon-512.png',
   './libs/lucide.min.js',
   './libs/qrcode.min.js',
   './libs/html5-qrcode.min.js',

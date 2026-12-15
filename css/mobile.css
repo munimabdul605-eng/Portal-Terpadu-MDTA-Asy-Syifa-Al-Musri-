@@ -319,3 +319,23 @@ html.dark #mobile-bottom-dock .mobile-dock-btn.active {
   font-size: 11px;
   padding: 1px 6px;
 }
+
+
+/* Logo Transparan & Utuh di Mobile */
+.header-logo-frame,
+.app-splash-logo {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  box-shadow: none !important;
+}
+
+.header-logo-frame img,
+.app-splash-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: transparent;
+}
