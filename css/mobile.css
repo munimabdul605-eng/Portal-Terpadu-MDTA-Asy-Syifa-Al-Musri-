@@ -429,5 +429,45 @@ html.dark .modal-backdrop .modal-footer {
 }
 
 .app-main {
-  padding-bottom: 104px !important;
+  padding-bottom: 108px !important;
+}
+
+/* 1. Zero Nested Cards & Compact Subtitles on Mobile */
+.surface-card .sub-surface {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border-subtle, rgba(15, 23, 42, 0.08));
+  border-radius: 0;
+  box-shadow: none;
+  padding: 10px 0;
+}
+
+.surface-card .sub-surface:last-child {
+  border-bottom: none;
+  padding-bottom: 2px;
+}
+
+html.dark .surface-card .sub-surface {
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+/* 2. Compact 2-Column Filter Grids */
+.form-grid-2,
+.calc-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* 3. Compact Native List Items for Tables & Anti-Auto-Zoom Inputs */
+.mobile-cards-table tbody tr {
+  padding: 10px 12px;
+  border-radius: 14px;
+  gap: 6px;
+}
+
+.input-control,
+.select-control,
+.textarea-control {
+  font-size: 15px;
 }
