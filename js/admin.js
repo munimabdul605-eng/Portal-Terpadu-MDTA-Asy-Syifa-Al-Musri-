@@ -3344,29 +3344,100 @@
     const adminPresensiDriveBtn = document.getElementById('btn-admin-presensi-drive');
     const adminBackupAllBtn = document.getElementById('btn-admin-backup-all-data');
 
+    function getActiveBerandaFilters() {
+      const kelasSel = document.getElementById('kepsek-filter-kelas');
+      const kelasVal = (kelasSel && kelasSel.value) ? String(kelasSel.value).trim() : '';
+      const progLabel = (localState.kepsekProgramFilter || '').trim();
+      return {
+        progLabel,
+        progKey: normProgramKey(progLabel),
+        kelasVal,
+        kelasKey: normKelasKey(kelasVal),
+      };
+    }
+
+    function getFilteredBerandaPresensiRows() {
+      const list = Array.isArray(localState.riwayatHarian) ? localState.riwayatHarian : [];
+      const { progKey, kelasKey } = getActiveBerandaFilters();
+      return list.filter((r) => {
+        if (kelasKey) {
+          const rawKelas = String((r && r.kelas) || '');
+          const matchSingle = normKelasKey(rawKelas) === kelasKey;
+          const matchMulti = typeof API.parseKelasAmpu === 'function' &&
+            API.parseKelasAmpu(rawKelas).some((k) => normKelasKey(k) === kelasKey);
+          if (!matchSingle && !matchMulti) return false;
+        }
+        if (progKey) {
+          const rProg = (r && r.kategori_program) || resolveClassKategori(r && r.kelas);
+          if (normProgramKey(rProg) !== progKey) return false;
+        }
+        return true;
+      });
+    }
+
+    function getFilteredBerandaNilaiCards() {
+      const pool = (
+        (Array.isArray(localState.rekapNilaiCards) && localState.rekapNilaiCards.length
+          ? localState.rekapNilaiCards
+          : localState.nilaiCardsToday) || []
+      );
+      const { progKey, kelasKey } = getActiveBerandaFilters();
+      return pool.filter((c) => {
+        if (kelasKey && normKelasKey(c && c.kelas) !== kelasKey) return false;
+        if (progKey) {
+          const cProg = (c && c.kategori_program) || resolveClassKategori(c && c.kelas);
+          if (normProgramKey(cProg) !== progKey) return false;
+        }
+        return true;
+      });
+    }
+
+    function getFilteredBerandaGuruRows() {
+      const logs = Array.isArray(STATE.absensiGuruToday) ? STATE.absensiGuruToday : [];
+      const guruList = (STATE.users || []).filter((u) => String(u.role || '').toLowerCase() !== 'admin');
+      const { progKey, kelasKey } = getActiveBerandaFilters();
+      return guruList
+        .filter((g) => {
+          const ampu = typeof API.parseKelasAmpu === 'function'
+            ? API.parseKelasAmpu(g.kelas_ampu)
+            : (Array.isArray(g.kelas_ampu) ? g.kelas_ampu : []);
+          if (kelasKey && !ampu.some((k) => normKelasKey(k) === kelasKey)) return false;
+          if (progKey && !ampu.some((k) => normProgramKey(resolveClassKategori(k)) === progKey)) return false;
+          return true;
+        })
+        .map((g) => {
+          const matched = logs.find((l) =>
+            String(l.id_guru || '') === String(g.id_user || '') ||
+            String(l.nama_guru || '').toLowerCase() === String(g.nama_lengkap || '').toLowerCase()
+          );
+          return {
+            guru: g,
+            kelasAmpu: (Array.isArray(g.kelas_ampu) ? g.kelas_ampu.join(', ') : g.kelas_ampu) || '-',
+            status: matched ? (matched.status || 'Hadir') : 'Belum Absen',
+            materi: matched ? (matched.materi_diajarkan || '-') : '-',
+            jam: matched ? (matched.waktu_masuk || '-') : '-',
+          };
+        });
+    }
+
     function buildAdminPresensiTodayPdf() {
       const EXP = root.MDTA_EXPORT;
       if (!EXP || typeof EXP.buildOfficialTablePDF !== 'function') {
         throw new Error('Modul ekspor PDF belum termuat.');
       }
-      const list = Array.isArray(localState.riwayatHarian) ? localState.riwayatHarian : [];
-      if (list.length === 0) {
-        throw new Error('Belum ada data presensi hari ini untuk diekspor ke PDF.');
-      }
-      const kelasSel = document.getElementById('kepsek-filter-kelas');
-      const targetKelas = (kelasSel && kelasSel.value) || 'Semua Kelas';
+      const filtered = getFilteredBerandaPresensiRows();
+      const { progLabel, kelasVal } = getActiveBerandaFilters();
+      const targetKelas = kelasVal || 'Semua Kelas';
+      const targetProg = progLabel || 'Semua Program';
       const targetTanggal = localState.activeDateWib || UI.todayISO();
-      const filtered = targetKelas && targetKelas !== 'Semua Kelas'
-        ? list.filter((r) => String(r.kelas || '').trim().toLowerCase() === targetKelas.toLowerCase())
-        : list;
       if (filtered.length === 0) {
-        throw new Error(`Belum ada data presensi hari ini untuk ${targetKelas}.`);
+        throw new Error(`Belum ada data presensi hari ini untuk ${targetProg} · ${targetKelas}.`);
       }
       return EXP.buildOfficialTablePDF({
         filename: `Laporan-Presensi-Harian-${targetTanggal}.pdf`,
         title: 'LAPORAN PRESENSI SANTRI HARIAN',
         metaLines: [
-          `Tanggal: ${UI.formatDateShort(targetTanggal)} | Filter Kelas: ${targetKelas}`,
+          `Tanggal: ${UI.formatDateShort(targetTanggal)} | Program: ${targetProg} | Kelas: ${targetKelas}`,
           `Total Tercatat: ${filtered.length} santri`,
         ],
         guruName: 'Guru Piket / Pengampu',
@@ -3425,8 +3496,8 @@
     const adminPresensiWaBtn = document.getElementById('btn-admin-presensi-wa');
     if (adminPresensiXlsxBtn) {
       adminPresensiXlsxBtn.addEventListener('click', () => {
-        const list = Array.isArray(localState.riwayatHarian) ? localState.riwayatHarian : [];
-        if (list.length === 0) { UI.toast('Belum ada data presensi hari ini.', 'warn'); return; }
+        const list = getFilteredBerandaPresensiRows();
+        if (list.length === 0) { UI.toast('Belum ada data presensi hari ini sesuai filter aktif.', 'warn'); return; }
         const targetTanggal = localState.activeDateWib || UI.todayISO();
         root.MDTA_EXPORT.downloadExcelXLSX(`Laporan-Presensi-Harian-${targetTanggal}.xlsx`, [{
           name: 'Presensi Harian',
@@ -3439,13 +3510,15 @@
     if (adminPresensiPrintBtn) adminPresensiPrintBtn.addEventListener('click', () => window.print());
     if (adminPresensiWaBtn) {
       adminPresensiWaBtn.addEventListener('click', () => {
-        const list = Array.isArray(localState.riwayatHarian) ? localState.riwayatHarian : [];
-        if (list.length === 0) { UI.toast('Belum ada data presensi hari ini.', 'warn'); return; }
+        const list = getFilteredBerandaPresensiRows();
+        if (list.length === 0) { UI.toast('Belum ada data presensi hari ini sesuai filter aktif.', 'warn'); return; }
+        const { progLabel, kelasVal } = getActiveBerandaFilters();
         const c = { Hadir: 0, Sakit: 0, Izin: 0, Alpa: 0 };
         list.forEach((r) => { const s = r.status || 'Hadir'; c[s] = (c[s] || 0) + 1; });
         root.MDTA_EXPORT.shareWhatsAppSummary([
           `*LAPORAN PRESENSI HARIAN MDTA*`,
           `Tanggal: ${UI.formatDateShort(localState.activeDateWib || UI.todayISO())}`,
+          `Filter: ${progLabel || 'Semua Program'} · ${kelasVal || 'Semua Kelas'}`,
           `Total Tercatat: ${list.length} santri`,
           `Hadir: ${c.Hadir} | Sakit: ${c.Sakit} | Izin: ${c.Izin} | Alpa: ${c.Alpa}`,
         ].join('\n'));
@@ -3454,20 +3527,20 @@
 
     // Toolbar Nilai Masuk Admin
     function getActiveNilaiCardsForExport() {
-      return (
-        (Array.isArray(localState.rekapNilaiCards) && localState.rekapNilaiCards.length
-          ? localState.rekapNilaiCards
-          : localState.nilaiCardsToday) || []
-      );
+      return getFilteredBerandaNilaiCards();
     }
     function buildAdminNilaiSummaryPdf() {
       const cards = getActiveNilaiCardsForExport();
-      if (cards.length === 0) throw new Error('Belum ada kiriman nilai masuk untuk diekspor.');
+      if (cards.length === 0) throw new Error('Belum ada kiriman nilai masuk sesuai filter aktif.');
       const targetTanggal = localState.activeDateWib || UI.todayISO();
+      const { progLabel, kelasVal } = getActiveBerandaFilters();
       return root.MDTA_EXPORT.buildOfficialTablePDF({
         filename: `Laporan-Nilai-Masuk-${targetTanggal}.pdf`,
         title: 'LAPORAN NILAI MASUK (UAS & RAPORT)',
-        metaLines: [`Tanggal: ${UI.formatDateShort(targetTanggal)} | Total Paket Nilai: ${cards.length}`],
+        metaLines: [
+          `Tanggal: ${UI.formatDateShort(targetTanggal)} | Program: ${progLabel || 'Semua Program'} | Kelas: ${kelasVal || 'Semua Kelas'}`,
+          `Total Paket Nilai: ${cards.length}`,
+        ],
         columns: [
           { label: 'No', width: 10, align: 'center' },
           { label: 'Jenis Nilai', width: 26, align: 'left' },
@@ -3520,33 +3593,38 @@
     });
     if (adminNilaiWaBtn) adminNilaiWaBtn.addEventListener('click', () => {
       const cards = getActiveNilaiCardsForExport();
-      if (cards.length === 0) { UI.toast('Belum ada kiriman nilai masuk.', 'warn'); return; }
-      const lines = [`*RINGKASAN NILAI MASUK MDTA*`, `Total Paket: ${cards.length}`, ``];
+      if (cards.length === 0) { UI.toast('Belum ada kiriman nilai masuk sesuai filter aktif.', 'warn'); return; }
+      const { progLabel, kelasVal } = getActiveBerandaFilters();
+      const lines = [
+        `*RINGKASAN NILAI MASUK MDTA*`,
+        `Filter: ${progLabel || 'Semua Program'} · ${kelasVal || 'Semua Kelas'} | Total Paket: ${cards.length}`,
+        ``,
+      ];
       cards.slice(0, 15).forEach((c, i) => lines.push(`${i + 1}. ${c.kelas} · ${c.mapel || 'Umum'} (${c.jenis_nilai}) - Rata2: *${Number(c.rata_rata || 0).toFixed(2)}*`));
       root.MDTA_EXPORT.shareWhatsAppSummary(lines.join('\n'));
     });
 
     // Toolbar Monitoring Guru Admin
     function buildAdminGuruMonitoringPdf() {
-      const logs = Array.isArray(STATE.absensiGuruToday) ? STATE.absensiGuruToday : [];
-      const guruList = (STATE.users || []).filter((u) => String(u.role || '').toLowerCase() !== 'admin');
-      if (guruList.length === 0 && logs.length === 0) throw new Error('Belum ada data monitoring guru.');
+      const filteredGurus = getFilteredBerandaGuruRows();
+      if (filteredGurus.length === 0) throw new Error('Belum ada data monitoring guru sesuai filter aktif.');
       const targetTanggal = localState.activeDateWib || UI.todayISO();
-      const rows = guruList.map((g, i) => {
-        const matched = logs.find((l) => String(l.id_guru || '') === String(g.id_user || '') || String(l.nama_guru || '').toLowerCase() === String(g.nama_lengkap || '').toLowerCase());
-        return [
-          i + 1,
-          g.nama_lengkap || g.username || '-',
-          (Array.isArray(g.kelas_ampu) ? g.kelas_ampu.join(', ') : g.kelas_ampu) || '-',
-          matched ? (matched.status || 'Hadir') : 'Belum Absen',
-          matched ? (matched.materi_diajarkan || '-') : '-',
-          matched ? (matched.waktu_masuk || '-') : '-',
-        ];
-      });
+      const { progLabel, kelasVal } = getActiveBerandaFilters();
+      const rows = filteredGurus.map((item, i) => [
+        i + 1,
+        item.guru.nama_lengkap || item.guru.username || '-',
+        item.kelasAmpu,
+        item.status,
+        item.materi,
+        item.jam,
+      ]);
       return root.MDTA_EXPORT.buildOfficialTablePDF({
         filename: `Monitoring-Guru-${targetTanggal}.pdf`,
         title: 'LAPORAN MONITORING KEHADIRAN & MATERI GURU',
-        metaLines: [`Tanggal: ${UI.formatDateShort(targetTanggal)} | Jumlah Guru: ${guruList.length}`],
+        metaLines: [
+          `Tanggal: ${UI.formatDateShort(targetTanggal)} | Program: ${progLabel || 'Semua Program'} | Kelas: ${kelasVal || 'Semua Kelas'}`,
+          `Jumlah Guru: ${filteredGurus.length}`,
+        ],
         columns: [
           { label: 'No', width: 10, align: 'center' },
           { label: 'Nama Guru', width: 42, align: 'left' },
@@ -3568,16 +3646,14 @@
       catch (err) { UI.toast(err.message, 'warn'); }
     });
     if (adminGuruXlsxBtn) adminGuruXlsxBtn.addEventListener('click', () => {
-      const logs = Array.isArray(STATE.absensiGuruToday) ? STATE.absensiGuruToday : [];
-      const guruList = (STATE.users || []).filter((u) => String(u.role || '').toLowerCase() !== 'admin');
-      if (guruList.length === 0) { UI.toast('Belum ada data guru.', 'warn'); return; }
+      const filteredGurus = getFilteredBerandaGuruRows();
+      if (filteredGurus.length === 0) { UI.toast('Belum ada data guru sesuai filter aktif.', 'warn'); return; }
       root.MDTA_EXPORT.downloadExcelXLSX(`Monitoring-Guru-${UI.todayISO()}.xlsx`, [{
         name: 'Monitoring Guru',
         headers: ['No', 'Nama Guru', 'Kelas Ampu', 'Status', 'Materi Diajarkan', 'Jam'],
-        rows: guruList.map((g, i) => {
-          const m = logs.find((l) => String(l.id_guru || '') === String(g.id_user || '') || String(l.nama_guru || '').toLowerCase() === String(g.nama_lengkap || '').toLowerCase());
-          return [i + 1, g.nama_lengkap || g.username || '-', (Array.isArray(g.kelas_ampu) ? g.kelas_ampu.join(', ') : g.kelas_ampu) || '-', m ? (m.status || 'Hadir') : 'Belum Absen', m ? (m.materi_diajarkan || '-') : '-', m ? (m.waktu_masuk || '-') : '-'];
-        }),
+        rows: filteredGurus.map((item, i) => [
+          i + 1, item.guru.nama_lengkap || item.guru.username || '-', item.kelasAmpu, item.status, item.materi, item.jam,
+        ]),
       }]);
       UI.toast('Excel Monitoring Guru berhasil diunduh.', 'success');
     });
@@ -3592,13 +3668,14 @@
       finally { UI.setButtonLoading(adminGuruDriveBtn, false); }
     });
     if (adminGuruWaBtn) adminGuruWaBtn.addEventListener('click', () => {
-      const logs = Array.isArray(STATE.absensiGuruToday) ? STATE.absensiGuruToday : [];
-      const guruList = (STATE.users || []).filter((u) => String(u.role || '').toLowerCase() !== 'admin');
-      const hadirCount = guruList.filter((g) => logs.some((l) => String(l.id_guru || '') === String(g.id_user || '') || String(l.nama_guru || '').toLowerCase() === String(g.nama_lengkap || '').toLowerCase())).length;
+      const filteredGurus = getFilteredBerandaGuruRows();
+      const { progLabel, kelasVal } = getActiveBerandaFilters();
+      const hadirCount = filteredGurus.filter((item) => item.status !== 'Belum Absen').length;
       root.MDTA_EXPORT.shareWhatsAppSummary([
         `*MONITORING GURU MDTA*`,
         `Tanggal: ${UI.formatDateShort(UI.todayISO())}`,
-        `Guru Sudah Absen: ${hadirCount}/${guruList.length}`,
+        `Filter: ${progLabel || 'Semua Program'} · ${kelasVal || 'Semua Kelas'}`,
+        `Guru Sudah Absen: ${hadirCount}/${filteredGurus.length}`,
       ].join('\n'));
     });
 
@@ -7183,8 +7260,17 @@
         if (localState.rekapMode === 'nilai') {
           const rows = getFilteredRekapNilaiRows();
           if (rows.length === 0) { UI.toast('Tidak ada data nilai untuk dibagikan.', 'warn'); return; }
-          const lines = [`*REKAP NILAI & RAPORT MDTA*`, `Total: ${rows.length} entri`, ``];
-          rows.slice(0, 15).forEach((r, i) => lines.push(`${i + 1}. ${r.nama_santri} (${r.kelas}) - ${r.jenis}: *${r.nilai_utama}*`));
+          const progLabel = localState.rekapProgramFilter || 'Semua Program';
+          const kVal = (document.getElementById('rekap-kelas-filter')?.value || '').trim() || 'Semua Kelas';
+          const mVal = (document.getElementById('rekap-nilai-mapel')?.value || '').trim() || 'Semua Mapel';
+          const sVal = (document.getElementById('rekap-nilai-semester-filter')?.value || '').trim() || 'Semua Semester';
+          const lines = [
+            `*REKAP NILAI & RAPORT MDTA*`,
+            `Filter: ${progLabel} · ${kVal} · ${mVal} · ${sVal} (${tahunVal})`,
+            `Total: ${rows.length} entri`,
+            ``,
+          ];
+          rows.slice(0, 15).forEach((r, i) => lines.push(`${i + 1}. ${r.nama_santri} (${r.kelas}) - ${r.mapel} [${r.jenis}]: *${r.nilai_utama}*`));
           root.MDTA_EXPORT.shareWhatsAppSummary(lines.join('\n'));
           return;
         }

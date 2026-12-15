@@ -3719,7 +3719,7 @@
         const rankMap = computeRankMap(list, w);
         const kelasPrint = kelasFilter.value || (scope === 'guru' ? (getAllowedClasses(scope)[0] || '-') : 'Semua_Kelas');
         const mapelVal = mapelInput.value.trim() || 'Umum';
-        const headers = ['No', 'Nama Santri', 'Kelas', 'Harian', 'Sikap', 'Praktek', 'UAS', 'Kehadiran (%)', 'Nilai Akhir', 'Peringkat', 'Predikat', 'Catatan'];
+        const headers = ['No', 'Nama Santri', 'Kelas', 'Mapel', 'Harian', 'Sikap', 'Praktek', 'UAS', 'Kehadiran (%)', 'Nilai Akhir', 'Peringkat', 'Predikat', 'Catatan'];
         const rows = list.map((r, i) => {
           const finalScore = computeRowScore(r, w);
           const pred = getPredicate(finalScore);
@@ -3727,6 +3727,7 @@
             i + 1,
             r.nama_santri,
             r.kelas || '-',
+            r.mapel || mapelVal,
             Number(r.n_harian) || 0,
             Number(r.n_sikap) || 0,
             Number(r.n_praktek) || 0,

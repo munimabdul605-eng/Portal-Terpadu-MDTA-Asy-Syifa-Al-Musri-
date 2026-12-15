@@ -1342,9 +1342,22 @@ function bindPresensiManualEvents() {
     el.hidden = false;
   }
 
+  function getFilteredGuruPresensiToday() {
+    const raw = getCombinedTodayPresensi();
+    const filterEl = document.getElementById('guru-kelas-filter');
+    const selected = (filterEl && filterEl.value ? String(filterEl.value).trim() : '') ||
+      (typeof localState !== 'undefined' && localState && localState.selectedKelas ? String(localState.selectedKelas).trim() : '');
+    if (!selected) return { list: raw, activeKelas: '' };
+    const selLow = selected.toLowerCase();
+    return {
+      activeKelas: selected,
+      list: raw.filter((item) => String(item.kelas || '').trim().toLowerCase() === selLow),
+    };
+  }
+
   if (guruPresensiWaBtn) {
     guruPresensiWaBtn.addEventListener('click', () => {
-      const list = getCombinedTodayPresensi();
+      const { list, activeKelas } = getFilteredGuruPresensiToday();
       if (list.length === 0) {
         UI.toast('Belum ada presensi hari ini untuk dibagikan.', 'warn');
         return;
@@ -1355,11 +1368,12 @@ function bindPresensiManualEvents() {
         counts[s] = (counts[s] || 0) + 1;
       });
       const guruName = (guruSession && (guruSession.nama_lengkap || guruSession.username)) || 'Guru Pengampu';
+      const kelasLabel = activeKelas || getGuruKelasAmpu().join(', ') || '-';
       const msg = [
         `*LAPORAN PRESENSI HARIAN MDTA*`,
         `Tanggal: ${UI.formatDateShort(UI.todayISO())}`,
         `Guru: ${guruName}`,
-        `Kelas: ${getGuruKelasAmpu().join(', ') || '-'}`,
+        `Kelas: ${kelasLabel}`,
         ``,
         `Total Tercatat: ${list.length} santri`,
         `- Hadir: ${counts.Hadir || 0}`,
@@ -1378,18 +1392,20 @@ function bindPresensiManualEvents() {
     if (!EXP || typeof EXP.buildOfficialTablePDF !== 'function') {
       throw new Error('Modul ekspor PDF belum termuat.');
     }
-    const list = getCombinedTodayPresensi();
+    const { list, activeKelas } = getFilteredGuruPresensiToday();
     if (list.length === 0) {
       throw new Error('Belum ada data presensi hari ini untuk diekspor ke PDF.');
     }
     const tanggal = UI.todayISO();
     const kelasList = getGuruKelasAmpu();
+    const kelasLabel = activeKelas || kelasList.join(', ') || '-';
+    const kelasSlug = activeKelas ? `-${activeKelas.replace(/[^a-zA-Z0-9]+/g, '_')}` : '';
     const guruName = (guruSession && (guruSession.nama_lengkap || guruSession.username)) || 'Guru Pengampu';
     return EXP.buildOfficialTablePDF({
-      filename: `Laporan-Presensi-Harian-${tanggal}.pdf`,
+      filename: `Laporan-Presensi-Harian${kelasSlug}-${tanggal}.pdf`,
       title: 'LAPORAN PRESENSI SANTRI HARIAN',
       metaLines: [
-        `Tanggal: ${UI.formatDateShort(tanggal)} | Kelas Ampu: ${kelasList.join(', ') || '-'}`,
+        `Tanggal: ${UI.formatDateShort(tanggal)} | Kelas: ${kelasLabel}`,
         `Total Tercatat: ${list.length} santri`,
       ],
       guruName,
