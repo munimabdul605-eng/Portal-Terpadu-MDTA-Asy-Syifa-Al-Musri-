@@ -408,6 +408,7 @@
           id_santri: String(r.id_santri || ''),
           nama_santri: String(r.nama_santri || '-'),
           kelas: String(r.kelas || (card && card.kelas) || ''),
+          mapel: String(r.mapel || r.mata_pelajaran || (card && card.mapel) || '').trim(),
           periode: String(r.periode || (card && card.periode) || ''),
           jenis_nilai: 'Nilai UAS',
           skema_soal: String(r.skema_soal || '-'),
@@ -430,6 +431,7 @@
         id_santri: String(r.id_santri || ''),
         nama_santri: String(r.nama_santri || '-'),
         kelas: String(r.kelas || (card && card.kelas) || ''),
+        mapel: String(r.mapel || r.mata_pelajaran || (card && card.mapel) || '').trim(),
         periode: String(r.periode || (card && card.periode) || ''),
         jenis_nilai: 'Nilai Raport',
         n_harian: resolved.n_harian,
@@ -459,8 +461,11 @@
         ? jumlahSantri - jumlahTuntas
         : Number((card && card.jumlah_perlu_bimbingan) || 0);
 
+    const mapelList = Array.from(new Set(detailRows.map((d) => d.mapel).filter(Boolean)));
     return Object.assign({}, card, {
       jenis_nilai: jenisNilai,
+      mapel_list: mapelList,
+      mapel: String((card && card.mapel) || (mapelList.length > 0 ? mapelList.join(', ') : 'Umum')).trim(),
       jumlah_santri: jumlahSantri > 0 ? jumlahSantri : Number((card && card.jumlah_santri) || 0),
       rata_rata: rataRata,
       jumlah_tuntas: jumlahTuntas,
@@ -1337,7 +1342,10 @@
               <article class="nilai-rekap-card">
                 <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;">
                   <div style="min-width:0;flex:1 1 auto;">
-                    <span class="status-badge ${isUAS ? 'status-izin' : 'status-hadir'}">${UI.esc(card.jenis_nilai || 'Nilai Raport')}</span>
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                      <span class="status-badge ${isUAS ? 'status-izin' : 'status-hadir'}">${UI.esc(card.jenis_nilai || 'Nilai Raport')}</span>
+                      <span class="status-badge status-sakit">${UI.esc(card.mapel || 'Umum')}</span>
+                    </div>
                     <div class="text-muted" style="font-size:0.8rem;margin-top:6px;">
                       ${UI.esc(card.periode || '-')} · ${Number(card.jumlah_santri || 0)} santri
                     </div>
@@ -1410,19 +1418,19 @@
 
     if (title) title.textContent = `Detail ${card.jenis_nilai || 'Nilai'} - ${card.kelas}`;
     if (sub) {
-      sub.textContent = `Periode ${card.periode} · Pengampu: ${card.nama_guru} · Rata-rata: ${Number(card.rata_rata || 0).toFixed(2)}`;
+      sub.textContent = `Mapel: ${card.mapel || 'Umum'} · Periode ${card.periode} · Pengampu: ${card.nama_guru} · Rata-rata: ${Number(card.rata_rata || 0).toFixed(2)}`;
     }
 
     if (theadRow) {
       theadRow.innerHTML = isUAS
-        ? '<th style="width:44px;">No</th><th>Nama Santri</th><th>PG Benar</th><th>Essay Benar</th><th>1/2 Benar</th><th>Nilai UAS</th><th>Predikat</th>'
-        : '<th style="width:44px;">No</th><th>Nama Santri</th><th>Harian</th><th>UAS</th><th>Kehadiran</th><th>Nilai Akhir</th><th>Predikat</th>';
+        ? '<th style="width:44px;">No</th><th>Nama Santri</th><th>Mapel</th><th>PG Benar</th><th>Essay Benar</th><th>1/2 Benar</th><th>Nilai UAS</th><th>Predikat</th>'
+        : '<th style="width:44px;">No</th><th>Nama Santri</th><th>Mapel</th><th>Harian</th><th>UAS</th><th>Kehadiran</th><th>Nilai Akhir</th><th>Predikat</th>';
     }
 
     const rows = Array.isArray(card.detail_nilai) ? card.detail_nilai : [];
     if (tbody) {
       if (rows.length === 0) {
-        tbody.innerHTML = `<tr class="table-state-row"><td colspan="7">${UI.renderStateBox({
+        tbody.innerHTML = `<tr class="table-state-row"><td colspan="8">${UI.renderStateBox({
           type: 'empty',
           title: 'Belum ada rincian nilai santri',
           message: 'Belum ada data nilai tersimpan untuk kelas ini.',
@@ -1438,6 +1446,7 @@
                 <strong>${UI.esc(r.nama_santri)}</strong>
                 ${r.skema_soal && r.skema_soal !== '-' ? `<div class="text-muted" style="font-size:0.75rem;margin-top:2px;">${UI.esc(r.skema_soal)}</div>` : ''}
               </td>
+              <td data-label="Mapel">${UI.esc(r.mapel || card.mapel || 'Umum')}</td>
               <td class="mono-num dn-harian" data-label="PG Benar">${UI.esc(r.pg_benar ?? 0)}</td>
               <td class="mono-num dn-uas" data-label="Essay Benar">${UI.esc(r.essay_benar ?? 0)}</td>
               <td class="mono-num dn-hadir" data-label="1/2 Benar">${UI.esc(r.setengah_benar ?? 0)}</td>
@@ -1454,6 +1463,7 @@
             <tr>
               <td class="mono-num dn-no" data-label="No">${idx + 1}</td>
               <td class="dn-nama" data-label="Nama Santri"><strong>${UI.esc(r.nama_santri)}</strong></td>
+              <td data-label="Mapel">${UI.esc(r.mapel || card.mapel || 'Umum')}</td>
               <td class="mono-num dn-harian" data-label="N. Harian">${UI.esc(r.n_harian)}</td>
               <td class="mono-num dn-uas" data-label="N. UAS">${UI.esc(r.n_uas)}</td>
               <td class="mono-num dn-hadir" data-label="Kehadiran">${UI.esc(r.n_kehadiran)}%</td>
@@ -1480,34 +1490,39 @@
           const isU = c.jenis_nilai === 'Nilai UAS';
           const list = Array.isArray(c.detail_nilai) ? c.detail_nilai : [];
           if (list.length === 0) { UI.toast('Tidak ada rincian nilai untuk diekspor.', 'warn'); return; }
+          const singleMapelSlug = Array.isArray(c.mapel_list) && c.mapel_list.length === 1
+            ? `-${String(c.mapel_list[0]).replace(/[^a-zA-Z0-9]+/g, '_')}`
+            : '';
           const cols = isU
             ? [
                 { label: 'No', width: 10, align: 'center' },
-                { label: 'Nama Santri', width: 62, align: 'left' },
-                { label: 'PG', width: 20, align: 'center' },
-                { label: 'Essay', width: 22, align: 'center' },
-                { label: '1/2', width: 18, align: 'center' },
-                { label: 'UAS', width: 24, align: 'center' },
-                { label: 'Predikat', width: 30, align: 'center' },
+                { label: 'Nama Santri', width: 44, align: 'left' },
+                { label: 'Mapel', width: 28, align: 'left' },
+                { label: 'PG', width: 16, align: 'center' },
+                { label: 'Essay', width: 18, align: 'center' },
+                { label: '1/2', width: 16, align: 'center' },
+                { label: 'UAS', width: 22, align: 'center' },
+                { label: 'Predikat', width: 32, align: 'center' },
               ]
             : [
                 { label: 'No', width: 10, align: 'center' },
-                { label: 'Nama Santri', width: 62, align: 'left' },
-                { label: 'Harian', width: 22, align: 'center' },
-                { label: 'UAS', width: 22, align: 'center' },
-                { label: 'Hadir %', width: 24, align: 'center' },
-                { label: 'Akhir', width: 22, align: 'center' },
-                { label: 'Predikat', width: 24, align: 'center' },
+                { label: 'Nama Santri', width: 44, align: 'left' },
+                { label: 'Mapel', width: 28, align: 'left' },
+                { label: 'Harian', width: 20, align: 'center' },
+                { label: 'UAS', width: 20, align: 'center' },
+                { label: 'Hadir %', width: 22, align: 'center' },
+                { label: 'Akhir', width: 20, align: 'center' },
+                { label: 'Predikat', width: 22, align: 'center' },
               ];
           const pdfRows = list.map((r, i) =>
             isU
-              ? [i + 1, r.nama_santri, r.pg_benar ?? 0, r.essay_benar ?? 0, r.setengah_benar ?? 0, Number(r.n_akhir || 0).toFixed(1), r.grade || '-']
-              : [i + 1, r.nama_santri, r.n_harian, r.n_uas, `${r.n_kehadiran}%`, Number(r.n_akhir || 0).toFixed(2), r.grade || '-']
+              ? [i + 1, r.nama_santri, r.mapel || c.mapel || 'Umum', r.pg_benar ?? 0, r.essay_benar ?? 0, r.setengah_benar ?? 0, Number(r.n_akhir || 0).toFixed(1), r.grade || '-']
+              : [i + 1, r.nama_santri, r.mapel || c.mapel || 'Umum', r.n_harian, r.n_uas, `${r.n_kehadiran}%`, Number(r.n_akhir || 0).toFixed(2), r.grade || '-']
           );
           const pdfRes = root.MDTA_EXPORT.buildOfficialTablePDF({
-            filename: `Detail-${(c.jenis_nilai || 'Nilai').replace(/\s+/g, '-')}-${(c.kelas || 'Kelas').replace(/\s+/g, '_')}.pdf`,
+            filename: `Detail-${(c.jenis_nilai || 'Nilai').replace(/\s+/g, '-')}-${(c.kelas || 'Kelas').replace(/\s+/g, '_')}${singleMapelSlug}.pdf`,
             title: `DETAIL ${(c.jenis_nilai || 'NILAI').toUpperCase()} - ${c.kelas || ''}`,
-            metaLines: [`Periode: ${c.periode || '-'} | Pengampu: ${c.nama_guru || '-'}`, `Rata-rata Kelas: ${Number(c.rata_rata || 0).toFixed(2)}`],
+            metaLines: [`Mapel: ${c.mapel || 'Umum'} | Periode: ${c.periode || '-'} | Pengampu: ${c.nama_guru || '-'}`, `Rata-rata Kelas: ${Number(c.rata_rata || 0).toFixed(2)}`],
             guruName: c.nama_guru || 'Guru Pengampu',
             columns: cols,
             rows: pdfRows,
@@ -1523,16 +1538,19 @@
           const isU = c.jenis_nilai === 'Nilai UAS';
           const list = Array.isArray(c.detail_nilai) ? c.detail_nilai : [];
           if (list.length === 0) { UI.toast('Tidak ada rincian nilai untuk diekspor.', 'warn'); return; }
+          const singleMapelSlug = Array.isArray(c.mapel_list) && c.mapel_list.length === 1
+            ? `-${String(c.mapel_list[0]).replace(/[^a-zA-Z0-9]+/g, '_')}`
+            : '';
           const headers = isU
-            ? ['No', 'Nama Santri', 'PG Benar', 'Essay Benar', '1/2 Benar', 'Nilai UAS', 'Predikat']
-            : ['No', 'Nama Santri', 'Harian', 'UAS', 'Kehadiran (%)', 'Nilai Akhir', 'Predikat'];
+            ? ['No', 'Nama Santri', 'Mapel', 'PG Benar', 'Essay Benar', '1/2 Benar', 'Nilai UAS', 'Predikat']
+            : ['No', 'Nama Santri', 'Mapel', 'Harian', 'UAS', 'Kehadiran (%)', 'Nilai Akhir', 'Predikat'];
           const rowsArr = list.map((r, i) =>
             isU
-              ? [i + 1, r.nama_santri, r.pg_benar ?? 0, r.essay_benar ?? 0, r.setengah_benar ?? 0, Number(r.n_akhir || 0).toFixed(1), r.grade || '-']
-              : [i + 1, r.nama_santri, r.n_harian, r.n_uas, r.n_kehadiran, Number(r.n_akhir || 0).toFixed(2), r.grade || '-']
+              ? [i + 1, r.nama_santri, r.mapel || c.mapel || 'Umum', r.pg_benar ?? 0, r.essay_benar ?? 0, r.setengah_benar ?? 0, Number(r.n_akhir || 0).toFixed(1), r.grade || '-']
+              : [i + 1, r.nama_santri, r.mapel || c.mapel || 'Umum', r.n_harian, r.n_uas, r.n_kehadiran, Number(r.n_akhir || 0).toFixed(2), r.grade || '-']
           );
           root.MDTA_EXPORT.downloadExcelXLSX(
-            `Detail-${(c.jenis_nilai || 'Nilai').replace(/\s+/g, '-')}-${(c.kelas || 'Kelas').replace(/\s+/g, '_')}.xlsx`,
+            `Detail-${(c.jenis_nilai || 'Nilai').replace(/\s+/g, '-')}-${(c.kelas || 'Kelas').replace(/\s+/g, '_')}${singleMapelSlug}.xlsx`,
             [{ name: c.kelas || 'Detail Nilai', headers, rows: rowsArr }]
           );
         });
@@ -3435,8 +3453,15 @@
     }
 
     // Toolbar Nilai Masuk Admin
+    function getActiveNilaiCardsForExport() {
+      return (
+        (Array.isArray(localState.rekapNilaiCards) && localState.rekapNilaiCards.length
+          ? localState.rekapNilaiCards
+          : localState.nilaiCardsToday) || []
+      );
+    }
     function buildAdminNilaiSummaryPdf() {
-      const cards = Array.isArray(localState.rekapNilaiCards) ? localState.rekapNilaiCards : [];
+      const cards = getActiveNilaiCardsForExport();
       if (cards.length === 0) throw new Error('Belum ada kiriman nilai masuk untuk diekspor.');
       const targetTanggal = localState.activeDateWib || UI.todayISO();
       return root.MDTA_EXPORT.buildOfficialTablePDF({
@@ -3445,15 +3470,16 @@
         metaLines: [`Tanggal: ${UI.formatDateShort(targetTanggal)} | Total Paket Nilai: ${cards.length}`],
         columns: [
           { label: 'No', width: 10, align: 'center' },
-          { label: 'Jenis Nilai', width: 32, align: 'left' },
-          { label: 'Kelas', width: 32, align: 'left' },
-          { label: 'Periode', width: 32, align: 'left' },
-          { label: 'Pengampu', width: 42, align: 'left' },
+          { label: 'Jenis Nilai', width: 26, align: 'left' },
+          { label: 'Kelas', width: 28, align: 'left' },
+          { label: 'Mapel', width: 28, align: 'left' },
+          { label: 'Periode', width: 26, align: 'left' },
+          { label: 'Pengampu', width: 30, align: 'left' },
           { label: 'Santri', width: 18, align: 'center' },
           { label: 'Rata-rata', width: 20, align: 'center' },
         ],
         rows: cards.map((c, i) => [
-          i + 1, c.jenis_nilai || '-', c.kelas || '-', c.periode || '-', c.nama_guru || '-',
+          i + 1, c.jenis_nilai || '-', c.kelas || '-', c.mapel || 'Umum', c.periode || '-', c.nama_guru || '-',
           Array.isArray(c.detail_nilai) ? c.detail_nilai.length : (c.jumlah_santri || 0),
           Number(c.rata_rata || 0).toFixed(2),
         ]),
@@ -3469,13 +3495,13 @@
       catch (err) { UI.toast(err.message, 'warn'); }
     });
     if (adminNilaiXlsxBtn) adminNilaiXlsxBtn.addEventListener('click', () => {
-      const cards = Array.isArray(localState.rekapNilaiCards) ? localState.rekapNilaiCards : [];
+      const cards = getActiveNilaiCardsForExport();
       if (cards.length === 0) { UI.toast('Belum ada kiriman nilai masuk.', 'warn'); return; }
       root.MDTA_EXPORT.downloadExcelXLSX(`Laporan-Nilai-Masuk-${UI.todayISO()}.xlsx`, [{
         name: 'Nilai Masuk',
-        headers: ['No', 'Jenis Nilai', 'Kelas', 'Periode', 'Pengampu', 'Jumlah Santri', 'Rata-rata'],
+        headers: ['No', 'Jenis Nilai', 'Kelas', 'Mapel', 'Periode', 'Pengampu', 'Jumlah Santri', 'Rata-rata'],
         rows: cards.map((c, i) => [
-          i + 1, c.jenis_nilai || '-', c.kelas || '-', c.periode || '-', c.nama_guru || '-',
+          i + 1, c.jenis_nilai || '-', c.kelas || '-', c.mapel || 'Umum', c.periode || '-', c.nama_guru || '-',
           Array.isArray(c.detail_nilai) ? c.detail_nilai.length : (c.jumlah_santri || 0),
           Number(c.rata_rata || 0).toFixed(2),
         ]),
@@ -3493,10 +3519,10 @@
       finally { UI.setButtonLoading(adminNilaiDriveBtn, false); }
     });
     if (adminNilaiWaBtn) adminNilaiWaBtn.addEventListener('click', () => {
-      const cards = Array.isArray(localState.rekapNilaiCards) ? localState.rekapNilaiCards : [];
+      const cards = getActiveNilaiCardsForExport();
       if (cards.length === 0) { UI.toast('Belum ada kiriman nilai masuk.', 'warn'); return; }
       const lines = [`*RINGKASAN NILAI MASUK MDTA*`, `Total Paket: ${cards.length}`, ``];
-      cards.slice(0, 15).forEach((c, i) => lines.push(`${i + 1}. ${c.kelas} (${c.jenis_nilai}) - Rata2: *${Number(c.rata_rata || 0).toFixed(2)}*`));
+      cards.slice(0, 15).forEach((c, i) => lines.push(`${i + 1}. ${c.kelas} · ${c.mapel || 'Umum'} (${c.jenis_nilai}) - Rata2: *${Number(c.rata_rata || 0).toFixed(2)}*`));
       root.MDTA_EXPORT.shareWhatsAppSummary(lines.join('\n'));
     });
 
@@ -6559,8 +6585,13 @@
       if (k && !byKey.has(k)) byKey.set(k, clean);
     };
     (CONFIG.MAPEL_OPTIONS || []).forEach(addM);
-    (STATE.nilaiUAS || []).forEach((u) => addM(u && u.mapel));
+    let hasEmptyMapel = false;
+    (STATE.nilaiUAS || []).forEach((u) => {
+      if (u && !String(u.mapel || '').trim()) hasEmptyMapel = true;
+      addM(u && u.mapel);
+    });
     (STATE.nilaiRaportSaved || []).forEach((r) => addM(r && r.mapel));
+    if (hasEmptyMapel) addM('Umum');
 
     const sorted = Array.from(byKey.values()).sort((a, b) => a.localeCompare(b, 'id'));
     sel.innerHTML = ['<option value="">Semua Mapel</option>']
@@ -6585,33 +6616,37 @@
 
   async function loadRekapNilai(force = false) {
     const container = document.getElementById('admin-rekap-nilai-container');
-    const needUas = force || !Array.isArray(STATE.nilaiUAS) || STATE.nilaiUAS.length === 0;
-    const needRaport = force || !Array.isArray(STATE.nilaiRaportSaved) || STATE.nilaiRaportSaved.length === 0;
+    const hasExisting = (Array.isArray(STATE.nilaiUAS) && STATE.nilaiUAS.length > 0) ||
+      (Array.isArray(STATE.nilaiRaportSaved) && STATE.nilaiRaportSaved.length > 0);
 
-    if (needUas || needRaport) {
-      if (container && (!STATE.nilaiUAS?.length && !STATE.nilaiRaportSaved?.length)) {
-        container.innerHTML = `<div class="surface-card">${UI.renderStateBox({
-          type: 'loading',
-          title: 'Memuat data nilai UAS & Raport...',
-          message: 'Menyinkronkan data kiriman guru dari server.',
-        })}</div>`;
+    // SWR: render data STATE yang sudah ada dulu agar instan
+    if (hasExisting) {
+      syncRekapNilaiMapelOptions();
+      renderRekapNilaiTable();
+    } else if (container) {
+      container.innerHTML = `<div class="surface-card">${UI.renderStateBox({
+        type: 'loading',
+        title: 'Memuat data nilai UAS & Raport...',
+        message: 'Menyinkronkan data kiriman guru dari server.',
+      })}</div>`;
+    }
+
+    // Selalu fetch ulang di background agar kiriman guru terbaru langsung tampil
+    try {
+      const [uasOut, rptOut] = await Promise.allSettled([
+        API.getNilaiUAS(),
+        API.getNilaiRaport(),
+      ]);
+      if (uasOut.status === 'fulfilled' && uasOut.value) {
+        STATE.nilaiUAS = API.extractArray(uasOut.value, ['nilai_uas']).map(API.normalizeNilaiUAS).reverse();
+        if (root.MDTA_CACHE) root.MDTA_CACHE.write('nilaiUAS', STATE.nilaiUAS);
       }
-      try {
-        const [uasOut, rptOut] = await Promise.allSettled([
-          needUas ? API.getNilaiUAS() : Promise.resolve(null),
-          needRaport ? API.getNilaiRaport() : Promise.resolve(null),
-        ]);
-        if (needUas && uasOut.status === 'fulfilled' && uasOut.value) {
-          STATE.nilaiUAS = API.extractArray(uasOut.value, ['nilai_uas']).map(API.normalizeNilaiUAS).reverse();
-          if (root.MDTA_CACHE) root.MDTA_CACHE.write('nilaiUAS', STATE.nilaiUAS);
-        }
-        if (needRaport && rptOut.status === 'fulfilled' && rptOut.value) {
-          STATE.nilaiRaportSaved = API.extractArray(rptOut.value, ['raport']).map(API.normalizeNilaiRaport);
-          if (root.MDTA_CACHE) root.MDTA_CACHE.write('nilaiRaportSaved', STATE.nilaiRaportSaved);
-        }
-      } catch (_err) {
-        // fallback ke state/cache yang tersedia
+      if (rptOut.status === 'fulfilled' && rptOut.value) {
+        STATE.nilaiRaportSaved = API.extractArray(rptOut.value, ['raport']).map(API.normalizeNilaiRaport);
+        if (root.MDTA_CACHE) root.MDTA_CACHE.write('nilaiRaportSaved', STATE.nilaiRaportSaved);
       }
+    } catch (_err) {
+      // fallback ke state/cache yang tersedia
     }
     syncRekapNilaiMapelOptions();
     renderRekapNilaiTable();
@@ -6631,6 +6666,8 @@
     const combined = [];
     if (jenisFilter === 'all' || jenisFilter === 'uas') {
       (STATE.nilaiUAS || []).forEach((u) => {
+        const predObj = API.computeRaportGrade(u.nilai_uas);
+        const predLabel = u.predikat && u.predikat !== '-' ? u.predikat : `${predObj.grade} (${predObj.keterangan})`;
         combined.push({
           jenis: 'Nilai UAS',
           nama_santri: u.nama_santri || '-',
@@ -6639,7 +6676,7 @@
           mapel: u.mapel || 'Umum',
           periode: u.periode || '-',
           nilai_utama: Number(u.nilai_uas || 0).toFixed(1),
-          predikat: u.predikat || '-',
+          predikat: predLabel,
           rincian: `PG ${u.pg_benar ?? 0} | Essay ${u.essay_benar ?? 0}`,
         });
       });
@@ -7103,10 +7140,16 @@
         else if (localState.rekapMode === 'nilai') {
           const rows = getFilteredRekapNilaiRows();
           if (rows.length === 0) { UI.toast('Tidak ada data nilai untuk diekspor.', 'warn'); return; }
+          const kVal = (document.getElementById('rekap-kelas-filter')?.value || '').trim() || 'Semua Kelas';
+          const mVal = (document.getElementById('rekap-nilai-mapel')?.value || '').trim() || 'Semua Mapel';
+          const sVal = (document.getElementById('rekap-nilai-semester-filter')?.value || '').trim() || 'Semua Semester';
           const pdfRes = root.MDTA_EXPORT.buildOfficialTablePDF({
             filename: `Rekap-Nilai-MDTA-${UI.todayISO()}.pdf`,
             title: 'REKAP NILAI UAS & RAPORT TERPADU',
-            metaLines: [`Total Data: ${rows.length} entri | Dicetak: ${UI.formatDateShort(UI.todayISO())}`],
+            metaLines: [
+              `Kelas: ${kVal} | Mapel: ${mVal} | Semester: ${sVal}`,
+              `Total Data: ${rows.length} entri | Dicetak: ${UI.formatDateShort(UI.todayISO())}`,
+            ],
             columns: [
               { label: 'No', width: 10, align: 'center' },
               { label: 'Nama Santri', width: 44, align: 'left' },
@@ -7212,10 +7255,16 @@
               UI.toast('Tidak ada data nilai untuk diunggah ke Drive.', 'warn');
               return;
             }
+            const kVal = (document.getElementById('rekap-kelas-filter')?.value || '').trim() || 'Semua Kelas';
+            const mVal = (document.getElementById('rekap-nilai-mapel')?.value || '').trim() || 'Semua Mapel';
+            const sVal = (document.getElementById('rekap-nilai-semester-filter')?.value || '').trim() || 'Semua Semester';
             const pdfRes = root.MDTA_EXPORT.buildOfficialTablePDF({
               filename,
               title: 'REKAP NILAI UAS & RAPORT TERPADU',
-              metaLines: [`Total Data: ${rows.length} entri | Dicetak: ${UI.formatDateShort(UI.todayISO())}`],
+              metaLines: [
+                `Kelas: ${kVal} | Mapel: ${mVal} | Semester: ${sVal}`,
+                `Total Data: ${rows.length} entri | Dicetak: ${UI.formatDateShort(UI.todayISO())}`,
+              ],
               columns: [
                 { label: 'No', width: 10, align: 'center' },
                 { label: 'Nama Santri', width: 44, align: 'left' },

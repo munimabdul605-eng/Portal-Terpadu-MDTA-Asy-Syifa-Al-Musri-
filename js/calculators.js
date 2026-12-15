@@ -453,6 +453,7 @@
     let uasPage = 1;
     let uasUserPickedAll = false;
     const uasDraftMap = new Map();
+    let uasEditBuffer = null;
     const hiddenHistoryKeys = new Set();
     let lastSavedUasBatch = [];
     let lastUserKey = String((opts.session && (opts.session.id_user || opts.session.username)) || '');
@@ -500,10 +501,16 @@
     }
 
     function setUasEditMode(item) {
-      if (item && item.id_uas) {
+      if (item && item.batch) {
+        editingUasId = 'BATCH';
+        if (editTextEl) {
+          editTextEl.textContent = `Mode Edit Massal (${item.count || 0} santri). Anda bebas mengubah nilai maupun filter (Mapel / Kelas / Semester / Tahun / Skema), lalu klik "Kirim Rekap UAS ke Admin" untuk memperbarui data lama.`;
+        }
+        if (editBanner) editBanner.hidden = false;
+      } else if (item && item.id_uas) {
         editingUasId = String(item.id_uas).trim();
         if (editTextEl) {
-          editTextEl.textContent = `Mode Edit Riwayat: ${item.nama_santri || '-'} (${editingUasId}). Ubah skor di baris santri lalu klik "Simpan Semua Nilai UAS".`;
+          editTextEl.textContent = `Mode Edit Riwayat: ${item.nama_santri || '-'} (${editingUasId}). Anda bebas mengubah nilai maupun filter, lalu klik "Kirim Rekap UAS ke Admin".`;
         }
         if (editBanner) editBanner.hidden = false;
       } else {
@@ -931,6 +938,14 @@
             [field]: UI.parseLocaleNumber(inp.value, 0),
           });
           uasDraftMap.set(getUasDraftKey(sKey), next);
+          if (uasEditBuffer && uasEditBuffer.items) {
+            uasEditBuffer.items.set(sKey, {
+              id_uas: next.id_uas || '',
+              pg_benar: next.pg_benar ?? 0,
+              essay_benar: next.essay_benar ?? 0,
+              setengah_benar: next.setengah_benar ?? 0,
+            });
+          }
           persistUasDrafts();
           const evalRes = recalculateAllUASRows();
           const rowCalc = computeRowUAS(next, evalRes.scheme);
@@ -966,6 +981,7 @@
     }
 
     function resetUASWorkspaceInputs(clearAllClasses) {
+      uasEditBuffer = null;
       setUasEditMode(null);
       if (clearAllClasses) {
         uasDraftMap.clear();
@@ -1006,23 +1022,40 @@
       applySchemeFromLabel(item.skema_soal);
 
       const roster = getCurrentRoster();
-      const targetSantri = roster.find(
+      const targetIdx = roster.findIndex(
         (s) =>
           (item.id_santri && s.id_santri === item.id_santri) ||
           s.nama_lengkap.trim().toLowerCase() === String(item.nama_santri || '').trim().toLowerCase()
       );
+      const targetSantri = targetIdx >= 0 ? roster[targetIdx] : null;
       if (!targetSantri) {
         UI.toast(`Santri "${item.nama_santri}" tidak ditemukan di daftar santri aktif kelas ini.`, 'warn');
         return;
       }
       const sKey = getSantriRowKey(targetSantri);
-      uasDraftMap.set(getUasDraftKey(sKey), {
+      const editEntry = {
         id_uas: item.id_uas || '',
         pg_benar: Number(item.pg_benar ?? 0),
         essay_benar: Number(item.essay_benar ?? 0),
         setengah_benar: Number(item.setengah_benar ?? 0),
         touched: true,
-      });
+      };
+      uasDraftMap.set(getUasDraftKey(sKey), editEntry);
+      uasEditBuffer = {
+        mode: 'single',
+        items: new Map([[sKey, {
+          id_uas: editEntry.id_uas,
+          pg_benar: editEntry.pg_benar,
+          essay_benar: editEntry.essay_benar,
+          setengah_benar: editEntry.setengah_benar,
+        }]]),
+      };
+      const isAllClassMode = kelasInput && !String(kelasInput.value || '').trim();
+      if (isAllClassMode && roster.length > UAS_PAGE_SIZE && targetIdx >= 0) {
+        uasPage = Math.floor(targetIdx / UAS_PAGE_SIZE) + 1;
+      } else {
+        uasPage = 1;
+      }
       persistUasDrafts();
       setUasEditMode(item);
       renderUASRoster();
@@ -1076,8 +1109,16 @@
         return;
       }
 
-      const visibleHistory = historyPool.slice(0, 10);
-      box.innerHTML = `<div class="stack-gap" style="gap:8px;">${visibleHistory
+      const visibleHistory = historyPool;
+      box.innerHTML = `
+        <div class="toolbar-actions" style="margin-bottom:10px;justify-content:space-between;align-items:center;">
+          <span class="text-muted mono-num" style="font-size:0.78rem;">Menampilkan ${visibleHistory.length} entri riwayat</span>
+          <button type="button" class="btn btn-secondary btn-sm" data-uas-load-batch="1">
+            <i data-lucide="edit-3" aria-hidden="true"></i>
+            <span>Muat Semua ke Kalkulator (Edit &amp; Submit Ulang)</span>
+          </button>
+        </div>
+        <div class="stack-gap" style="gap:8px;max-height:420px;overflow-y:auto;padding-right:2px;">${visibleHistory
         .map((item, idx) => {
           const pred = getPredicate(item.nilai_uas);
           const idAttr = UI.esc(item.id_uas || '');
@@ -1103,6 +1144,62 @@
           `;
         })
         .join('')}</div>`;
+
+      const batchLoadBtn = box.querySelector('button[data-uas-load-batch="1"]');
+      if (batchLoadBtn) {
+        batchLoadBtn.addEventListener('click', () => {
+          const first = visibleHistory[0];
+          if (first) {
+            applySchemeFromLabel(first.skema_soal);
+            const perStr = String(first.periode || '').trim();
+            const perMatch = perStr.match(/^(Ganjil|Genap)(?:\s+(.+))?$/i);
+            if (perMatch) {
+              if (semSelect) semSelect.value = /^genap$/i.test(perMatch[1]) ? 'Genap' : 'Ganjil';
+              if (tahunInput && perMatch[2]) tahunInput.value = perMatch[2].trim();
+            }
+          }
+          const roster = getCurrentRoster();
+          const batchItemsMap = new Map();
+          let loadedCount = 0;
+          visibleHistory.forEach((item) => {
+            const matchedSantri = roster.find(
+              (s) =>
+                (item.id_santri && s.id_santri === item.id_santri) ||
+                s.nama_lengkap.trim().toLowerCase() === String(item.nama_santri || '').trim().toLowerCase()
+            );
+            if (!matchedSantri) return;
+            const sKey = getSantriRowKey(matchedSantri);
+            const entry = {
+              id_uas: item.id_uas || '',
+              pg_benar: Number(item.pg_benar ?? 0),
+              essay_benar: Number(item.essay_benar ?? 0),
+              setengah_benar: Number(item.setengah_benar ?? 0),
+              touched: true,
+            };
+            uasDraftMap.set(getUasDraftKey(sKey), entry);
+            batchItemsMap.set(sKey, {
+              id_uas: entry.id_uas,
+              pg_benar: entry.pg_benar,
+              essay_benar: entry.essay_benar,
+              setengah_benar: entry.setengah_benar,
+            });
+            loadedCount++;
+          });
+          if (loadedCount === 0) {
+            UI.toast('Tidak ada santri yang cocok dengan daftar kelas aktif.', 'warn');
+            return;
+          }
+          uasEditBuffer = { mode: 'batch', items: batchItemsMap };
+          uasPage = 1;
+          persistUasDrafts();
+          setUasEditMode({ batch: true, count: loadedCount });
+          renderUASRoster();
+          if (tbody && typeof tbody.scrollIntoView === 'function') {
+            tbody.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+          UI.toast(`${loadedCount} nilai santri dimuat ke kalkulator. Edit nilai atau filter lalu klik Simpan Semua Nilai UAS untuk memperbarui.`, 'success');
+        });
+      }
 
       box.querySelectorAll('button[data-uas-edit]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -1239,6 +1336,11 @@
       const periode = `${semSelect.value} ${tahunInput.value.trim()}`;
       const activeKelasFilter = kelasInput ? String(kelasInput.value || '').trim() : '';
       const activeMapel = mapelSelect ? String(mapelSelect.value || '').trim() : '';
+      if (!activeMapel) {
+        UI.toast('Pilih Mata Pelajaran (Mapel) terlebih dahulu sebelum menyimpan Nilai UAS.', 'warn');
+        if (mapelSelect && typeof mapelSelect.focus === 'function') mapelSelect.focus();
+        return null;
+      }
       const batchPayloads = [];
 
       evalState.roster.forEach((s) => {
@@ -1335,6 +1437,22 @@
           uasUserPickedAll = !String(sel.value || '').trim();
         }
         uasPage = 1;
+        if (uasEditBuffer && uasEditBuffer.items && uasEditBuffer.items.size > 0) {
+          uasEditBuffer.items.forEach((val, sKey) => {
+            uasDraftMap.set(getUasDraftKey(sKey), {
+              id_uas: val.id_uas || '',
+              pg_benar: Number(val.pg_benar ?? 0),
+              essay_benar: Number(val.essay_benar ?? 0),
+              setengah_benar: Number(val.setengah_benar ?? 0),
+              touched: true,
+            });
+          });
+          persistUasDrafts();
+          renderUASRoster();
+          renderUASHistory();
+          UI.toast('Filter diperbarui pada Mode Edit. Klik "Simpan Semua Nilai UAS" untuk menyimpan perubahan ke data lama.', 'info');
+          return;
+        }
         hydrateUasDraftsFromSaved(false);
         renderUASRoster();
         renderUASHistory();
