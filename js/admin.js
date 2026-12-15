@@ -5713,6 +5713,12 @@
     const menu = document.getElementById('rekap-export-menu');
     if (btn) btn.setAttribute('aria-expanded', 'false');
     if (menu) menu.hidden = true;
+    const drop = btn ? btn.closest('.rekap-export-dropdown') : null;
+    const toolbar = btn ? btn.closest('.section-toolbar') : null;
+    const card = btn ? btn.closest('.surface-card') : null;
+    if (drop) drop.classList.remove('is-open');
+    if (toolbar) toolbar.classList.remove('has-open-dropdown');
+    if (card) card.classList.remove('has-open-dropdown');
   }
 
   function syncRekapSearchContextUI() {
@@ -6937,6 +6943,12 @@
         } else {
           exportMenu.hidden = false;
           exportMenuBtn.setAttribute('aria-expanded', 'true');
+          const drop = exportMenuBtn.closest('.rekap-export-dropdown');
+          const toolbar = exportMenuBtn.closest('.section-toolbar');
+          const card = exportMenuBtn.closest('.surface-card');
+          if (drop) drop.classList.add('is-open');
+          if (toolbar) toolbar.classList.add('has-open-dropdown');
+          if (card) card.classList.add('has-open-dropdown');
         }
       });
       document.addEventListener('click', (e) => {

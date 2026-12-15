@@ -461,9 +461,33 @@ samp {
   transition: opacity 0.25s ease;
 }
 
+.surface-card {
+  overflow: visible;
+}
+
 .surface-card > :not(.card-spotlight-layer) {
   position: relative;
-  z-index: 1;
+}
+
+.surface-card.has-open-dropdown,
+.surface-card:has(.export-dropdown-menu:not([hidden])),
+.surface-card:has(.autocomplete-list:not([hidden])) {
+  position: relative;
+  z-index: 160;
+}
+
+.section-toolbar,
+.toolbar-actions,
+.rekap-export-dropdown,
+.tab-panel {
+  overflow: visible;
+}
+
+.section-toolbar.has-open-dropdown,
+.section-toolbar:has(.export-dropdown-menu:not([hidden])),
+.rekap-export-dropdown.is-open {
+  position: relative;
+  z-index: 165;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1607,7 +1631,7 @@ html.light .filter-chip[aria-pressed="true"] {
   top: calc(100% + 4px);
   left: 0;
   right: 0;
-  z-index: 30;
+  z-index: 150;
   max-height: 240px;
   overflow-y: auto;
   background-color: var(--bg-surface);
@@ -1864,7 +1888,7 @@ html.light .filter-chip[aria-pressed="true"] {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 80;
+  z-index: 250;
   background-color: var(--modal-backdrop);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -4668,7 +4692,7 @@ body.drawer-open {
 .drawer-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 90;
+  z-index: 180;
   background-color: var(--modal-backdrop);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -4685,7 +4709,7 @@ body.drawer-open {
   top: 0;
   left: 0;
   bottom: 0;
-  z-index: 95;
+  z-index: 190;
   width: 280px;
   max-width: 85vw;
   background-color: var(--bg-surface);
@@ -5443,7 +5467,7 @@ select.cselect-native {
 .cselect-portal {
   position: fixed;
   inset: 0;
-  z-index: 110;
+  z-index: 400;
 }
 
 .cselect-portal[hidden] {
@@ -6185,16 +6209,24 @@ body.cselect-mobile-open {
   top: calc(100% + 6px);
   right: 0;
   min-width: 225px;
+  max-height: 70vh;
+  overflow-y: auto;
   padding: 6px;
   border-radius: 12px;
-  background: var(--bg-surface);
+  background: var(--surface-bg, #ffffff);
   border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow-modal);
-  z-index: 60;
+  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.22);
+  z-index: 170;
   display: flex;
   flex-direction: column;
   gap: 3px;
   animation: cselectPopoverIn 180ms ease-out both;
+}
+
+html.dark .export-dropdown-menu {
+  background: #1E293B;
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.55);
 }
 
 .export-dropdown-menu[hidden] {
@@ -8233,7 +8265,12 @@ html.dark .action-panel-dark {
 }
 
 /* 7. Snackbar / Toast Z-Index & Safe Placement */
-.toast-container {
+.mobile-dock-wrap {
+  z-index: 60;
+}
+
+.toast-container,
+#toast-container {
   z-index: 950;
   max-width: min(420px, calc(100vw - 24px));
 }
