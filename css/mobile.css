@@ -225,7 +225,7 @@ html.dark #mobile-bottom-dock.mobile-dock {
   align-items: center;
   justify-content: center;
   background: transparent;
-  color: #64748B;
+  color: #475569;
   border: none;
   transition: background-color 0.18s ease, color 0.18s ease, transform 0.14s ease;
 }
@@ -244,9 +244,9 @@ html.dark #mobile-bottom-dock .mobile-dock-btn {
 }
 
 #mobile-bottom-dock .mobile-dock-btn.active {
-  background: #14171F;
+  background: #059669;
   color: #FFFFFF;
-  box-shadow: 0 6px 16px rgba(20, 23, 31, 0.28);
+  box-shadow: 0 6px 16px rgba(5, 150, 105, 0.28);
 }
 
 html.dark #mobile-bottom-dock .mobile-dock-btn.active {
@@ -359,4 +359,14 @@ body {
   max-width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+}
+
+#btn-save-absensi-guru {
+  width: 100%;
+}
+
+#guru-absen-history-list .history-item,
+#guru-absen-history-list > div {
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }

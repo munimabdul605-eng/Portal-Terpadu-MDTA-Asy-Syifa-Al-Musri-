@@ -7142,7 +7142,7 @@ html.light .presensi-mode-bar .report-mode-btn[aria-pressed="true"] {
     width: 4px;
     height: 22px;
     border-radius: 0 4px 4px 0;
-    background: #CCE0FF;
+    background: #059669;
   }
 
   body.is-authenticated #app-nav-drawer .drawer-nav-item[data-tooltip]::after,
@@ -7622,7 +7622,7 @@ html.light .presensi-mode-bar .report-mode-btn[aria-pressed="true"] {
     width: 4px;
     height: 22px;
     border-radius: 0 4px 4px 0;
-    background: #CCE0FF;
+    background: #059669;
   }
 
   body.is-authenticated #app-nav-drawer .drawer-footer {
@@ -7906,7 +7906,7 @@ html.dark .schedule-reminder-card .btn-secondary:hover {
   html.dark body.is-authenticated #app-nav-drawer .drawer-nav-item[aria-selected="true"]::before,
   html.dark body.is-authenticated #app-nav-drawer .drawer-nav-item.is-active::before,
   html.dark body.is-authenticated #app-nav-drawer .portal-tablist.drawer-nav-list .tab-btn[aria-selected="true"]::before {
-    background: #2563EB;
+    background: #10B981;
   }
 
   html.dark body.is-authenticated #app-nav-drawer #btn-logout:hover,
@@ -7930,48 +7930,49 @@ html.dark .schedule-reminder-card .btn-secondary:hover {
   }
 
   html.dark .nav-drawer {
-    background: var(--shell-dark);
-    color: #111317;
-    border-right: 1px solid rgba(17, 19, 23, 0.10);
+    background: #0F172A;
+    color: #F8FAFC;
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
   }
 
   html.dark .nav-drawer .drawer-head {
-    border-bottom-color: rgba(17, 19, 23, 0.10);
+    border-bottom-color: rgba(255, 255, 255, 0.08);
   }
 
   html.dark .nav-drawer .drawer-profile-name {
-    color: #111317;
+    color: #F8FAFC;
   }
 
   html.dark .nav-drawer .drawer-profile-role,
   html.dark .nav-drawer .drawer-profile-kelas,
   html.dark .nav-drawer .drawer-section-label {
-    color: #4B5568;
+    color: #94A3B8;
   }
 
   html.dark .nav-drawer .drawer-nav-item {
-    color: #374151;
+    color: #CBD5E1;
   }
 
   html.dark .nav-drawer .drawer-nav-item:hover {
-    background: rgba(17, 19, 23, 0.08);
-    color: #111317;
+    background: rgba(255, 255, 255, 0.08);
+    color: #F8FAFC;
   }
 
   html.dark .nav-drawer .drawer-nav-item[aria-selected="true"],
   html.dark .nav-drawer .drawer-nav-item.is-active {
-    background: #FFFFFF;
-    color: #111317;
+    background: rgba(16, 185, 129, 0.18);
+    border-color: rgba(16, 185, 129, 0.35);
+    color: #34D399;
   }
 
   html.dark .nav-drawer #btn-close-nav-drawer {
-    background: rgba(17, 19, 23, 0.08);
-    border-color: rgba(17, 19, 23, 0.14);
-    color: #111317;
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.14);
+    color: #F8FAFC;
   }
 
   html.dark .nav-drawer .drawer-footer {
-    border-top: 1px solid rgba(17, 19, 23, 0.10) !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
   }
 
   html.dark .mobile-dock {
@@ -8792,4 +8793,52 @@ html.dark .uas-row-inline-error {
   height: 100%;
   object-fit: contain;
   background: transparent;
+}
+
+/* Absen Guru Form Footer & Photo Preview */
+.absen-form-footer {
+  justify-content: flex-end;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle, rgba(15, 23, 42, 0.08));
+}
+
+html.dark .absen-form-footer {
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+#guru-absen-foto-preview img {
+  max-height: 140px;
+  border-radius: 12px;
+  object-fit: cover;
+  display: block;
+}
+
+/* Kalkulator 2-Button Bottom Action Bar */
+.calc-bottom-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 14px;
+  margin-top: 12px;
+  border-top: 1px solid var(--border-subtle, rgba(15, 23, 42, 0.08));
+  overflow: visible;
+  position: relative;
+}
+
+html.dark .calc-bottom-action-bar {
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+@media (max-width: 959px) {
+  .calc-bottom-action-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .calc-bottom-action-bar > .btn,
+  .calc-bottom-action-bar > .rekap-export-dropdown,
+  .calc-bottom-action-bar > .rekap-export-dropdown > .btn {
+    width: 100%;
+    justify-content: center;
+  }
 }
