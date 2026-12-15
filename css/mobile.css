@@ -370,3 +370,64 @@ body {
   word-break: break-word;
   overflow-wrap: anywhere;
 }
+
+/* Native App Bottom-Sheet Modals (Mobile) */
+.modal-backdrop {
+  align-items: flex-end !important;
+  padding: 0 !important;
+}
+
+.modal-backdrop .modal-panel,
+.modal-backdrop .modal-dialog,
+.modal-backdrop .modal-card {
+  width: 100% !important;
+  max-width: 100% !important;
+  max-height: 92dvh !important;
+  border-radius: 20px 20px 0 0 !important;
+  display: flex;
+  flex-direction: column;
+  margin: 0 !important;
+}
+
+.modal-backdrop .modal-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--surface-bg, #ffffff);
+  border-radius: 20px 20px 0 0;
+}
+
+.modal-backdrop .modal-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.modal-backdrop .modal-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  background: var(--surface-bg, #ffffff);
+}
+
+html.dark .modal-backdrop .modal-header,
+html.dark .modal-backdrop .modal-footer {
+  background: var(--surface-bg, #111827);
+}
+
+/* Swipeable Filter Chips & App-Main Bottom Padding */
+.filter-chip-row {
+  flex-wrap: nowrap !important;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 4px;
+}
+
+.filter-chip-row::-webkit-scrollbar {
+  display: none;
+}
+
+.app-main {
+  padding-bottom: 104px !important;
+}

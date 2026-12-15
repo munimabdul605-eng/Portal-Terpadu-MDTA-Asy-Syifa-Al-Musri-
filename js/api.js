@@ -2475,6 +2475,8 @@
       id_santri: String(pick(raw, ['id_santri'], '')),
       nama_santri: String(pick(raw, ['nama_santri', 'nama'], '-')),
       kelas: String(pick(raw, ['kelas'], '')),
+      mapel: String(pick(raw, ['mapel', 'mata_pelajaran'], '')).trim(),
+      kategori_program: String(pick(raw, ['kategori_program'], '')).trim(),
       periode: String(pick(raw, ['periode'], 'Ganjil 2026/2027')),
       n_harian: resolved.n_harian,
       n_uas: resolved.n_uas,
