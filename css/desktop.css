@@ -23,7 +23,7 @@ body.is-authenticated .app-shell {
 }
 
 /* Clean Left Sidebar adaptif Light/Dark Mode dengan label menu jelas */
-body.is-authenticated .nav-drawer {
+body.is-authenticated #app-nav-drawer.nav-drawer {
   position: sticky;
   top: 0;
   left: auto;
@@ -34,8 +34,9 @@ body.is-authenticated .nav-drawer {
   flex-shrink: 0;
   display: flex !important;
   flex-direction: column;
-  background: var(--surface-bg);
-  border-right: 1px solid var(--border-color);
+  background: #FFFFFF;
+  color: #0F172A;
+  border-right: 1px solid #E2E8F0;
   box-shadow: none;
   transform: none !important;
   visibility: visible !important;
@@ -45,8 +46,9 @@ body.is-authenticated .nav-drawer {
   overflow-y: auto;
 }
 
-html.dark body.is-authenticated .nav-drawer {
-  background: #141824;
+html.dark body.is-authenticated #app-nav-drawer.nav-drawer {
+  background: #0F172A;
+  color: #F8FAFC;
   border-right-color: rgba(255, 255, 255, 0.08);
 }
 
@@ -57,92 +59,209 @@ body.is-authenticated #btn-close-nav-drawer,
   display: none !important;
 }
 
-body.is-authenticated .nav-drawer .drawer-header {
+body.is-authenticated #app-nav-drawer .tab-sliding-indicator,
+body.is-authenticated #app-nav-drawer .drawer-nav-item::before,
+body.is-authenticated #app-nav-drawer .drawer-nav-item[data-tooltip]::after,
+body.is-authenticated #app-nav-drawer #btn-logout[data-tooltip]::after {
+  display: none !important;
+}
+
+body.is-authenticated #app-nav-drawer .drawer-header {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 4px 6px 14px;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid #E2E8F0;
   margin-bottom: 12px;
 }
 
-body.is-authenticated .nav-drawer .drawer-user-card {
+html.dark body.is-authenticated #app-nav-drawer .drawer-header {
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+body.is-authenticated #app-nav-drawer .drawer-user-card,
+body.is-authenticated #app-nav-drawer .drawer-head {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 10px;
-  border-radius: 16px;
-  background: var(--surface-subtle);
-  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
   margin-bottom: 12px;
 }
 
-body.is-authenticated .nav-drawer .drawer-section-label {
+html.dark body.is-authenticated #app-nav-drawer .drawer-user-card,
+html.dark body.is-authenticated #app-nav-drawer .drawer-head {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+body.is-authenticated #app-nav-drawer .drawer-profile-name {
+  color: #0F172A;
+}
+
+html.dark body.is-authenticated #app-nav-drawer .drawer-profile-name {
+  color: #F8FAFC;
+}
+
+body.is-authenticated #app-nav-drawer .drawer-profile-role,
+body.is-authenticated #app-nav-drawer .drawer-profile-kelas {
+  color: #475569;
+}
+
+html.dark body.is-authenticated #app-nav-drawer .drawer-profile-role,
+html.dark body.is-authenticated #app-nav-drawer .drawer-profile-kelas {
+  color: #94A3B8;
+}
+
+body.is-authenticated #app-nav-drawer .drawer-section-label {
   display: block;
   font-size: 0.7rem;
   font-weight: 700;
   text-transform: uppercase;
-  color: var(--text-muted);
+  color: #64748B;
   padding: 8px 10px 4px;
 }
 
-body.is-authenticated .nav-drawer .drawer-nav-list {
+html.dark body.is-authenticated #app-nav-drawer .drawer-section-label {
+  color: #94A3B8;
+}
+
+body.is-authenticated #app-nav-drawer .drawer-nav-list {
   display: flex;
   flex-direction: column;
   gap: 4px;
   width: 100%;
 }
 
-body.is-authenticated .nav-drawer .drawer-nav-item {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  font-size: 0.86rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-  background: transparent;
-  border: 1px solid transparent;
-  text-align: left;
+body.is-authenticated #app-nav-drawer .drawer-nav-item,
+body.is-authenticated #app-nav-drawer .portal-tablist.drawer-nav-list .tab-btn {
+  width: 100% !important;
+  height: auto !important;
+  min-height: 42px !important;
+  margin: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  padding: 10px 12px !important;
+  border-radius: 12px !important;
+  font-size: 0.875rem !important;
+  font-weight: 600 !important;
+  color: #334155 !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  text-align: left !important;
+  box-shadow: none !important;
   transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
 
-body.is-authenticated .nav-drawer .drawer-nav-item:hover {
-  background: var(--surface-subtle);
-  color: var(--text-primary);
+body.is-authenticated #app-nav-drawer .drawer-nav-item svg,
+body.is-authenticated #app-nav-drawer .drawer-nav-item i {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: #64748B;
 }
 
-body.is-authenticated .nav-drawer .drawer-nav-item[aria-selected="true"] {
-  background: rgba(5, 150, 105, 0.12);
-  color: #059669;
-  border-color: rgba(5, 150, 105, 0.22);
-  font-weight: 700;
+html.dark body.is-authenticated #app-nav-drawer .drawer-nav-item,
+html.dark body.is-authenticated #app-nav-drawer .portal-tablist.drawer-nav-list .tab-btn {
+  color: #CBD5E1 !important;
 }
 
-html.dark body.is-authenticated .nav-drawer .drawer-nav-item[aria-selected="true"] {
-  background: rgba(16, 185, 129, 0.18);
-  color: #34D399;
-  border-color: rgba(16, 185, 129, 0.3);
+html.dark body.is-authenticated #app-nav-drawer .drawer-nav-item svg,
+html.dark body.is-authenticated #app-nav-drawer .drawer-nav-item i {
+  color: #94A3B8;
 }
 
-body.is-authenticated .nav-drawer .drawer-nav-item .tab-label-desktop {
+body.is-authenticated #app-nav-drawer .drawer-nav-item:hover,
+body.is-authenticated #app-nav-drawer .portal-tablist.drawer-nav-list .tab-btn:hover {
+  background: #F1F5F9 !important;
+  color: #0F172A !important;
+}
+
+html.dark body.is-authenticated #app-nav-drawer .drawer-nav-item:hover,
+html.dark body.is-authenticated #app-nav-drawer .portal-tablist.drawer-nav-list .tab-btn:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #F8FAFC !important;
+}
+
+body.is-authenticated #app-nav-drawer .drawer-nav-item[aria-selected="true"],
+body.is-authenticated #app-nav-drawer .drawer-nav-item.is-active,
+body.is-authenticated #app-nav-drawer .portal-tablist.drawer-nav-list .tab-btn[aria-selected="true"] {
+  background: rgba(5, 150, 105, 0.12) !important;
+  color: #047857 !important;
+  border-color: rgba(5, 150, 105, 0.28) !important;
+  font-weight: 700 !important;
+}
+
+body.is-authenticated #app-nav-drawer .drawer-nav-item[aria-selected="true"] svg,
+body.is-authenticated #app-nav-drawer .drawer-nav-item.is-active svg,
+body.is-authenticated #app-nav-drawer .drawer-nav-item[aria-selected="true"] span,
+body.is-authenticated #app-nav-drawer .drawer-nav-item.is-active span,
+body.is-authenticated #app-nav-drawer .portal-tablist.drawer-nav-list .tab-btn[aria-selected="true"] span {
+  color: #047857 !important;
+}
+
+html.dark body.is-authenticated #app-nav-drawer .drawer-nav-item[aria-selected="true"],
+html.dark body.is-authenticated #app-nav-drawer .drawer-nav-item.is-active,
+html.dark body.is-authenticated #app-nav-drawer .portal-tablist.drawer-nav-list .tab-btn[aria-selected="true"] {
+  background: rgba(16, 185, 129, 0.18) !important;
+  color: #34D399 !important;
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+
+html.dark body.is-authenticated #app-nav-drawer .drawer-nav-item[aria-selected="true"] svg,
+html.dark body.is-authenticated #app-nav-drawer .drawer-nav-item.is-active svg,
+html.dark body.is-authenticated #app-nav-drawer .drawer-nav-item[aria-selected="true"] span,
+html.dark body.is-authenticated #app-nav-drawer .drawer-nav-item.is-active span,
+html.dark body.is-authenticated #app-nav-drawer .portal-tablist.drawer-nav-list .tab-btn[aria-selected="true"] span {
+  color: #34D399 !important;
+}
+
+body.is-authenticated #app-nav-drawer .drawer-nav-item span,
+body.is-authenticated #app-nav-drawer .drawer-nav-item .tab-label-desktop {
   display: inline !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-body.is-authenticated .nav-drawer .drawer-nav-item .tab-label-mobile {
+body.is-authenticated #app-nav-drawer .drawer-nav-item .tab-label-mobile {
   display: none !important;
 }
 
-body.is-authenticated .nav-drawer .drawer-footer {
+body.is-authenticated #app-nav-drawer .drawer-footer {
   margin-top: auto;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-color);
+  padding: 12px 0 0;
+  border-top: 1px solid #E2E8F0 !important;
+  background: transparent !important;
 }
 
-body.is-authenticated .nav-drawer .drawer-footer span {
+html.dark body.is-authenticated #app-nav-drawer .drawer-footer {
+  border-top-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+body.is-authenticated #app-nav-drawer #btn-logout {
+  width: 100% !important;
+  height: auto !important;
+  min-height: 42px !important;
+  padding: 10px 12px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  border-radius: 12px !important;
+  color: #DC2626 !important;
+  font-weight: 600 !important;
+}
+
+html.dark body.is-authenticated #app-nav-drawer #btn-logout {
+  color: #F87171 !important;
+}
+
+body.is-authenticated #app-nav-drawer .drawer-footer span {
   display: inline !important;
 }
 

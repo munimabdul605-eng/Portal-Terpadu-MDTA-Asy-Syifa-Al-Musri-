@@ -1149,7 +1149,7 @@
           <div class="modal-header">
             <div>
               <h3 id="uas-hist-modal-title" class="heading-md">Riwayat Nilai UAS Tersimpan</h3>
-              <p class="text-muted" style="margin:2px 0 0;font-size:0.78rem;">Telusuri, edit satuan, atau muat semua ke kalkulator tanpa mengubah filter utama.</p>
+              <p class="text-muted" style="margin:2px 0 0;font-size:0.78rem;">Telusuri, edit langsung di dalam modal, lalu klik Simpan &amp; Kirim Ulang Perubahan.</p>
             </div>
             <button type="button" id="btn-close-uas-history-modal" class="btn btn-secondary btn-icon-sm" aria-label="Tutup modal riwayat UAS">
               <i data-lucide="x" aria-hidden="true"></i>
@@ -1217,9 +1217,19 @@
       const prevM = mSel ? mSel.value : '';
       const prevP = pSel ? pSel.value : '';
       if (kSel) {
-        const kelasOpts = Array.from(new Set(allPool.map((i) => String(i.kelas || '').trim()).filter(Boolean)));
-        kSel.innerHTML = ['<option value="">Semua Kelas</option>'].concat(kelasOpts.map((k) => `<option value="${UI.esc(k)}">${UI.esc(k)}</option>`)).join('');
-        kSel.value = kelasOpts.includes(prevK) ? prevK : '';
+        const allowedGuru = scope === 'guru' ? getAllowedClasses('guru', activeSess) : [];
+        if (scope === 'guru' && allowedGuru.length === 1) {
+          kSel.innerHTML = `<option value="${UI.esc(allowedGuru[0])}">${UI.esc(allowedGuru[0])}</option>`;
+          kSel.value = allowedGuru[0];
+          kSel.disabled = true;
+        } else {
+          kSel.disabled = false;
+          const kelasOpts = scope === 'guru' && allowedGuru.length > 0
+            ? allowedGuru
+            : Array.from(new Set(allPool.map((i) => String(i.kelas || '').trim()).filter(Boolean)));
+          kSel.innerHTML = ['<option value="">Semua Kelas</option>'].concat(kelasOpts.map((k) => `<option value="${UI.esc(k)}">${UI.esc(k)}</option>`)).join('');
+          kSel.value = kelasOpts.includes(prevK) ? prevK : '';
+        }
       }
       if (mSel) {
         const mapelOpts = Array.from(new Set([
@@ -1272,7 +1282,7 @@
         <div class="toolbar-actions" style="margin-bottom:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
           <span class="text-muted mono-num" style="font-size:0.78rem;">Menampilkan ${filtered.length} entri · Edit langsung lalu klik Simpan &amp; Kirim Ulang</span>
         </div>
-        <div class="stack-gap" style="gap:8px;max-height:52vh;overflow-y:auto;padding-right:2px;">
+        <div class="stack-gap hist-modal-list-scroll" style="gap:8px;">
           ${filtered.map((item, idx) => {
             const pred = getPredicate(item.nilai_uas);
             const idAttr = UI.esc(item.id_uas || '');
@@ -1327,21 +1337,26 @@
         const hfIn = rowEl.querySelector(`[data-uas-hist-half="${idx}"]`);
         const badge = rowEl.querySelector('[data-uas-hist-score]');
         const recalc = () => {
-          const pg = Math.max(0, Number(pgIn?.value || 0));
-          const es = Math.max(0, Number(esIn?.value || 0));
-          const hf = Math.max(0, Number(hfIn?.value || 0));
+          const pg = Number(pgIn?.value || 0);
+          const es = Number(esIn?.value || 0);
+          const hf = Number(hfIn?.value || 0);
           const scheme = getActiveScheme();
-          const score = Math.min(100, computeUasScore ? computeUasScore(pg, es, hf, scheme) : Math.round(((pg / Math.max(1, scheme.maxPg || 25)) * 70 + ((es + hf * 0.5) / Math.max(1, scheme.maxEssay || 10)) * 30) * 10) / 10);
-          const p = getPredicate(score);
+          const calc = computeRowUAS({ pg_benar: pg, essay_benar: es, setengah_benar: hf }, scheme);
+          if (pgIn) pgIn.classList.toggle('input-error-hard', Boolean(calc.pgError));
+          if (esIn) esIn.classList.toggle('input-error-hard', Boolean(calc.essayError));
+          if (hfIn) hfIn.classList.toggle('input-error-hard', Boolean(calc.essayError));
+          const score = calc.nilaiAkhir;
+          const p = calc.pred || getPredicate(score);
           if (badge) {
             badge.className = `status-badge ${p.cls} mono-num`;
             badge.textContent = `${score.toFixed(1)} (${p.code})`;
           }
           if (item) {
-            item._editedPg = pg;
-            item._editedEssay = es;
-            item._editedHalf = hf;
+            item._editedPg = calc.pgVal;
+            item._editedEssay = calc.essayVal;
+            item._editedHalf = calc.halfVal;
             item._editedScore = score;
+            item._hasError = calc.errors.length > 0;
           }
         };
         [pgIn, esIn, hfIn].forEach((el) => el?.addEventListener('input', recalc));
@@ -1359,6 +1374,11 @@
       if (saveAllHistBtn) {
         saveAllHistBtn.onclick = async () => {
           if (filtered.length === 0) return;
+          const hasInvalid = filtered.some((item) => item && item._hasError);
+          if (hasInvalid) {
+            UI.toast('Ada input PG/Essay yang melebihi batas skema soal. Perbaiki kolom merah terlebih dahulu.', 'error');
+            return;
+          }
           const sessNow = getScopeSession(scope);
           const payloads = filtered.map((item, idx) => {
             const rowEl = listBox.querySelector(`[data-uas-hist-row="${idx}"]`);
@@ -3125,22 +3145,22 @@
 
       const rankMap = computeRankMap(visible, w);
       const showCatatan = Boolean(toggleCatatanEl && toggleCatatanEl.checked);
+      const isSingleGuruClass = scope === 'guru' && allowed.length === 1;
       tbody.innerHTML = pageVisible
         .map((row, idx) => {
           const finalScore = computeRowScore(row, w);
           const pred = getPredicate(finalScore);
           const rankVal = rankMap.has(row.uid) ? `#${rankMap.get(row.uid)}` : '-';
+          const kelasCellHtml = isSingleGuruClass
+            ? `<span class="text-muted" style="font-size:0.82rem;font-weight:600;white-space:nowrap;">${UI.esc(row.kelas || allowed[0])}</span><input type="hidden" data-field="kelas" value="${UI.esc(row.kelas || allowed[0])}" />`
+            : `<select class="select-control table-input" data-field="kelas" aria-label="Kelas baris ${idx + 1}">${buildRowKelasOptionsHtml(row.kelas)}</select>`;
           return `
             <tr data-row-uid="${UI.esc(row.uid)}">
               <td class="mono-num rc-no" data-label="No">${startRowIdx + idx + 1}</td>
               <td class="rc-nama" data-label="Nama Santri">
                 <input type="text" list="${scope}-raport-santri-list" class="table-input table-input-name" data-field="nama_santri" value="${UI.esc(row.nama_santri)}" aria-label="Nama santri baris ${idx + 1}" placeholder="Nama santri" />
               </td>
-              <td class="rc-kelas" data-label="Kelas">
-                <select class="select-control table-input" data-field="kelas" aria-label="Kelas baris ${idx + 1}">
-                  ${buildRowKelasOptionsHtml(row.kelas)}
-                </select>
-              </td>
+              <td class="rc-kelas" data-label="Kelas">${kelasCellHtml}</td>
               <td class="rc-harian rc-harian-col" data-label="N. Harian"${w.onHarian ? '' : ' hidden'}>
                 <input type="number" min="0" max="100" step="0.1" class="table-input table-input-num" data-field="n_harian" value="${UI.esc(row.n_harian)}" aria-label="Nilai harian ${UI.esc(row.nama_santri || `baris ${idx + 1}`)}" />
               </td>
@@ -3216,307 +3236,7 @@
           targetRow.kelas = el.value;
           persistValidRaportRows();
           if (kelasFilter.value && normKelasKey(el.value) !== normKelasKey(kelasFilter.value)) {
-            syncDynamicMapelOptions(mapelInput);
     renderRows();
-
-    function updateRaportHistorySummary() {
-      const sumEl = document.getElementById(`${scope}-raport-history-summary`);
-      const sess = getScopeSession(scope);
-      const pool = scope === 'guru'
-        ? API.filterByGuruScope(STATE.nilaiRaportSaved || [], sess, 'kelas')
-        : (STATE.nilaiRaportSaved || []);
-      const uniqueMapels = new Set(pool.map((r) => String(r.mapel || 'Umum').trim()).filter(Boolean));
-      if (sumEl) {
-        sumEl.textContent = pool.length > 0
-          ? `${pool.length} entri · ${uniqueMapels.size} mapel tersimpan`
-          : 'Belum ada riwayat nilai raport tersimpan';
-      }
-    }
-    updateRaportHistorySummary();
-
-    function ensureRaportHistoryModal() {
-      let modal = document.getElementById('modal-raport-history');
-      if (modal) return modal;
-      modal = document.createElement('div');
-      modal.id = 'modal-raport-history';
-      modal.className = 'modal-backdrop';
-      modal.hidden = true;
-      modal.innerHTML = `
-        <div class="modal-panel modal-panel-lg" role="dialog" aria-modal="true" aria-labelledby="raport-hist-modal-title">
-          <div class="modal-header">
-            <div>
-              <h3 id="raport-hist-modal-title" class="heading-md">Riwayat Nilai Raport Tersimpan</h3>
-              <p class="text-muted" style="margin:2px 0 0;font-size:0.78rem;">Telusuri, edit satuan, atau muat semua ke kalkulator tanpa mengubah filter utama.</p>
-            </div>
-            <button type="button" id="btn-close-raport-history-modal" class="btn btn-secondary btn-icon-sm" aria-label="Tutup modal riwayat raport">
-              <i data-lucide="x" aria-hidden="true"></i>
-            </button>
-          </div>
-          <div class="modal-body stack-gap">
-            <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
-              <div class="field-group">
-                <label class="field-label" for="raport-hist-filter-kelas">Filter Kelas</label>
-                <select id="raport-hist-filter-kelas" class="select-control"><option value="">Semua Kelas</option></select>
-              </div>
-              <div class="field-group">
-                <label class="field-label" for="raport-hist-filter-mapel">Filter Mapel</label>
-                <select id="raport-hist-filter-mapel" class="select-control"><option value="">Semua Mapel</option></select>
-              </div>
-              <div class="field-group">
-                <label class="field-label" for="raport-hist-filter-periode">Filter Periode</label>
-                <select id="raport-hist-filter-periode" class="select-control"><option value="">Semua Periode</option></select>
-              </div>
-              <div class="field-group">
-                <label class="field-label" for="raport-hist-filter-search">Cari Santri</label>
-                <input id="raport-hist-filter-search" type="search" class="input-control" placeholder="Ketik nama santri..." />
-              </div>
-            </div>
-            <div id="raport-hist-modal-list"></div>
-          </div>
-          <div class="modal-footer" style="justify-content:flex-end;gap:8px;flex-wrap:wrap;">
-            <button type="button" id="btn-raport-hist-save-all" class="btn btn-primary btn-sm">
-              <i data-lucide="save" aria-hidden="true"></i>
-              <span>Simpan &amp; Kirim Ulang Perubahan</span>
-            </button>
-            <button type="button" id="btn-raport-hist-close-footer" class="btn btn-secondary btn-sm">Tutup</button>
-          </div>
-        </div>
-      `;
-      document.body.appendChild(modal);
-      UI.refreshIcons(modal);
-      const closeModal = () => UI.closeModal('modal-raport-history');
-      modal.querySelector('#btn-close-raport-history-modal')?.addEventListener('click', closeModal);
-      modal.querySelector('#btn-raport-hist-close-footer')?.addEventListener('click', closeModal);
-      return modal;
-    }
-
-    function renderRaportHistoryModalBody() {
-      const modal = ensureRaportHistoryModal();
-      const kSel = modal.querySelector('#raport-hist-filter-kelas');
-      const mSel = modal.querySelector('#raport-hist-filter-mapel');
-      const pSel = modal.querySelector('#raport-hist-filter-periode');
-      const listBox = modal.querySelector('#raport-hist-modal-list');
-      if (!listBox) return;
-      const sess = getScopeSession(scope);
-      const allPool = scope === 'guru'
-        ? API.filterByGuruScope(STATE.nilaiRaportSaved || [], sess, 'kelas')
-        : (STATE.nilaiRaportSaved || []);
-      const prevK = kSel ? kSel.value : '';
-      const prevM = mSel ? mSel.value : '';
-      const prevP = pSel ? pSel.value : '';
-      if (kSel) {
-        const opts = Array.from(new Set(allPool.map((r) => String(r.kelas || '').trim()).filter(Boolean)));
-        kSel.innerHTML = ['<option value="">Semua Kelas</option>'].concat(opts.map((k) => `<option value="${UI.esc(k)}">${UI.esc(k)}</option>`)).join('');
-        kSel.value = opts.includes(prevK) ? prevK : '';
-      }
-      if (mSel) {
-        const opts = Array.from(new Set([
-          ...(Array.isArray(CONFIG.MAPEL_OPTIONS) ? CONFIG.MAPEL_OPTIONS : []),
-          ...allPool.map((r) => String(r.mapel || 'Umum').trim()).filter(Boolean),
-          'Umum',
-        ]));
-        mSel.innerHTML = ['<option value="">Semua Mapel</option>'].concat(opts.map((m) => `<option value="${UI.esc(m)}">${UI.esc(m)}</option>`)).join('');
-        mSel.value = opts.includes(prevM) ? prevM : '';
-      }
-      if (pSel) {
-        const opts = Array.from(new Set(allPool.map((r) => String(r.periode || '').trim()).filter(Boolean)));
-        pSel.innerHTML = ['<option value="">Semua Periode</option>'].concat(opts.map((p) => `<option value="${UI.esc(p)}">${UI.esc(p)}</option>`)).join('');
-        pSel.value = opts.includes(prevP) ? prevP : '';
-      }
-      const searchEl = modal.querySelector('#raport-hist-filter-search');
-      const fK = kSel ? normKelasKey(kSel.value) : '';
-      const fM = mSel ? normMapelKey(mSel.value) : '';
-      const fP = pSel ? String(pSel.value || '').trim().toLowerCase() : '';
-      const fQ = searchEl ? String(searchEl.value || '').trim().toLowerCase() : '';
-      const filtered = allPool.filter((r) => {
-        if (fK && normKelasKey(r.kelas) !== fK) return false;
-        if (fM && normMapelKey(r.mapel || 'Umum') !== fM) return false;
-        if (fP && String(r.periode || '').trim().toLowerCase() !== fP) return false;
-        if (fQ) {
-          const hay = `${r.nama_santri || ''} ${r.kelas || ''} ${r.mapel || ''}`.toLowerCase();
-          if (!hay.includes(fQ)) return false;
-        }
-        return true;
-      });
-      if (filtered.length === 0) {
-        listBox.innerHTML = UI.renderStateBox({ type: 'empty', title: 'Belum ada riwayat nilai raport', message: 'Tidak ada data raport yang cocok dengan filter.' });
-        UI.refreshIcons(listBox);
-        return;
-      }
-      const allMapelChoices = Array.from(new Set([
-        ...(Array.isArray(CONFIG.MAPEL_OPTIONS) ? CONFIG.MAPEL_OPTIONS : []),
-        ...allPool.map((r) => String(r.mapel || 'Umum').trim()).filter(Boolean),
-        'Umum',
-      ]));
-      listBox.innerHTML = `
-        <div class="toolbar-actions" style="margin-bottom:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <span class="text-muted mono-num" style="font-size:0.78rem;">Menampilkan ${filtered.length} entri · Edit langsung lalu klik Simpan &amp; Kirim Ulang</span>
-        </div>
-        <div class="stack-gap" style="gap:8px;max-height:52vh;overflow-y:auto;padding-right:2px;">
-          ${filtered.map((item, idx) => {
-            const curMapel = String(item.mapel || 'Umum').trim();
-            return `
-            <div class="sub-surface uas-history-item" data-raport-hist-row="${idx}" style="flex-direction:column;align-items:stretch;gap:8px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                <div>
-                  <div class="uas-history-name">${UI.esc(item.nama_santri || '-')}</div>
-                  <div class="text-muted uas-history-meta">${UI.esc(item.kelas || '-')} · ${UI.esc(item.periode || '-')}</div>
-                </div>
-                <span class="status-badge status-hadir mono-num" data-raport-hist-score>${Number(item.n_akhir || 0).toFixed(1)} (${UI.esc(item.grade || '-')})</span>
-              </div>
-              <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;">
-                <div class="field-group">
-                  <label class="field-label" style="font-size:0.7rem;">Mapel</label>
-                  <select class="select-control" data-raport-hist-mapel="${idx}" style="min-height:36px;font-size:0.8rem;">
-                    ${allMapelChoices.map((m) => `<option value="${UI.esc(m)}" ${m === curMapel ? 'selected' : ''}>${UI.esc(m)}</option>`).join('')}
-                  </select>
-                </div>
-                <div class="field-group">
-                  <label class="field-label" style="font-size:0.7rem;">Harian</label>
-                  <input type="number" min="0" max="100" step="0.1" class="input-control mono-num" data-raport-hist-harian="${idx}" value="${Number(item.n_harian || 0)}" style="min-height:36px;font-size:0.85rem;" />
-                </div>
-                <div class="field-group">
-                  <label class="field-label" style="font-size:0.7rem;">UAS</label>
-                  <input type="number" min="0" max="100" step="0.1" class="input-control mono-num" data-raport-hist-uas="${idx}" value="${Number(item.n_uas || 0)}" style="min-height:36px;font-size:0.85rem;" />
-                </div>
-                <div class="field-group">
-                  <label class="field-label" style="font-size:0.7rem;">Hadir %</label>
-                  <input type="number" min="0" max="100" step="0.1" class="input-control mono-num" data-raport-hist-hadir="${idx}" value="${Number(item.n_kehadiran || 0)}" style="min-height:36px;font-size:0.85rem;" />
-                </div>
-              </div>
-            </div>`;
-          }).join('')}
-        </div>
-      `;
-
-      listBox.querySelectorAll('[data-raport-hist-row]').forEach((rowEl) => {
-        const idx = Number(rowEl.getAttribute('data-raport-hist-row'));
-        const item = filtered[idx];
-        const hIn = rowEl.querySelector(`[data-raport-hist-harian="${idx}"]`);
-        const uIn = rowEl.querySelector(`[data-raport-hist-uas="${idx}"]`);
-        const kIn = rowEl.querySelector(`[data-raport-hist-hadir="${idx}"]`);
-        const badge = rowEl.querySelector('[data-raport-hist-score]');
-        const recalc = () => {
-          const h = Math.min(100, Math.max(0, Number(hIn?.value || 0)));
-          const u = Math.min(100, Math.max(0, Number(uIn?.value || 0)));
-          const k = Math.min(100, Math.max(0, Number(kIn?.value || 0)));
-          const bh = Number(item?.bobot_harian || 40);
-          const bu = Number(item?.bobot_uas || 40);
-          const bk = Number(item?.bobot_kehadiran || 20);
-          const sumB = Math.max(1, bh + bu + bk);
-          const akhir = Math.round(((h * bh + u * bu + k * bk) / sumB) * 10) / 10;
-          const g = typeof API.computeRaportGrade === 'function' ? API.computeRaportGrade(akhir) : getPredicate(akhir).code;
-          if (badge) badge.textContent = `${akhir.toFixed(1)} (${g})`;
-          if (item) {
-            item._editedHarian = h;
-            item._editedUas = u;
-            item._editedHadir = k;
-            item._editedAkhir = akhir;
-            item._editedGrade = g;
-          }
-        };
-        [hIn, uIn, kIn].forEach((el) => el?.addEventListener('input', recalc));
-      });
-
-      const rSearchEl = modal.querySelector('#raport-hist-filter-search');
-      if (rSearchEl && !rSearchEl.dataset.bound) {
-        rSearchEl.dataset.bound = '1';
-        rSearchEl.addEventListener('input', () => renderRaportHistoryModalBody());
-      }
-
-      const saveAllRaportHistBtn = modal.querySelector('#btn-raport-hist-save-all');
-      if (saveAllRaportHistBtn) {
-        saveAllRaportHistBtn.onclick = async () => {
-          if (filtered.length === 0) return;
-          const sessNow = getScopeSession(scope);
-          const payloads = filtered.map((item, idx) => {
-            const rowEl = listBox.querySelector(`[data-raport-hist-row="${idx}"]`);
-            const h = Number(rowEl?.querySelector(`[data-raport-hist-harian="${idx}"]`)?.value ?? item.n_harian ?? 0);
-            const u = Number(rowEl?.querySelector(`[data-raport-hist-uas="${idx}"]`)?.value ?? item.n_uas ?? 0);
-            const k = Number(rowEl?.querySelector(`[data-raport-hist-hadir="${idx}"]`)?.value ?? item.n_kehadiran ?? 0);
-            const mapelVal = String(rowEl?.querySelector(`[data-raport-hist-mapel="${idx}"]`)?.value || item.mapel || 'Umum').trim();
-            const akhir = item._editedAkhir !== undefined ? item._editedAkhir : Number(item.n_akhir || 0);
-            const grade = item._editedGrade !== undefined ? item._editedGrade : (item.grade || '');
-            return {
-              id_raport: item.id_raport || '',
-              id_santri: item.id_santri || '',
-              nama_santri: item.nama_santri || '',
-              kelas: item.kelas || '',
-              mapel: mapelVal,
-              periode: item.periode || '',
-              n_harian: h,
-              n_uas: u,
-              n_kehadiran: k,
-              bobot_harian: item.bobot_harian || 40,
-              bobot_uas: item.bobot_uas || 40,
-              bobot_kehadiran: item.bobot_kehadiran || 20,
-              n_akhir: akhir,
-              grade,
-              keterangan: item.keterangan || '',
-              id_guru: sessNow?.id_user || item.id_guru || '',
-              nama_guru: sessNow?.nama_lengkap || sessNow?.username || item.nama_guru || '',
-            };
-          });
-          UI.setButtonLoading(saveAllRaportHistBtn, true, 'Menyimpan...');
-          try {
-            await API.saveNilaiRaport(payloads);
-            if (typeof API.invalidateAdminReportCache === 'function') API.invalidateAdminReportCache();
-            if (CACHE_REF) CACHE_REF.set('nilai_raport', STATE.nilaiRaportSaved || []);
-            updateRaportHistorySummary();
-            renderRaportHistoryModalBody();
-            UI.toast(`${payloads.length} perubahan nilai Raport berhasil disimpan & dikirim ulang.`, 'success');
-          } catch (err) {
-            UI.toast(err.message || 'Gagal menyimpan perubahan riwayat Raport.', 'error');
-          } finally {
-            UI.setButtonLoading(saveAllRaportHistBtn, false);
-          }
-        };
-      }
-      listBox.querySelector('button[data-raport-load-batch="1"]')?.addEventListener('click', () => {
-        const first = filtered[0];
-        if (first) {
-          if (kelasFilter && first.kelas && scope !== 'guru') {
-            kelasFilter.value = first.kelas;
-            if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(kelasFilter);
-          }
-          if (mapelInput && first.mapel) {
-            mapelInput.value = first.mapel;
-            if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(mapelInput);
-          }
-        }
-        setRaportSessionReset(false);
-        reloadRaportForActiveFilter();
-        UI.closeModal('modal-raport-history');
-        UI.toast(`${filtered.length} riwayat raport dimuat ke kalkulator.`, 'success');
-      });
-      listBox.querySelectorAll('button[data-raport-edit]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const item = filtered[Number(btn.dataset.raportEdit)];
-          if (!item) return;
-          if (mapelInput && item.mapel) {
-            mapelInput.value = item.mapel;
-            if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(mapelInput);
-          }
-          setRaportSessionReset(false);
-          reloadRaportForActiveFilter();
-          UI.closeModal('modal-raport-history');
-          UI.toast(`Data raport "${item.nama_santri}" dimuat ke kalkulator.`, 'info');
-        });
-      });
-      UI.refreshIcons(listBox);
-    }
-
-    document.getElementById(`${scope}-raport-open-history`)?.addEventListener('click', () => {
-      const modal = ensureRaportHistoryModal();
-      [modal.querySelector('#raport-hist-filter-kelas'), modal.querySelector('#raport-hist-filter-mapel'), modal.querySelector('#raport-hist-filter-periode')].forEach((s) => {
-        if (s) s.onchange = () => renderRaportHistoryModalBody();
-      });
-      renderRaportHistoryModalBody();
-      UI.openModal('modal-raport-history');
-    });
-    document.getElementById(`${scope}-raport-refresh-hist`)?.addEventListener('click', () => {
-      syncSantriAndKehadiran(false, { force: true }).then(() => updateRaportHistorySummary());
-    });
             return;
           }
         } else if (field === 'catatan') {
@@ -4574,27 +4294,7 @@
         if (dl) dl.innerHTML = buildSantriDatalistOptions(scope, sess);
         updateSummaryAndScores();
       } else {
-        syncDynamicMapelOptions(mapelInput);
-    renderRows();
-
-    function updateRaportHistorySummary() {
-      const sumEl = document.getElementById(`${scope}-raport-history-summary`);
-      const sess = getScopeSession(scope);
-      const pool = scope === 'guru'
-        ? API.filterByGuruScope(STATE.nilaiRaportSaved || [], sess, 'kelas')
-        : (STATE.nilaiRaportSaved || []);
-      const uniqueMapels = new Set(pool.map((r) => String(r.mapel || 'Umum').trim()).filter(Boolean));
-      if (sumEl) {
-        sumEl.textContent = pool.length > 0
-          ? `${pool.length} entri · ${uniqueMapels.size} mapel tersimpan`
-          : 'Belum ada riwayat nilai raport tersimpan';
-      }
-    }
-    updateRaportHistorySummary();
-
-    document.getElementById(`${scope}-raport-refresh-hist`)?.addEventListener('click', () => {
-      syncSantriAndKehadiran(false, { force: true }).then(() => updateRaportHistorySummary());
-    });
+        renderRows();
       }
       if (
         !(refreshOpts && refreshOpts.skipFetch) &&
@@ -4647,6 +4347,328 @@
       }
     }
     updateRaportHistorySummary();
+
+    function ensureRaportHistoryModal() {
+      let modal = document.getElementById('modal-raport-history');
+      if (modal) return modal;
+      modal = document.createElement('div');
+      modal.id = 'modal-raport-history';
+      modal.className = 'modal-backdrop';
+      modal.hidden = true;
+      modal.innerHTML = `
+        <div class="modal-panel modal-panel-lg" role="dialog" aria-modal="true" aria-labelledby="raport-hist-modal-title">
+          <div class="modal-header">
+            <div>
+              <h3 id="raport-hist-modal-title" class="heading-md">Riwayat Nilai Raport Tersimpan</h3>
+              <p class="text-muted" style="margin:2px 0 0;font-size:0.78rem;">Telusuri, edit langsung di dalam modal, lalu klik Simpan &amp; Kirim Ulang Perubahan.</p>
+            </div>
+            <button type="button" id="btn-close-raport-history-modal" class="btn btn-secondary btn-icon-sm" aria-label="Tutup modal riwayat raport">
+              <i data-lucide="x" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="modal-body stack-gap">
+            <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
+              <div class="field-group">
+                <label class="field-label" for="raport-hist-filter-kelas">Filter Kelas</label>
+                <select id="raport-hist-filter-kelas" class="select-control"><option value="">Semua Kelas</option></select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="raport-hist-filter-mapel">Filter Mapel</label>
+                <select id="raport-hist-filter-mapel" class="select-control"><option value="">Semua Mapel</option></select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="raport-hist-filter-periode">Filter Periode</label>
+                <select id="raport-hist-filter-periode" class="select-control"><option value="">Semua Periode</option></select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="raport-hist-filter-search">Cari Santri</label>
+                <input id="raport-hist-filter-search" type="search" class="input-control" placeholder="Ketik nama santri..." />
+              </div>
+            </div>
+            <div id="raport-hist-modal-list"></div>
+          </div>
+          <div class="modal-footer" style="justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="btn-raport-hist-save-all" class="btn btn-primary btn-sm">
+              <i data-lucide="save" aria-hidden="true"></i>
+              <span>Simpan &amp; Kirim Ulang Perubahan</span>
+            </button>
+            <button type="button" id="btn-raport-hist-close-footer" class="btn btn-secondary btn-sm">Tutup</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+      UI.refreshIcons(modal);
+      const closeModal = () => UI.closeModal('modal-raport-history');
+      modal.querySelector('#btn-close-raport-history-modal')?.addEventListener('click', closeModal);
+      modal.querySelector('#btn-raport-hist-close-footer')?.addEventListener('click', closeModal);
+      return modal;
+    }
+
+    function renderRaportHistoryModalBody() {
+      const modal = ensureRaportHistoryModal();
+      const kSel = modal.querySelector('#raport-hist-filter-kelas');
+      const mSel = modal.querySelector('#raport-hist-filter-mapel');
+      const pSel = modal.querySelector('#raport-hist-filter-periode');
+      const listBox = modal.querySelector('#raport-hist-modal-list');
+      if (!listBox) return;
+      const sess = getScopeSession(scope);
+      const allPool = scope === 'guru'
+        ? API.filterByGuruScope(STATE.nilaiRaportSaved || [], sess, 'kelas')
+        : (STATE.nilaiRaportSaved || []);
+      const prevK = kSel ? kSel.value : '';
+      const prevM = mSel ? mSel.value : '';
+      const prevP = pSel ? pSel.value : '';
+      if (kSel) {
+        const allowedGuru = scope === 'guru' ? getAllowedClasses('guru', sess) : [];
+        if (scope === 'guru' && allowedGuru.length === 1) {
+          kSel.innerHTML = `<option value="${UI.esc(allowedGuru[0])}">${UI.esc(allowedGuru[0])}</option>`;
+          kSel.value = allowedGuru[0];
+          kSel.disabled = true;
+        } else {
+          kSel.disabled = false;
+          const opts = scope === 'guru' && allowedGuru.length > 0
+            ? allowedGuru
+            : Array.from(new Set(allPool.map((r) => String(r.kelas || '').trim()).filter(Boolean)));
+          kSel.innerHTML = ['<option value="">Semua Kelas</option>'].concat(opts.map((k) => `<option value="${UI.esc(k)}">${UI.esc(k)}</option>`)).join('');
+          kSel.value = opts.includes(prevK) ? prevK : '';
+        }
+      }
+      if (mSel) {
+        const opts = Array.from(new Set([
+          ...(Array.isArray(CONFIG.MAPEL_OPTIONS) ? CONFIG.MAPEL_OPTIONS : []),
+          ...allPool.map((r) => String(r.mapel || 'Umum').trim()).filter(Boolean),
+          'Umum',
+        ]));
+        mSel.innerHTML = ['<option value="">Semua Mapel</option>'].concat(opts.map((m) => `<option value="${UI.esc(m)}">${UI.esc(m)}</option>`)).join('');
+        mSel.value = opts.includes(prevM) ? prevM : '';
+      }
+      if (pSel) {
+        const opts = Array.from(new Set(allPool.map((r) => String(r.periode || '').trim()).filter(Boolean)));
+        pSel.innerHTML = ['<option value="">Semua Periode</option>'].concat(opts.map((p) => `<option value="${UI.esc(p)}">${UI.esc(p)}</option>`)).join('');
+        pSel.value = opts.includes(prevP) ? prevP : '';
+      }
+      const searchEl = modal.querySelector('#raport-hist-filter-search');
+      const fK = kSel ? normKelasKey(kSel.value) : '';
+      const fM = mSel ? normMapelKey(mSel.value) : '';
+      const fP = pSel ? String(pSel.value || '').trim().toLowerCase() : '';
+      const fQ = searchEl ? String(searchEl.value || '').trim().toLowerCase() : '';
+      const filtered = allPool.filter((r) => {
+        if (fK && normKelasKey(r.kelas) !== fK) return false;
+        if (fM && normMapelKey(r.mapel || 'Umum') !== fM) return false;
+        if (fP && String(r.periode || '').trim().toLowerCase() !== fP) return false;
+        if (fQ) {
+          const hay = `${r.nama_santri || ''} ${r.kelas || ''} ${r.mapel || ''}`.toLowerCase();
+          if (!hay.includes(fQ)) return false;
+        }
+        return true;
+      });
+      if (filtered.length === 0) {
+        listBox.innerHTML = UI.renderStateBox({ type: 'empty', title: 'Belum ada riwayat nilai raport', message: 'Tidak ada data raport yang cocok dengan filter.' });
+        UI.refreshIcons(listBox);
+        return;
+      }
+      const allMapelChoices = Array.from(new Set([
+        ...(Array.isArray(CONFIG.MAPEL_OPTIONS) ? CONFIG.MAPEL_OPTIONS : []),
+        ...allPool.map((r) => String(r.mapel || 'Umum').trim()).filter(Boolean),
+        'Umum',
+      ]));
+      listBox.innerHTML = `
+        <div class="toolbar-actions" style="margin-bottom:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <span class="text-muted mono-num" style="font-size:0.78rem;">Menampilkan ${filtered.length} entri · Edit langsung lalu klik Simpan &amp; Kirim Ulang</span>
+        </div>
+        <div class="stack-gap hist-modal-list-scroll" style="gap:8px;">
+          ${filtered.map((item, idx) => {
+            const curMapel = String(item.mapel || 'Umum').trim();
+            return `
+            <div class="sub-surface uas-history-item" data-raport-hist-row="${idx}" style="flex-direction:column;align-items:stretch;gap:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <div>
+                  <div class="uas-history-name">${UI.esc(item.nama_santri || '-')}</div>
+                  <div class="text-muted uas-history-meta">${UI.esc(item.kelas || '-')} · ${UI.esc(item.periode || '-')}</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span class="status-badge status-hadir mono-num" data-raport-hist-score>${Number(item.n_akhir || 0).toFixed(1)} (${UI.esc(item.grade || '-')})</span>
+                  <button type="button" class="btn btn-danger btn-icon-sm" data-raport-delete="${idx}" aria-label="Hapus riwayat raport ${UI.esc(item.nama_santri || '-')}" title="Hapus entri dari daftar">
+                    <i data-lucide="trash-2" aria-hidden="true"></i>
+                  </button>
+                </div>
+              </div>
+              <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;">
+                <div class="field-group">
+                  <label class="field-label" style="font-size:0.7rem;">Mapel</label>
+                  <select class="select-control" data-raport-hist-mapel="${idx}" style="min-height:36px;font-size:0.8rem;">
+                    ${allMapelChoices.map((m) => `<option value="${UI.esc(m)}" ${m === curMapel ? 'selected' : ''}>${UI.esc(m)}</option>`).join('')}
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" style="font-size:0.7rem;">Harian</label>
+                  <input type="number" min="0" max="100" step="0.1" class="input-control mono-num" data-raport-hist-harian="${idx}" value="${Number(item.n_harian || 0)}" style="min-height:36px;font-size:0.85rem;" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" style="font-size:0.7rem;">UAS</label>
+                  <input type="number" min="0" max="100" step="0.1" class="input-control mono-num" data-raport-hist-uas="${idx}" value="${Number(item.n_uas || 0)}" style="min-height:36px;font-size:0.85rem;" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" style="font-size:0.7rem;">Hadir %</label>
+                  <input type="number" min="0" max="100" step="0.1" class="input-control mono-num" data-raport-hist-hadir="${idx}" value="${Number(item.n_kehadiran || 0)}" style="min-height:36px;font-size:0.85rem;" />
+                </div>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>
+      `;
+
+      listBox.querySelectorAll('[data-raport-hist-row]').forEach((rowEl) => {
+        const idx = Number(rowEl.getAttribute('data-raport-hist-row'));
+        const item = filtered[idx];
+        const hIn = rowEl.querySelector(`[data-raport-hist-harian="${idx}"]`);
+        const uIn = rowEl.querySelector(`[data-raport-hist-uas="${idx}"]`);
+        const kIn = rowEl.querySelector(`[data-raport-hist-hadir="${idx}"]`);
+        const badge = rowEl.querySelector('[data-raport-hist-score]');
+        const recalc = () => {
+          const h = Math.min(100, Math.max(0, Number(hIn?.value || 0)));
+          const u = Math.min(100, Math.max(0, Number(uIn?.value || 0)));
+          const k = Math.min(100, Math.max(0, Number(kIn?.value || 0)));
+          const bh = Number(item?.bobot_harian || 40);
+          const bu = Number(item?.bobot_uas || 40);
+          const bk = Number(item?.bobot_kehadiran || 20);
+          const sumB = Math.max(1, bh + bu + bk);
+          const akhir = Math.round(((h * bh + u * bu + k * bk) / sumB) * 10) / 10;
+          const gRaw = typeof API.computeRaportGrade === 'function' ? API.computeRaportGrade(akhir) : getPredicate(akhir).code;
+          const g = gRaw && typeof gRaw === 'object' ? (gRaw.grade || gRaw.code || getPredicate(akhir).code) : String(gRaw || getPredicate(akhir).code);
+          if (badge) badge.textContent = `${akhir.toFixed(1)} (${g})`;
+          if (item) {
+            item._editedHarian = h;
+            item._editedUas = u;
+            item._editedHadir = k;
+            item._editedAkhir = akhir;
+            item._editedGrade = g;
+          }
+        };
+        [hIn, uIn, kIn].forEach((el) => el?.addEventListener('input', recalc));
+      });
+
+      const rSearchEl = modal.querySelector('#raport-hist-filter-search');
+      if (rSearchEl && !rSearchEl.dataset.bound) {
+        rSearchEl.dataset.bound = '1';
+        rSearchEl.addEventListener('input', () => renderRaportHistoryModalBody());
+      }
+
+      const saveAllRaportHistBtn = modal.querySelector('#btn-raport-hist-save-all');
+      if (saveAllRaportHistBtn) {
+        saveAllRaportHistBtn.onclick = async () => {
+          if (filtered.length === 0) return;
+          const sessNow = getScopeSession(scope);
+          const payloads = filtered.map((item, idx) => {
+            const rowEl = listBox.querySelector(`[data-raport-hist-row="${idx}"]`);
+            const h = Number(rowEl?.querySelector(`[data-raport-hist-harian="${idx}"]`)?.value ?? item.n_harian ?? 0);
+            const u = Number(rowEl?.querySelector(`[data-raport-hist-uas="${idx}"]`)?.value ?? item.n_uas ?? 0);
+            const k = Number(rowEl?.querySelector(`[data-raport-hist-hadir="${idx}"]`)?.value ?? item.n_kehadiran ?? 0);
+            const mapelVal = String(rowEl?.querySelector(`[data-raport-hist-mapel="${idx}"]`)?.value || item.mapel || 'Umum').trim();
+            const akhir = item._editedAkhir !== undefined ? item._editedAkhir : Number(item.n_akhir || 0);
+            const grade = item._editedGrade !== undefined ? item._editedGrade : (item.grade || '');
+            return {
+              id_raport: item.id_raport || '',
+              id_santri: item.id_santri || '',
+              nama_santri: item.nama_santri || '',
+              kelas: item.kelas || '',
+              mapel: mapelVal,
+              periode: item.periode || '',
+              n_harian: h,
+              n_uas: u,
+              n_kehadiran: k,
+              bobot_harian: item.bobot_harian || 40,
+              bobot_uas: item.bobot_uas || 40,
+              bobot_kehadiran: item.bobot_kehadiran || 20,
+              n_akhir: akhir,
+              grade,
+              keterangan: item.keterangan || '',
+              id_guru: sessNow?.id_user || item.id_guru || '',
+              nama_guru: sessNow?.nama_lengkap || sessNow?.username || item.nama_guru || '',
+            };
+          });
+          UI.setButtonLoading(saveAllRaportHistBtn, true, 'Menyimpan...');
+          try {
+            await API.saveNilaiRaport(payloads);
+            if (typeof API.invalidateAdminReportCache === 'function') API.invalidateAdminReportCache();
+            if (CACHE_REF) CACHE_REF.set('nilai_raport', STATE.nilaiRaportSaved || []);
+            updateRaportHistorySummary();
+            renderRaportHistoryModalBody();
+            UI.toast(`${payloads.length} perubahan nilai Raport berhasil disimpan & dikirim ulang.`, 'success');
+          } catch (err) {
+            UI.toast(err.message || 'Gagal menyimpan perubahan riwayat Raport.', 'error');
+          } finally {
+            UI.setButtonLoading(saveAllRaportHistBtn, false);
+          }
+        };
+      }
+      listBox.querySelector('button[data-raport-load-batch="1"]')?.addEventListener('click', () => {
+        const first = filtered[0];
+        if (first) {
+          if (kelasFilter && first.kelas && scope !== 'guru') {
+            kelasFilter.value = first.kelas;
+            if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(kelasFilter);
+          }
+          if (mapelInput && first.mapel) {
+            mapelInput.value = first.mapel;
+            if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(mapelInput);
+          }
+        }
+        setRaportSessionReset(false);
+        reloadRaportForActiveFilter();
+        UI.closeModal('modal-raport-history');
+        UI.toast(`${filtered.length} riwayat raport dimuat ke kalkulator.`, 'success');
+      });
+      listBox.querySelectorAll('button[data-raport-edit]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const item = filtered[Number(btn.dataset.raportEdit)];
+          if (!item) return;
+          if (mapelInput && item.mapel) {
+            mapelInput.value = item.mapel;
+            if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(mapelInput);
+          }
+          setRaportSessionReset(false);
+          reloadRaportForActiveFilter();
+          UI.closeModal('modal-raport-history');
+          UI.toast(`Data raport "${item.nama_santri}" dimuat ke kalkulator.`, 'info');
+        });
+      });
+      listBox.querySelectorAll('button[data-raport-delete]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const item = filtered[Number(btn.dataset.raportDelete)];
+          if (!item) return;
+          const ok = typeof window.confirm === 'function'
+            ? window.confirm(`Hapus riwayat raport "${item.nama_santri || '-'}" (${item.mapel || 'Umum'}) dari daftar lokal?`)
+            : true;
+          if (!ok) return;
+          const idTarget = String(item.id_raport || '').trim();
+          STATE.nilaiRaportSaved = (STATE.nilaiRaportSaved || []).filter((r) => {
+            if (idTarget && r.id_raport) return String(r.id_raport).trim() !== idTarget;
+            return !(
+              normKelasKey(r.kelas) === normKelasKey(item.kelas) &&
+              normMapelKey(r.mapel || 'Umum') === normMapelKey(item.mapel || 'Umum') &&
+              String(r.nama_santri || '').trim().toLowerCase() === String(item.nama_santri || '').trim().toLowerCase() &&
+              String(r.periode || '').trim().toLowerCase() === String(item.periode || '').trim().toLowerCase()
+            );
+          });
+          if (CACHE_REF) CACHE_REF.set('nilai_raport', STATE.nilaiRaportSaved);
+          updateRaportHistorySummary();
+          renderRaportHistoryModalBody();
+          UI.toast(`Riwayat raport "${item.nama_santri || '-'}" dihapus dari daftar.`, 'info');
+        });
+      });
+      UI.refreshIcons(listBox);
+    }
+
+    document.getElementById(`${scope}-raport-open-history`)?.addEventListener('click', () => {
+      const modal = ensureRaportHistoryModal();
+      [modal.querySelector('#raport-hist-filter-kelas'), modal.querySelector('#raport-hist-filter-mapel'), modal.querySelector('#raport-hist-filter-periode')].forEach((s) => {
+        if (s) s.onchange = () => renderRaportHistoryModalBody();
+      });
+      renderRaportHistoryModalBody();
+      UI.openModal('modal-raport-history');
+    });
+
 
     document.getElementById(`${scope}-raport-refresh-hist`)?.addEventListener('click', () => {
       syncSantriAndKehadiran(false, { force: true }).then(() => updateRaportHistorySummary());

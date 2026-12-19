@@ -259,7 +259,7 @@
     if (
       headingEl.id === 'guru-banner-name' ||
       headingEl.id === 'guru-piket-name' ||
-      (typeof headingEl.closest === 'function' && headingEl.closest('.guru-banner, [data-no-split]'))
+      (typeof headingEl.closest === 'function' && headingEl.closest('.guru-banner, .surface-card, .tab-panel, .modal-panel, [data-no-split]'))
     ) {
       return [];
     }
@@ -718,6 +718,12 @@
       return;
     }
     cleanupHiddenHeadingTriggers();
+    if (hasGsap() && typeof root.gsap.set === 'function') {
+      const stuckWords = document.querySelectorAll('.gsap-word-inner');
+      if (stuckWords.length > 0) {
+        root.gsap.set(stuckWords, { opacity: 1, y: 0, clearProps: 'transform,opacity' });
+      }
+    }
     refresh(document);
     if (lenisInstance && typeof lenisInstance.resize === 'function') {
       lenisInstance.resize();
