@@ -1356,7 +1356,7 @@
             item._editedEssay = calc.essayVal;
             item._editedHalf = calc.halfVal;
             item._editedScore = score;
-            item._hasError = calc.errors.length > 0;
+            item._hasError = Boolean(calc.pgError || calc.essayError || (Array.isArray(calc.errors) && calc.errors.length > 0));
           }
         };
         [pgIn, esIn, hfIn].forEach((el) => el?.addEventListener('input', recalc));
@@ -1405,11 +1405,38 @@
           });
           UI.setButtonLoading(saveAllHistBtn, true, 'Menyimpan...');
           try {
-            await API.saveNilaiUAS(payloads);
-            if (typeof API.invalidateAdminReportCache === 'function') API.invalidateAdminReportCache();
-            if (CACHE) CACHE.set('nilai_uas', STATE.nilaiUAS || []);
-            updateUasHistorySummary();
-            renderUasHistoryModalBody();
+            const res = await API.saveNilaiUAS(payloads);
+            if (res && res.queuedOffline) {
+              UI.toast(`Koneksi terputus — ${payloads.length} perubahan nilai UAS masuk antrean offline dan akan dikirim ulang otomatis saat online.`, 'warn');
+              return;
+            }
+            const d = (res && res.data) || res || {};
+            const returnedItems = Array.isArray(d.items) && d.items.length > 0 ? d.items : payloads;
+            const todayIso = UI.todayISO();
+            if (!Array.isArray(STATE.nilaiUAS)) STATE.nilaiUAS = [];
+            returnedItems.forEach((ret, idx) => {
+              const fallbackSrc = payloads[idx] || payloads[0];
+              const normalized = API.normalizeNilaiUAS(
+                Object.assign({}, fallbackSrc, ret, { updated_at: ret.updated_at || todayIso })
+              );
+              const existIdx = STATE.nilaiUAS.findIndex((x) => {
+                if (normalized.id_uas && x.id_uas && x.id_uas === normalized.id_uas) return true;
+                return (
+                  String(x.nama_santri || '').trim().toLowerCase() === String(normalized.nama_santri || '').trim().toLowerCase() &&
+                  normKelasKey(x.kelas) === normKelasKey(normalized.kelas) &&
+                  String(x.periode || '').trim() === String(normalized.periode || '').trim() &&
+                  normMapelKey(x.mapel || 'Umum') === normMapelKey(normalized.mapel || 'Umum')
+                );
+              });
+              if (existIdx >= 0) STATE.nilaiUAS[existIdx] = normalized;
+              else STATE.nilaiUAS.unshift(normalized);
+            });
+            if (root.MDTA_CACHE && typeof root.MDTA_CACHE.write === 'function') {
+              root.MDTA_CACHE.write('nilaiUAS', STATE.nilaiUAS);
+            }
+            if (typeof invalidateAdminReportCache === 'function') invalidateAdminReportCache();
+            if (typeof renderUASHistory === 'function') renderUASHistory();
+            else renderUasHistoryModalBody();
             UI.toast(`${payloads.length} perubahan nilai UAS berhasil disimpan & dikirim ulang.`, 'success');
           } catch (err) {
             UI.toast(err.message || 'Gagal menyimpan perubahan riwayat UAS.', 'error');
@@ -1632,6 +1659,14 @@
 
       uasHistorySeq++;
       const res = await API.saveNilaiUAS(batchPayloads);
+      if (res && res.queuedOffline) {
+        return {
+          queuedOffline: true,
+          queuedCount: res.queuedCount || 1,
+          savedCount: batchPayloads.length,
+          items: batchPayloads,
+        };
+      }
       const d = res.data || res || {};
       const returnedItems = Array.isArray(d.items) && d.items.length > 0 ? d.items : batchPayloads;
       const todayIso = UI.todayISO();
@@ -2047,15 +2082,26 @@
           const savedResult = await saveAllUASRecords();
           if (savedResult) {
             const syncPill = document.getElementById(`${scope}-uas-sync-pill`);
-            if (syncPill) {
-              const t = UI.nowTimeHMS ? UI.nowTimeHMS().slice(0, 5) : '';
-              syncPill.innerHTML = `<span class="sync-dot" aria-hidden="true"></span><span>Terkirim • ${UI.esc(t)}</span>`;
-              syncPill.hidden = false;
+            if (savedResult.queuedOffline) {
+              if (syncPill) {
+                syncPill.innerHTML = `<span class="sync-dot" aria-hidden="true"></span><span>Antrean Offline (${UI.esc(String(savedResult.queuedCount || 1))})</span>`;
+                syncPill.hidden = false;
+              }
+              UI.toast(
+                `Koneksi terputus — ${savedResult.savedCount} nilai UAS disimpan di antrean offline. Form tetap aman dan akan dikirim otomatis saat online.`,
+                'warn'
+              );
+            } else {
+              if (syncPill) {
+                const t = UI.nowTimeHMS ? UI.nowTimeHMS().slice(0, 5) : '';
+                syncPill.innerHTML = `<span class="sync-dot" aria-hidden="true"></span><span>Terkirim • ${UI.esc(t)}</span>`;
+                syncPill.hidden = false;
+              }
+              UI.toast(
+                `${savedResult.savedCount} nilai UAS tersimpan ke Beranda Laporan Admin. Form penilaian direset ke 0 untuk sesi baru.`,
+                'success'
+              );
             }
-            UI.toast(
-              `${savedResult.savedCount} nilai UAS tersimpan ke Beranda Laporan Admin. Form penilaian direset ke 0 untuk sesi baru.`,
-              'success'
-            );
           }
         } catch (err) {
           UI.toast(err.message, 'error');
@@ -2856,6 +2902,7 @@
     let raportPage = 1;
     let raportUserPickedAll = false;
     let raportSyncSeq = 0;
+    let lastSavedRaportExport = null;
     let raportSessionReset = Boolean(CACHE_REF && CACHE_REF.read(`raportSessionReset_${scope}`)?.data);
     let lastRaportUserKey = String((session && (session.id_user || session.username)) || '');
 
@@ -3749,6 +3796,11 @@
 
       const periode = `${semSelect.value} ${tahunInput.value.trim()}`;
       const activeMapelSave = mapelInput ? String(mapelInput.value || '').trim() : '';
+      if (mapelInput && !activeMapelSave) {
+        UI.toast('Pilih Mata Pelajaran (Mapel) terlebih dahulu sebelum menyimpan Nilai Raport.', 'warn');
+        if (typeof mapelInput.focus === 'function') mapelInput.focus();
+        return null;
+      }
       const rankMap = computeRankMap(validRows, w);
       const kkmVal = kkmInput ? Math.max(0, Math.min(100, Number(kkmInput.value) || 70)) : 70;
       const itemsArray = validRows.map((r) => {
@@ -3784,6 +3836,22 @@
 
       raportSyncSeq++;
       const res = await API.saveNilaiRaport(itemsArray);
+      if (res && res.queuedOffline) {
+        lastSavedRaportExport = {
+          rows: itemsArray.slice(),
+          weights: Object.assign({}, w),
+          mapel: activeMapelSave,
+          periode,
+          kelas: filterK || (scope === 'guru' ? (allowed[0] || '') : 'Semua Kelas'),
+        };
+        return {
+          queuedOffline: true,
+          queuedCount: res.queuedCount || 1,
+          count: itemsArray.length,
+          periode,
+          filterK: filterK || (scope === 'guru' ? (allowed[0] || '') : 'Semua Kelas'),
+        };
+      }
       const d = res.data || res;
       const returnedItems = Array.isArray(d.items) ? d.items : [];
       const todayIso = UI.todayISO();
@@ -3817,6 +3885,13 @@
       }
       invalidateAdminReportCache();
 
+      lastSavedRaportExport = {
+        rows: itemsArray.map((it, idx) => Object.assign({}, it, { uid: (validRows[idx] && validRows[idx].uid) || it.id_raport || `saved-${idx}` })),
+        weights: Object.assign({}, w),
+        mapel: activeMapelSave,
+        periode,
+        kelas: filterK || (scope === 'guru' ? (allowed[0] || '') : 'Semua Kelas'),
+      };
       // Reset workspace input Harian & UAS menjadi 0 setelah tersimpan ke Admin tanpa menghapus data resmi
       resetRaportWorkspaceScores(validRows);
 
@@ -4083,53 +4158,112 @@
       }, 300);
     });
 
+    function fmtScoreClean(v) {
+      const n = Number(v || 0);
+      return Number.isInteger(n) ? String(n) : n.toFixed(1);
+    }
+
+    function getRaportRowsForExport(w, kelasPrint, mapelVal, periodeVal) {
+      const liveRows = getVisibleRaportRows();
+      const hasAnyScore = liveRows.some((r) =>
+        (Number(r.n_harian) || 0) > 0 ||
+        (Number(r.n_uas) || 0) > 0 ||
+        (Number(r.n_sikap) || 0) > 0 ||
+        (Number(r.n_praktek) || 0) > 0
+      );
+      if (hasAnyScore || liveRows.length === 0) {
+        return { list: liveRows, weights: w };
+      }
+      if (
+        lastSavedRaportExport &&
+        Array.isArray(lastSavedRaportExport.rows) &&
+        lastSavedRaportExport.rows.length > 0 &&
+        normKelasKey(lastSavedRaportExport.kelas) === normKelasKey(kelasPrint) &&
+        normMapelKey(lastSavedRaportExport.mapel) === normMapelKey(mapelVal) &&
+        String(lastSavedRaportExport.periode || '').trim() === String(periodeVal || '').trim()
+      ) {
+        return { list: lastSavedRaportExport.rows, weights: lastSavedRaportExport.weights || w };
+      }
+      const savedMatches = (STATE.nilaiRaportSaved || []).filter((s) => {
+        if (kelasPrint && kelasPrint !== 'Semua Kelas' && kelasPrint !== '-' && normKelasKey(s.kelas) !== normKelasKey(kelasPrint)) return false;
+        if (mapelVal && mapelVal !== 'Umum' && normMapelKey(s.mapel || 'Umum') !== normMapelKey(mapelVal)) return false;
+        if (periodeVal && String(s.periode || '').trim() !== String(periodeVal || '').trim()) return false;
+        return true;
+      }).map((s, i) => Object.assign({}, s, { uid: s.id_raport || `exp-${i}` }));
+      if (savedMatches.length > 0) {
+        return { list: savedMatches, weights: w };
+      }
+      return { list: liveRows, weights: w };
+    }
+
     function buildRaportOfficialPdf() {
       const EXP = root.MDTA_EXPORT;
       if (!EXP || typeof EXP.buildOfficialTablePDF !== 'function') {
         throw new Error('Modul ekspor PDF belum termuat.');
       }
-      const list = getVisibleRaportRows();
-      if (list.length === 0) {
-        throw new Error('Belum ada data nilai raport untuk diekspor ke PDF.');
-      }
-      const w = getWeights();
+      const baseW = getWeights();
       const sess = getScopeSession(scope) || {};
       const kelasPrint = kelasFilter.value || (scope === 'guru' ? (getAllowedClasses(scope)[0] || '-') : 'Semua Kelas');
       const mapelVal = mapelInput.value.trim() || 'Umum';
       const periodeVal = `${semSelect.value} ${tahunInput.value.trim()}`;
+      const { list, weights: w } = getRaportRowsForExport(baseW, kelasPrint, mapelVal, periodeVal);
+      if (list.length === 0) {
+        throw new Error('Belum ada data nilai raport untuk diekspor ke PDF.');
+      }
+      const rankMap = computeRankMap(list, w);
       const mapelSlug = mapelVal.replace(/[^a-zA-Z0-9]+/g, '_');
       const kelasSlug = kelasPrint.replace(/[^a-zA-Z0-9]+/g, '_');
+      const weightParts = [];
+      if (w.onHarian) weightParts.push(`Harian ${w.harian}%`);
+      if (w.onSikap) weightParts.push(`Sikap ${w.sikap}%`);
+      if (w.onPraktek) weightParts.push(`Praktek ${w.praktek}%`);
+      if (w.onUas) weightParts.push(`UAS ${w.uas}%`);
+      if (w.onAbsensi) weightParts.push(`Kehadiran ${w.absensi}%`);
+      const columns = [
+        { label: 'No', width: 9, align: 'center' },
+        { label: 'Nama Santri', width: 44, align: 'left' },
+        { label: 'Kelas', width: 24, align: 'left' },
+        { label: 'Harian', width: 15, align: 'center' },
+      ];
+      if (w.onSikap) columns.push({ label: 'Sikap', width: 14, align: 'center' });
+      if (w.onPraktek) columns.push({ label: 'Praktek', width: 15, align: 'center' });
+      columns.push(
+        { label: 'UAS', width: 15, align: 'center' },
+        { label: 'Hadir', width: 15, align: 'center' },
+        { label: 'Akhir', width: 16, align: 'center' },
+        { label: 'Rank', width: 12, align: 'center' },
+        { label: 'Predikat', width: 24, align: 'center' }
+      );
       return EXP.buildOfficialTablePDF({
+        orientation: (w.onSikap || w.onPraktek) ? 'landscape' : 'portrait',
         filename: `Laporan-Nilai-Raport-${kelasSlug}-${mapelSlug}.pdf`,
         title: 'LAPORAN NILAI RAPORT TERPADU',
         metaLines: [
-          `Kelas: ${kelasPrint} | Mata Pelajaran: ${mapelVal}`,
-          `Periode: ${periodeVal}`,
+          `Kelas: ${kelasPrint} | Mata Pelajaran: ${mapelVal} | Periode: ${periodeVal}`,
+          `Bobot Aktif: ${weightParts.join(' · ') || 'Standar 40/40/20'}`,
         ],
         guruName: sess.nama_lengkap || 'Guru Pengampu',
-        columns: [
-          { label: 'No', width: 10, align: 'center' },
-          { label: 'Nama Santri', width: 52, align: 'left' },
-          { label: 'Kelas', width: 28, align: 'left' },
-          { label: 'Harian', width: 18, align: 'center' },
-          { label: 'UAS', width: 18, align: 'center' },
-          { label: 'Hadir', width: 18, align: 'center' },
-          { label: 'Akhir', width: 20, align: 'center' },
-          { label: 'Predikat', width: 26, align: 'center' },
-        ],
+        columns,
         rows: list.map((row, idx) => {
           const finalScore = computeRowScore(row, w);
           const pred = getPredicate(finalScore);
-          return [
+          const rankVal = rankMap.has(row.uid) ? `#${rankMap.get(row.uid)}` : (row.peringkat ? `#${row.peringkat}` : '-');
+          const rArr = [
             idx + 1,
             row.nama_santri || '-',
             row.kelas || '-',
-            Number(row.n_harian || 0).toFixed(0),
-            Number(row.n_uas || 0).toFixed(0),
-            `${Number(row.n_kehadiran || 0).toFixed(0)}%`,
-            finalScore.toFixed(1),
-            `${pred.code} (${pred.label})`,
+            fmtScoreClean(row.n_harian),
           ];
+          if (w.onSikap) rArr.push(fmtScoreClean(row.n_sikap));
+          if (w.onPraktek) rArr.push(fmtScoreClean(row.n_praktek));
+          rArr.push(
+            fmtScoreClean(row.n_uas),
+            `${fmtScoreClean(row.n_kehadiran)}%`,
+            finalScore.toFixed(1),
+            rankVal,
+            `${pred.code} (${pred.label})`
+          );
+          return rArr;
         }),
       });
     }
@@ -4148,15 +4282,16 @@
 
     if (exportRaportXlsxBtn) {
       exportRaportXlsxBtn.addEventListener('click', () => {
-        const list = getVisibleRaportRows();
+        const baseW = getWeights();
+        const kelasPrint = kelasFilter.value || (scope === 'guru' ? (getAllowedClasses(scope)[0] || '-') : 'Semua_Kelas');
+        const mapelVal = mapelInput.value.trim() || 'Umum';
+        const periodeVal = `${semSelect.value} ${tahunInput.value.trim()}`;
+        const { list, weights: w } = getRaportRowsForExport(baseW, kelasPrint.replace(/_/g, ' '), mapelVal, periodeVal);
         if (list.length === 0) {
           UI.toast('Belum ada data nilai raport untuk diekspor ke Excel.', 'warn');
           return;
         }
-        const w = getWeights();
         const rankMap = computeRankMap(list, w);
-        const kelasPrint = kelasFilter.value || (scope === 'guru' ? (getAllowedClasses(scope)[0] || '-') : 'Semua_Kelas');
-        const mapelVal = mapelInput.value.trim() || 'Umum';
         const headers = ['No', 'Nama Santri', 'Kelas', 'Mapel', 'Harian', 'Sikap', 'Praktek', 'UAS', 'Kehadiran (%)', 'Nilai Akhir', 'Peringkat', 'Predikat', 'Catatan'];
         const rows = list.map((r, i) => {
           const finalScore = computeRowScore(r, w);
@@ -4239,15 +4374,26 @@
         const res = await saveRaportToSheets();
         if (res) {
           const syncPill = document.getElementById(`${scope}-raport-sync-pill`);
-          if (syncPill) {
-            const t = UI.nowTimeHMS ? UI.nowTimeHMS().slice(0, 5) : '';
-            syncPill.innerHTML = `<span class="sync-dot" aria-hidden="true"></span><span>Terkirim • ${UI.esc(t)}</span>`;
-            syncPill.hidden = false;
+          if (res.queuedOffline) {
+            if (syncPill) {
+              syncPill.innerHTML = `<span class="sync-dot" aria-hidden="true"></span><span>Antrean Offline (${UI.esc(String(res.queuedCount || 1))})</span>`;
+              syncPill.hidden = false;
+            }
+            UI.toast(
+              `Koneksi terputus — ${res.count} baris nilai raport disimpan di antrean offline. Form tetap aman dan akan dikirim otomatis saat online.`,
+              'warn'
+            );
+          } else {
+            if (syncPill) {
+              const t = UI.nowTimeHMS ? UI.nowTimeHMS().slice(0, 5) : '';
+              syncPill.innerHTML = `<span class="sync-dot" aria-hidden="true"></span><span>Terkirim • ${UI.esc(t)}</span>`;
+              syncPill.hidden = false;
+            }
+            UI.toast(
+              `${res.count} baris nilai raport tersimpan ke Beranda Laporan Admin. Form input direset ke 0 untuk sesi baru.`,
+              'success'
+            );
           }
-          UI.toast(
-            `${res.count} baris nilai raport tersimpan ke Beranda Laporan Admin. Form input direset ke 0 untuk sesi baru.`,
-            'success'
-          );
         }
       } catch (err) {
         UI.toast(err.message, 'error');
@@ -4589,9 +4735,35 @@
           });
           UI.setButtonLoading(saveAllRaportHistBtn, true, 'Menyimpan...');
           try {
-            await API.saveNilaiRaport(payloads);
-            if (typeof API.invalidateAdminReportCache === 'function') API.invalidateAdminReportCache();
-            if (CACHE_REF) CACHE_REF.set('nilai_raport', STATE.nilaiRaportSaved || []);
+            const res = await API.saveNilaiRaport(payloads);
+            if (res && res.queuedOffline) {
+              UI.toast(`Koneksi terputus — ${payloads.length} perubahan nilai Raport masuk antrean offline dan akan dikirim ulang otomatis saat online.`, 'warn');
+              return;
+            }
+            const d = (res && res.data) || res || {};
+            const returnedItems = Array.isArray(d.items) && d.items.length > 0 ? d.items : payloads;
+            const todayIso = UI.todayISO();
+            const existingSaved = Array.isArray(STATE.nilaiRaportSaved) ? STATE.nilaiRaportSaved.slice() : [];
+            returnedItems.forEach((ret, idx) => {
+              const fallbackSrc = payloads[idx] || payloads[0];
+              const normItem = API.normalizeNilaiRaport(
+                Object.assign({}, fallbackSrc, ret, { updated_at: ret.updated_at || todayIso })
+              );
+              const matchIdx = existingSaved.findIndex((s) =>
+                (normItem.id_raport && s.id_raport === normItem.id_raport) ||
+                (String(s.nama_santri || '').trim().toLowerCase() === String(normItem.nama_santri || '').trim().toLowerCase() &&
+                  normKelasKey(s.kelas) === normKelasKey(normItem.kelas) &&
+                  normMapelKey(s.mapel || 'Umum') === normMapelKey(normItem.mapel || 'Umum') &&
+                  String(s.periode || '').trim() === String(normItem.periode || '').trim())
+              );
+              if (matchIdx >= 0) existingSaved[matchIdx] = normItem;
+              else existingSaved.push(normItem);
+            });
+            STATE.nilaiRaportSaved = existingSaved;
+            if (root.MDTA_CACHE && typeof root.MDTA_CACHE.write === 'function') {
+              root.MDTA_CACHE.write('nilaiRaportSaved', STATE.nilaiRaportSaved);
+            }
+            if (typeof invalidateAdminReportCache === 'function') invalidateAdminReportCache();
             updateRaportHistorySummary();
             renderRaportHistoryModalBody();
             UI.toast(`${payloads.length} perubahan nilai Raport berhasil disimpan & dikirim ulang.`, 'success');
@@ -4651,7 +4823,9 @@
               String(r.periode || '').trim().toLowerCase() === String(item.periode || '').trim().toLowerCase()
             );
           });
-          if (CACHE_REF) CACHE_REF.set('nilai_raport', STATE.nilaiRaportSaved);
+          if (root.MDTA_CACHE && typeof root.MDTA_CACHE.write === 'function') {
+            root.MDTA_CACHE.write('nilaiRaportSaved', STATE.nilaiRaportSaved);
+          }
           updateRaportHistorySummary();
           renderRaportHistoryModalBody();
           UI.toast(`Riwayat raport "${item.nama_santri || '-'}" dihapus dari daftar.`, 'info');

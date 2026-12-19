@@ -71,6 +71,7 @@
 
     flushing = true;
     const remaining = [];
+    const flushedActions = [];
     let sent = 0;
 
     try {
@@ -78,15 +79,41 @@
         try {
           await API._rawPost(item.action, item.payload);
           sent++;
+          flushedActions.push(String(item.action || ''));
         } catch (err) {
           remaining.push(item);
         }
       }
       writeQueue(remaining);
-      if (sent > 0 && UI && typeof UI.toast === 'function') {
-        UI.toast(`${sent} antrean data offline berhasil dikirim ulang.`, 'success');
+      if (sent > 0) {
+        const actionSet = new Set(flushedActions);
+        if (root.MDTA_CACHE && typeof root.MDTA_CACHE.remove === 'function') {
+          root.MDTA_CACHE.remove('rekapKepsek');
+        }
+        if (actionSet.has('saveNilaiUAS') && typeof API.getNilaiUAS === 'function') {
+          API.getNilaiUAS().then((res) => {
+            if (root.MDTA_STATE && typeof API.extractArray === 'function') {
+              root.MDTA_STATE.nilaiUAS = API.extractArray(res, ['nilai_uas']).map(API.normalizeNilaiUAS).reverse();
+              if (root.MDTA_CACHE) root.MDTA_CACHE.write('nilaiUAS', root.MDTA_STATE.nilaiUAS);
+            }
+          }).catch(() => {});
+        }
+        if (actionSet.has('saveNilaiRaport') && typeof API.getNilaiRaport === 'function') {
+          API.getNilaiRaport().then((res) => {
+            if (root.MDTA_STATE && typeof API.extractArray === 'function') {
+              root.MDTA_STATE.nilaiRaportSaved = API.extractArray(res, ['raport']).map(API.normalizeNilaiRaport);
+              if (root.MDTA_CACHE) root.MDTA_CACHE.write('nilaiRaportSaved', root.MDTA_STATE.nilaiRaportSaved);
+            }
+          }).catch(() => {});
+        }
+        if (typeof root.dispatchEvent === 'function' && typeof root.CustomEvent === 'function') {
+          root.dispatchEvent(new root.CustomEvent('mdta:offline-flushed', { detail: { sent, actions: flushedActions } }));
+        }
+        if (UI && typeof UI.toast === 'function') {
+          UI.toast(`${sent} antrean data offline berhasil dikirim ulang.`, 'success');
+        }
       }
-      return { sent, remaining: remaining.length };
+      return { sent, remaining: remaining.length, actions: flushedActions };
     } finally {
       flushing = false;
       renderBadge();

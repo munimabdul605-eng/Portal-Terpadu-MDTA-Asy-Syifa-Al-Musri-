@@ -145,15 +145,27 @@ function computeRaportGrade(nAkhir) {
 /**
  * Menormalkan satu baris nilai raport termasuk memulihkan data lama #ERROR!
  */
+function normalizeMapelKey(val) {
+  return String(val || '')
+    .trim()
+    .toLowerCase()
+    .replace(/['’`]/g, '')
+    .replace(/\s+/g, ' ');
+}
+
 function resolveRaportRowValues(r) {
   const nHarian = parseNumSafe(r.n_harian, 0);
+  const nSikap = parseNumSafe(r.n_sikap, 0);
+  const nPraktek = parseNumSafe(r.n_praktek, 0);
   const nUas = parseNumSafe(r.n_uas, 0);
   const nHadir = parseNumSafe(r.n_kehadiran, 0);
   const bH = parseNumSafe(r.bobot_harian, 40);
+  const bS = parseNumSafe(r.bobot_sikap, 0);
+  const bP = parseNumSafe(r.bobot_praktek, 0);
   const bU = parseNumSafe(r.bobot_uas, 40);
   const bK = parseNumSafe(r.bobot_kehadiran, 20);
-  const bSum = (bH + bU + bK) || 100;
-  const computedAkhir = Math.round(((nHarian * bH + nUas * bU + nHadir * bK) / bSum) * 100) / 100;
+  const bSum = (bH + bS + bP + bU + bK) || 100;
+  const computedAkhir = Math.round(((nHarian * bH + nSikap * bS + nPraktek * bP + nUas * bU + nHadir * bK) / bSum) * 100) / 100;
 
   const rawAkhir = parseNumSafe(r.n_akhir, NaN);
   const nAkhir = (!isSheetErrorValue(r.n_akhir) && isFinite(rawAkhir))
@@ -167,9 +179,13 @@ function resolveRaportRowValues(r) {
 
   return {
     n_harian: nHarian,
+    n_sikap: nSikap,
+    n_praktek: nPraktek,
     n_uas: nUas,
     n_kehadiran: nHadir,
     bobot_harian: bH,
+    bobot_sikap: bS,
+    bobot_praktek: bP,
     bobot_uas: bU,
     bobot_kehadiran: bK,
     n_akhir: nAkhir,
@@ -1367,16 +1383,27 @@ function handleGetNilaiRaport(scope) {
       id_santri: String(r.id_santri || ''),
       nama_santri: String(r.nama_santri || ''),
       kelas: String(r.kelas || ''),
+      mapel: String(r.mapel || r.mata_pelajaran || '').trim(),
+      kategori_program: String(r.kategori_program || '').trim(),
       periode: String(r.periode || 'Ganjil 2026/2027'),
       n_harian: resolved.n_harian,
+      n_sikap: resolved.n_sikap,
+      n_praktek: resolved.n_praktek,
       n_uas: resolved.n_uas,
       n_kehadiran: resolved.n_kehadiran,
       bobot_harian: resolved.bobot_harian,
+      bobot_sikap: resolved.bobot_sikap,
+      bobot_praktek: resolved.bobot_praktek,
       bobot_uas: resolved.bobot_uas,
       bobot_kehadiran: resolved.bobot_kehadiran,
       n_akhir: resolved.n_akhir,
+      peringkat: r.peringkat !== undefined ? r.peringkat : '',
+      kkm: parseNumSafe(r.kkm, 70),
+      catatan: String(r.catatan || '').trim(),
       grade: resolved.grade,
       keterangan: resolved.keterangan,
+      id_guru: String(r.id_guru || '').trim(),
+      nama_guru: String(r.nama_guru || '').trim(),
       updated_at: formatDateOnlyWIB(r.updated_at)
     };
   });
@@ -2686,6 +2713,7 @@ function handleSaveNilaiUAS(data, rootScope) {
   ensureSheetProgramColumn('Nilai_UAS');
   const uasSheetObj = getSheetAndHeaders('Nilai_UAS');
   ensureColumn(uasSheetObj.sheet, 'mapel');
+  ensureColumn(uasSheetObj.sheet, 'nama_guru');
   const { sheet, headers } = getSheetAndHeaders('Nilai_UAS');
   const rows = getSheetData('Nilai_UAS');
   const santriList = getSheetData('Santri');
@@ -2716,13 +2744,13 @@ function handleSaveNilaiUAS(data, rootScope) {
     const targetIdSantri = String((item && item.id_santri) || (matched && matched.id_santri) || '').trim();
     const targetNama = String((item && item.nama_santri) || (matched && matched.nama_lengkap) || '').trim().toLowerCase();
     const targetKelasKey = normalizeKelasName(targetKelas);
-    const targetMapelKey = String(targetMapel || '').trim().toLowerCase();
+    const targetMapelKey = normalizeMapelKey(targetMapel);
     if (!targetIdSantri && !targetNama) return null;
 
     return rows.find(r => {
       const rPeriode = String(r.periode || 'Ganjil 2026/2027').trim();
       if (rPeriode !== targetPeriode) return false;
-      const rMapelKey = String(r.mapel || '').trim().toLowerCase();
+      const rMapelKey = normalizeMapelKey(r.mapel || '');
       if (targetMapelKey !== rMapelKey) return false;
       const rKelasKey = normalizeKelasName(r.kelas || '');
       if (targetIdSantri && String(r.id_santri || '').trim() === targetIdSantri) {
@@ -2789,6 +2817,7 @@ function handleSaveNilaiUAS(data, rootScope) {
     const setengahBenar = Number(item.setengah_benar || 0);
     const nilaiUas = Number(item.nilai_uas || 0);
     const idGuru = String(item.id_guru || (existing ? existing.id_guru : '') || (scope.id_user || ''));
+    const namaGuru = String(item.nama_guru || (existing ? existing.nama_guru : '') || (scope.nama_lengkap || '')).trim();
     const katProg = lookupKategori(targetKelas, item.kategori_program);
 
     if (existing) {
@@ -2806,6 +2835,7 @@ function handleSaveNilaiUAS(data, rootScope) {
         setengah_benar: setengahBenar,
         nilai_uas: nilaiUas,
         id_guru: idGuru,
+        nama_guru: namaGuru,
         updated_at: now,
         kategori_program: katProg
       }, existing);
@@ -2827,6 +2857,7 @@ function handleSaveNilaiUAS(data, rootScope) {
       existing.setengah_benar = setengahBenar;
       existing.nilai_uas = nilaiUas;
       existing.id_guru = idGuru;
+      existing.nama_guru = namaGuru;
       existing.updated_at = now;
       updatedCount++;
       savedItems.push({
@@ -2834,6 +2865,7 @@ function handleSaveNilaiUAS(data, rootScope) {
         id_santri: resolvedIdSantri,
         nama_santri: namaSantri,
         kelas: targetKelas,
+        kategori_program: katProg,
         periode: targetPeriode,
         mapel: resolvedMapel,
         skema_soal: resolvedSkema,
@@ -2842,6 +2874,7 @@ function handleSaveNilaiUAS(data, rootScope) {
         setengah_benar: setengahBenar,
         nilai_uas: nilaiUas,
         id_guru: idGuru,
+        nama_guru: namaGuru,
         updated_at: now,
         updated: true
       });
@@ -2860,6 +2893,7 @@ function handleSaveNilaiUAS(data, rootScope) {
         setengah_benar: setengahBenar,
         nilai_uas: nilaiUas,
         id_guru: idGuru,
+        nama_guru: namaGuru,
         updated_at: now,
         kategori_program: katProg
       }, null);
@@ -2880,6 +2914,7 @@ function handleSaveNilaiUAS(data, rootScope) {
         setengah_benar: setengahBenar,
         nilai_uas: nilaiUas,
         id_guru: idGuru,
+        nama_guru: namaGuru,
         updated_at: now,
         kategori_program: katProg
       });
@@ -2889,6 +2924,7 @@ function handleSaveNilaiUAS(data, rootScope) {
         id_santri: resolvedIdSantri,
         nama_santri: namaSantri,
         kelas: targetKelas,
+        kategori_program: katProg,
         periode: targetPeriode,
         mapel: resolvedMapel,
         skema_soal: resolvedSkema,
@@ -2897,6 +2933,7 @@ function handleSaveNilaiUAS(data, rootScope) {
         setengah_benar: setengahBenar,
         nilai_uas: nilaiUas,
         id_guru: idGuru,
+        nama_guru: namaGuru,
         updated_at: now,
         updated: false
       });
@@ -2975,6 +3012,10 @@ function handleDeleteNilaiUAS(payload, rootScope) {
 
 function handleSaveNilaiRaport(items, metaCtx) {
   ensureSheetProgramColumn('Nilai_Raport');
+  const rptObj = getSheetAndHeaders('Nilai_Raport');
+  ['mapel', 'n_sikap', 'n_praktek', 'bobot_sikap', 'bobot_praktek', 'catatan', 'peringkat', 'kkm', 'id_guru', 'nama_guru'].forEach(col => {
+    ensureColumn(rptObj.sheet, col);
+  });
   const { sheet, headers } = getSheetAndHeaders('Nilai_Raport');
   const rows = getSheetData('Nilai_Raport');
   const list = Array.isArray(items) ? items : [items];
@@ -3014,6 +3055,8 @@ function handleSaveNilaiRaport(items, metaCtx) {
   list.forEach(item => {
     const incomingId = String((item && item.id_raport) || '').trim();
     const targetPeriode = String((item && item.periode) || 'Ganjil 2026/2027').trim();
+    const targetMapel = String((item && (item.mapel || item.mata_pelajaran)) || '').trim();
+    const targetMapelKey = normalizeMapelKey(targetMapel);
     const targetIdSantri = String((item && item.id_santri) || '').trim();
     const targetNama = String((item && item.nama_santri) || '').trim().toLowerCase();
     const targetKelasKey = normalizeKelasName((item && item.kelas) || '');
@@ -3023,6 +3066,8 @@ function handleSaveNilaiRaport(items, metaCtx) {
       existing = rows.find(r => {
         const rPeriode = String(r.periode || 'Ganjil 2026/2027').trim();
         if (rPeriode !== targetPeriode) return false;
+        const rMapelKey = normalizeMapelKey(r.mapel || r.mata_pelajaran || '');
+        if (targetMapelKey !== rMapelKey) return false;
         const rKelasKey = normalizeKelasName(r.kelas || '');
         if (targetIdSantri && String(r.id_santri || '').trim() === targetIdSantri) {
           return !targetKelasKey || !rKelasKey || rKelasKey === targetKelasKey;
@@ -3046,31 +3091,47 @@ function handleSaveNilaiRaport(items, metaCtx) {
     }
 
     const nHarian = parseNumSafe(item.n_harian, 0);
+    const nSikap = parseNumSafe(item.n_sikap, 0);
+    const nPraktek = parseNumSafe(item.n_praktek, 0);
     const nUas = parseNumSafe(item.n_uas, 0);
     const nKehadiran = parseNumSafe(item.n_kehadiran, 0);
     const bHarian = parseNumSafe(item.bobot_harian, 40);
+    const bSikap = parseNumSafe(item.bobot_sikap, 0);
+    const bPraktek = parseNumSafe(item.bobot_praktek, 0);
     const bUas = parseNumSafe(item.bobot_uas, 40);
     const bKehadiran = parseNumSafe(item.bobot_kehadiran, 20);
-    const totalBobot = (bHarian + bUas + bKehadiran) || 100;
-    const nAkhir = Math.round(((nHarian * bHarian + nUas * bUas + nKehadiran * bKehadiran) / totalBobot) * 100) / 100;
+    const totalBobot = (bHarian + bSikap + bPraktek + bUas + bKehadiran) || 100;
+    const nAkhir = Math.round(((nHarian * bHarian + nSikap * bSikap + nPraktek * bPraktek + nUas * bUas + nKehadiran * bKehadiran) / totalBobot) * 100) / 100;
     const pred = computeRaportGrade(nAkhir);
     const katProg = lookupKategori(item.kelas || '', item.kategori_program);
+    const idGuru = String(item.id_guru || (existing && existing.id_guru) || (scope && scope.id_user) || '').trim();
+    const namaGuru = String(item.nama_guru || (existing && existing.nama_guru) || (scope && scope.nama_lengkap) || '').trim();
 
     const rowObj = {
       id_raport: newId,
       id_santri: item.id_santri || '',
       nama_santri: item.nama_santri,
       kelas: item.kelas || '',
+      mapel: targetMapel,
       periode: targetPeriode,
       n_harian: nHarian,
+      n_sikap: nSikap,
+      n_praktek: nPraktek,
       n_uas: nUas,
       n_kehadiran: nKehadiran,
       bobot_harian: bHarian,
+      bobot_sikap: bSikap,
+      bobot_praktek: bPraktek,
       bobot_uas: bUas,
       bobot_kehadiran: bKehadiran,
       n_akhir: nAkhir,
+      peringkat: item.peringkat !== undefined ? item.peringkat : '',
+      kkm: parseNumSafe(item.kkm, 70),
+      catatan: String(item.catatan || '').trim(),
       grade: pred.grade,
       keterangan: pred.keterangan,
+      id_guru: idGuru,
+      nama_guru: namaGuru,
       updated_at: now,
       kategori_program: katProg
     };
@@ -3082,34 +3143,14 @@ function handleSaveNilaiRaport(items, metaCtx) {
       } else {
         rowUpdates.push({ rowIndex: existing._rowIndex, values: rowValues });
       }
-      existing.kategori_program = katProg;
-      existing.id_raport = newId;
-      existing.id_santri = item.id_santri || '';
-      existing.nama_santri = item.nama_santri;
-      existing.kelas = item.kelas || '';
-      existing.periode = targetPeriode;
-      existing.n_harian = nHarian;
-      existing.n_uas = nUas;
-      existing.n_kehadiran = nKehadiran;
-      existing.n_akhir = nAkhir;
-      existing.grade = pred.grade;
-      existing.keterangan = pred.keterangan;
-      existing.updated_at = now;
+      Object.assign(existing, rowObj);
     } else {
       const appendIdx = rowsToAppend.length;
       rowsToAppend.push(rowValues);
       rows.push(Object.assign({ _appendIdx: appendIdx, _rowIndex: nextAppendRowBase + appendIdx }, rowObj));
     }
 
-    savedItems.push({
-      id_raport: newId,
-      id_santri: item.id_santri || '',
-      nama_santri: item.nama_santri,
-      kelas: item.kelas || '',
-      periode: targetPeriode,
-      n_akhir: nAkhir,
-      grade: pred.grade
-    });
+    savedItems.push(Object.assign({}, rowObj));
   });
 
   batchWriteRows(sheet, rowUpdates);
@@ -3518,15 +3559,16 @@ function handleGetRekapKepsek(tanggalParam, kelasParam) {
     isAllClasses || !l.kelas || l.kelas.toLowerCase() === 'semua kelas' || normalizeKelasName(l.kelas) === normalizeKelasName(targetKelas)
   );
 
-  // 3. Rekap Nilai Otomatis (Nilai_Raport + Nilai_UAS per kelas & periode)
+  // 3. Rekap Nilai Otomatis (Nilai_Raport + Nilai_UAS per kelas, periode & mapel)
   const nilaiGroups = {};
   raportList.forEach(r => {
     const k = String(r.kelas || 'Tanpa Kelas').trim();
     const per = String(r.periode || 'Ganjil 2026/2027').trim();
+    const m = String(r.mapel || r.mata_pelajaran || 'Umum').trim() || 'Umum';
     if (!isAllClasses && normalizeKelasName(k) !== normalizeKelasName(targetKelas)) return;
-    const key = k + '||' + per;
+    const key = k + '||' + per + '||' + normalizeMapelKey(m);
     if (!nilaiGroups[key]) {
-      nilaiGroups[key] = { kelas: k, periode: per, rows: [] };
+      nilaiGroups[key] = { kelas: k, periode: per, mapel: m, rows: [] };
     }
     const resolved = resolveRaportRowValues(r);
 
@@ -3535,17 +3577,24 @@ function handleGetRekapKepsek(tanggalParam, kelasParam) {
       id_santri: String(r.id_santri || ''),
       nama_santri: String(r.nama_santri || '-'),
       kelas: k,
+      mapel: m,
       periode: per,
       jenis_nilai: 'Nilai Raport',
       n_harian: resolved.n_harian,
+      n_sikap: resolved.n_sikap,
+      n_praktek: resolved.n_praktek,
       n_uas: resolved.n_uas,
       n_kehadiran: resolved.n_kehadiran,
       bobot_harian: resolved.bobot_harian,
+      bobot_sikap: resolved.bobot_sikap,
+      bobot_praktek: resolved.bobot_praktek,
       bobot_uas: resolved.bobot_uas,
       bobot_kehadiran: resolved.bobot_kehadiran,
       n_akhir: resolved.n_akhir,
       grade: resolved.grade,
       keterangan: resolved.keterangan,
+      id_guru: String(r.id_guru || '').trim(),
+      nama_guru: String(r.nama_guru || '').trim(),
       updated_at: formatDateOnlyWIB(r.updated_at)
     });
   });
@@ -3596,6 +3645,7 @@ function handleGetRekapKepsek(tanggalParam, kelasParam) {
       id_setoran: matchedLog ? matchedLog.id_setoran : '',
       jenis_nilai: 'Nilai Raport',
       kelas: g.kelas,
+      mapel: g.mapel || 'Umum',
       periode: g.periode,
       status_setoran: matchedLog ? 'Sudah Disetor' : 'Tersimpan',
       id_guru: matchedLog ? matchedLog.id_guru : '',
@@ -3615,19 +3665,21 @@ function handleGetRekapKepsek(tanggalParam, kelasParam) {
   uasList.forEach(u => {
     const k = String(u.kelas || 'Tanpa Kelas').trim() || 'Tanpa Kelas';
     const per = String(u.periode || 'Ganjil 2026/2027').trim();
+    const m = String(u.mapel || u.mata_pelajaran || 'Umum').trim() || 'Umum';
     if (!isAllClasses && normalizeKelasName(k) !== normalizeKelasName(targetKelas)) return;
-    const key = k + '||' + per;
+    const key = k + '||' + per + '||' + normalizeMapelKey(m);
     if (!uasGroups[key]) {
-      uasGroups[key] = { kelas: k, periode: per, rowMap: {}, order: [], latestDate: '', latestGuruId: '' };
+      uasGroups[key] = { kelas: k, periode: per, mapel: m, rowMap: {}, order: [], latestDate: '', latestGuruId: '', latestGuruName: '' };
     }
     const g = uasGroups[key];
     const score = Math.round(parseNumSafe(u.nilai_uas, 0) * 100) / 100;
     const pred = computeRaportGrade(score);
     const updatedAt = formatDateOnlyWIB(u.updated_at);
     const idGuru = String(u.id_guru || '').trim();
-    const dedupKey = String(u.id_santri || '').trim() ||
+    const namaGuru = String(u.nama_guru || '').trim();
+    const dedupKey = (String(u.id_santri || '').trim() ||
       String(u.nama_santri || '').trim().toLowerCase() ||
-      ('row_' + u._rowIndex);
+      ('row_' + u._rowIndex)) + '||' + normalizeMapelKey(m);
 
     if (!Object.prototype.hasOwnProperty.call(g.rowMap, dedupKey)) {
       g.order.push(dedupKey);
@@ -3637,6 +3689,7 @@ function handleGetRekapKepsek(tanggalParam, kelasParam) {
       id_santri: String(u.id_santri || ''),
       nama_santri: String(u.nama_santri || '-'),
       kelas: k,
+      mapel: m,
       periode: per,
       jenis_nilai: 'Nilai UAS',
       skema_soal: String(u.skema_soal || '-'),
@@ -3650,14 +3703,17 @@ function handleGetRekapKepsek(tanggalParam, kelasParam) {
       grade: pred.grade,
       keterangan: pred.keterangan,
       id_guru: idGuru,
+      nama_guru: namaGuru,
       updated_at: updatedAt
     };
 
     if (updatedAt && (!g.latestDate || updatedAt >= g.latestDate)) {
       g.latestDate = updatedAt;
       if (idGuru) g.latestGuruId = idGuru;
-    } else if (!g.latestGuruId && idGuru) {
-      g.latestGuruId = idGuru;
+      if (namaGuru) g.latestGuruName = namaGuru;
+    } else {
+      if (!g.latestGuruId && idGuru) g.latestGuruId = idGuru;
+      if (!g.latestGuruName && namaGuru) g.latestGuruName = namaGuru;
     }
   });
 
@@ -3671,14 +3727,15 @@ function handleGetRekapKepsek(tanggalParam, kelasParam) {
 
     const guruById = g.latestGuruId && userById[g.latestGuruId];
     const classGurus = guruMapByKelas[g.kelas] || [];
-    const resolvedUasGuruName = guruById
+    const resolvedUasGuruName = g.latestGuruName || (guruById
       ? String(guruById.nama_lengkap || guruById.username || 'Guru Pengampu')
-      : (classGurus.length > 0 ? classGurus.map(x => x.nama_lengkap).join(', ') : 'Guru Pengampu');
+      : (classGurus.length > 0 ? classGurus.map(x => x.nama_lengkap).join(', ') : 'Guru Pengampu'));
 
     return {
       id_setoran: '',
       jenis_nilai: 'Nilai UAS',
       kelas: g.kelas,
+      mapel: g.mapel || 'Umum',
       periode: g.periode,
       status_setoran: 'Tersimpan',
       id_guru: g.latestGuruId || '',

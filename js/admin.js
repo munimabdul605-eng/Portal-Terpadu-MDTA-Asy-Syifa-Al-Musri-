@@ -6800,7 +6800,13 @@
       });
     }
 
+    const officialNames = typeof API.getOfficialKelasNames === 'function'
+      ? API.getOfficialKelasNames(STATE.kelas || [])
+      : [];
+    const officialSet = new Set(officialNames.map((k) => normKelasKey(k)).filter(Boolean));
+
     return combined.filter((row) => {
+      if (officialSet.size > 0 && !officialSet.has(normKelasKey(row.kelas))) return false;
       if (progFilter && normProgramKey(row.program) !== progFilter) return false;
       if (kelasFilter && normKelasKey(row.kelas) !== normKelasKey(kelasFilter)) return false;
       if (semFilter && !String(row.periode || '').toLowerCase().includes(semFilter.toLowerCase())) return false;
@@ -7254,24 +7260,32 @@
           const kVal = (document.getElementById('rekap-kelas-filter')?.value || '').trim() || 'Semua Kelas';
           const mVal = (document.getElementById('rekap-nilai-mapel')?.value || '').trim() || 'Semua Mapel';
           const sVal = (document.getElementById('rekap-nilai-semester-filter')?.value || '').trim() || 'Semua Semester';
+          const pVal = String(localState.rekapProgramFilter || '').trim() || 'Semua Program';
+          const tVal = String(document.getElementById('rekap-tahun')?.value || '').trim() || String(new Date().getFullYear());
+          const uniqueGurus = Array.from(new Set(rows.map((r) => String(r.guru_penilai || '').trim()).filter((x) => x && x !== '-')));
+          const resolvedGuruSig = uniqueGurus.length === 1 ? uniqueGurus[0] : 'Administrator / Tim Guru';
           const pdfRes = root.MDTA_EXPORT.buildOfficialTablePDF({
+            orientation: 'landscape',
             filename: `Rekap-Nilai-MDTA-${UI.todayISO()}.pdf`,
             title: 'REKAP NILAI UAS & RAPORT TERPADU',
+            guruName: resolvedGuruSig,
             metaLines: [
-              `Kelas: ${kVal} | Mapel: ${mVal} | Semester: ${sVal}`,
+              `Program: ${pVal} | Kelas: ${kVal} | Mapel: ${mVal} | Semester: ${sVal} | Tahun: ${tVal}`,
               `Total Data: ${rows.length} entri | Dicetak: ${UI.formatDateShort(UI.todayISO())}`,
             ],
             columns: [
-              { label: 'No', width: 10, align: 'center' },
-              { label: 'Nama Santri', width: 38, align: 'left' },
+              { label: 'No', width: 9, align: 'center' },
+              { label: 'Nama Santri', width: 40, align: 'left' },
               { label: 'Kelas', width: 22, align: 'left' },
               { label: 'Jenis', width: 20, align: 'center' },
-              { label: 'Mapel', width: 24, align: 'left' },
-              { label: 'Skor', width: 16, align: 'center' },
-              { label: 'Predikat', width: 26, align: 'center' },
+              { label: 'Mapel', width: 26, align: 'left' },
+              { label: 'Periode', width: 26, align: 'center' },
+              { label: 'Rincian', width: 32, align: 'center' },
+              { label: 'Skor', width: 14, align: 'center' },
+              { label: 'Predikat', width: 24, align: 'center' },
               { label: 'Guru Pemeriksa', width: 30, align: 'left' },
             ],
-            rows: rows.map((r, i) => [i + 1, r.nama_santri, r.kelas, r.jenis, r.mapel, r.nilai_utama, r.predikat, r.guru_penilai || '-']),
+            rows: rows.map((r, i) => [i + 1, r.nama_santri, r.kelas, r.jenis, r.mapel, r.periode, r.rincian, r.nilai_utama, r.predikat, r.guru_penilai || '-']),
           });
           pdfRes.download();
         } else printRekapPDF();
@@ -7379,24 +7393,32 @@
             const kVal = (document.getElementById('rekap-kelas-filter')?.value || '').trim() || 'Semua Kelas';
             const mVal = (document.getElementById('rekap-nilai-mapel')?.value || '').trim() || 'Semua Mapel';
             const sVal = (document.getElementById('rekap-nilai-semester-filter')?.value || '').trim() || 'Semua Semester';
+            const pVal = String(localState.rekapProgramFilter || '').trim() || 'Semua Program';
+            const tVal = String(document.getElementById('rekap-tahun')?.value || '').trim() || String(new Date().getFullYear());
+            const uniqueGurus = Array.from(new Set(rows.map((r) => String(r.guru_penilai || '').trim()).filter((x) => x && x !== '-')));
+            const resolvedGuruSig = uniqueGurus.length === 1 ? uniqueGurus[0] : 'Administrator / Tim Guru';
             const pdfRes = root.MDTA_EXPORT.buildOfficialTablePDF({
+              orientation: 'landscape',
               filename,
               title: 'REKAP NILAI UAS & RAPORT TERPADU',
+              guruName: resolvedGuruSig,
               metaLines: [
-                `Kelas: ${kVal} | Mapel: ${mVal} | Semester: ${sVal}`,
+                `Program: ${pVal} | Kelas: ${kVal} | Mapel: ${mVal} | Semester: ${sVal} | Tahun: ${tVal}`,
                 `Total Data: ${rows.length} entri | Dicetak: ${UI.formatDateShort(UI.todayISO())}`,
               ],
               columns: [
-                { label: 'No', width: 10, align: 'center' },
-                { label: 'Nama Santri', width: 38, align: 'left' },
+                { label: 'No', width: 9, align: 'center' },
+                { label: 'Nama Santri', width: 40, align: 'left' },
                 { label: 'Kelas', width: 22, align: 'left' },
                 { label: 'Jenis', width: 20, align: 'center' },
-                { label: 'Mapel', width: 24, align: 'left' },
-                { label: 'Skor', width: 16, align: 'center' },
-                { label: 'Predikat', width: 26, align: 'center' },
+                { label: 'Mapel', width: 26, align: 'left' },
+                { label: 'Periode', width: 26, align: 'center' },
+                { label: 'Rincian', width: 32, align: 'center' },
+                { label: 'Skor', width: 14, align: 'center' },
+                { label: 'Predikat', width: 24, align: 'center' },
                 { label: 'Guru Pemeriksa', width: 30, align: 'left' },
               ],
-              rows: rows.map((r, i) => [i + 1, r.nama_santri, r.kelas, r.jenis, r.mapel, r.nilai_utama, r.predikat, r.guru_penilai || '-']),
+              rows: rows.map((r, i) => [i + 1, r.nama_santri, r.kelas, r.jenis, r.mapel, r.periode, r.rincian, r.nilai_utama, r.predikat, r.guru_penilai || '-']),
             });
             base64Content = pdfRes.base64 || (pdfRes.doc ? pdfRes.doc.output('datauristring').split(',')[1] : '');
           } else if (localState.rekapMode === 'guru') {

@@ -2395,6 +2395,7 @@
       id_santri: String(pick(raw, ['id_santri'], '')),
       nama_santri: String(pick(raw, ['nama_santri', 'nama'], '-')),
       kelas: String(pick(raw, ['kelas'], '-')),
+      kategori_program: String(pick(raw, ['kategori_program'], '')).trim(),
       periode: String(pick(raw, ['periode'], 'Ganjil 2026/2027')),
       mapel: String(pick(raw, ['mapel', 'mata_pelajaran'], '')).trim(),
       skema_soal: String(pick(raw, ['skema_soal', 'skema'], '-')),
@@ -2432,15 +2433,19 @@
   function resolveRaportNilai(raw) {
     const src = raw || {};
     const nHarian = parseLocaleNumber(pick(src, ['n_harian', 'harian'], 0), 0);
+    const nSikap = parseLocaleNumber(pick(src, ['n_sikap', 'sikap'], 0), 0);
+    const nPraktek = parseLocaleNumber(pick(src, ['n_praktek', 'praktek'], 0), 0);
     const nUas = parseLocaleNumber(pick(src, ['n_uas', 'uas'], 0), 0);
     const rawHadir = pick(src, ['n_kehadiran', 'kehadiran', 'absensi'], null);
     const nKehadiran = rawHadir !== null && rawHadir !== '' ? parseLocaleNumber(rawHadir, 100) : 100;
     const bH = parseLocaleNumber(pick(src, ['bobot_harian'], 40), 40);
+    const bS = parseLocaleNumber(pick(src, ['bobot_sikap'], 0), 0);
+    const bP = parseLocaleNumber(pick(src, ['bobot_praktek'], 0), 0);
     const bU = parseLocaleNumber(pick(src, ['bobot_uas'], 40), 40);
     const bK = parseLocaleNumber(pick(src, ['bobot_kehadiran'], 20), 20);
-    const bSum = bH + bU + bK || 100;
+    const bSum = (bH + bS + bP + bU + bK) || 100;
 
-    const computedAkhir = Math.round(((nHarian * bH + nUas * bU + nKehadiran * bK) / bSum) * 100) / 100;
+    const computedAkhir = Math.round(((nHarian * bH + nSikap * bS + nPraktek * bP + nUas * bU + nKehadiran * bK) / bSum) * 100) / 100;
     const rawAkhirVal = pick(src, ['n_akhir'], null);
     const parsedAkhir = !isSheetErrorValue(rawAkhirVal) ? parseLocaleNumber(rawAkhirVal, NaN) : NaN;
     const nAkhir = Number.isFinite(parsedAkhir) ? Math.round(parsedAkhir * 100) / 100 : computedAkhir;
@@ -2455,9 +2460,13 @@
 
     return {
       n_harian: nHarian,
+      n_sikap: nSikap,
+      n_praktek: nPraktek,
       n_uas: nUas,
       n_kehadiran: nKehadiran,
       bobot_harian: bH,
+      bobot_sikap: bS,
+      bobot_praktek: bP,
       bobot_uas: bU,
       bobot_kehadiran: bK,
       n_akhir: nAkhir,
@@ -2479,12 +2488,19 @@
       kategori_program: String(pick(raw, ['kategori_program'], '')).trim(),
       periode: String(pick(raw, ['periode'], 'Ganjil 2026/2027')),
       n_harian: resolved.n_harian,
+      n_sikap: resolved.n_sikap,
+      n_praktek: resolved.n_praktek,
       n_uas: resolved.n_uas,
       n_kehadiran: resolved.n_kehadiran,
       bobot_harian: resolved.bobot_harian,
+      bobot_sikap: resolved.bobot_sikap,
+      bobot_praktek: resolved.bobot_praktek,
       bobot_uas: resolved.bobot_uas,
       bobot_kehadiran: resolved.bobot_kehadiran,
       n_akhir: resolved.n_akhir,
+      peringkat: pick(raw, ['peringkat'], ''),
+      kkm: parseLocaleNumber(pick(raw, ['kkm'], 70), 70),
+      catatan: String(pick(raw, ['catatan'], '')).trim(),
       grade: resolved.grade,
       keterangan: resolved.keterangan,
       id_guru: String(pick(raw, ['id_guru'], '')).trim(),
