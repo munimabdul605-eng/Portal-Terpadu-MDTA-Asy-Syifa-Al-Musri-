@@ -5547,11 +5547,13 @@
 
     const uasItems = uasList.slice(0, 5).map((u) => {
       const skor = Number(u.skor_uas ?? u.nilai_uas ?? u.nilai ?? 0);
+      const uMapel = String(u.mapel || 'Umum').trim();
+      const uMeta = [u.semester || '', u.tahun_ajaran || u.periode || '-'].filter(Boolean).join(' · ');
       return `
         <div class="detail-history-item">
           <div>
-            <strong>Nilai UAS${u.semester ? ` · ${UI.esc(u.semester)}` : ''}</strong>
-            <div class="text-muted" style="font-size:0.78rem;">${UI.esc(u.tahun_ajaran || u.periode || '-')}</div>
+            <strong>Nilai UAS · ${UI.esc(uMapel)}</strong>
+            <div class="text-muted" style="font-size:0.78rem;">${UI.esc(uMeta || '-')}</div>
           </div>
           <span class="status-badge status-izin mono-num">${Number.isFinite(skor) ? skor.toFixed(1) : '-'}</span>
         </div>
@@ -5560,14 +5562,16 @@
 
     const raportItems = raportList.slice(0, 5).map((rp) => {
       const akhir = Number(rp.n_akhir ?? rp.nilai_akhir ?? 0);
+      const rMapel = String(rp.mapel || 'Umum').trim();
       const predLabel = rp.grade
         ? `${rp.grade} (${rp.keterangan || API.computeRaportGrade(akhir).keterangan})`
         : (rp.predikat || '-');
+      const rMeta = [rp.semester || '', rp.tahun_ajaran || rp.periode || '-', predLabel].filter(Boolean).join(' · ');
       return `
         <div class="detail-history-item">
           <div>
-            <strong>Nilai Raport${rp.semester ? ` · ${UI.esc(rp.semester)}` : ''}</strong>
-            <div class="text-muted" style="font-size:0.78rem;">${UI.esc(rp.tahun_ajaran || rp.periode || '-')} · ${UI.esc(predLabel)}</div>
+            <strong>Nilai Raport · ${UI.esc(rMapel)}</strong>
+            <div class="text-muted" style="font-size:0.78rem;">${UI.esc(rMeta || '-')}</div>
           </div>
           <span class="status-badge status-hadir mono-num">${Number.isFinite(akhir) ? akhir.toFixed(2) : '-'}</span>
         </div>

@@ -1245,6 +1245,9 @@
         pSel.innerHTML = ['<option value="">Semua Periode</option>'].concat(perOpts.map((p) => `<option value="${UI.esc(p)}">${UI.esc(p)}</option>`)).join('');
         pSel.value = perOpts.includes(prevP) ? prevP : '';
       }
+      if (typeof UI.syncCustomSelect === 'function') {
+        [kSel, mSel, pSel].forEach((s) => s && UI.syncCustomSelect(s));
+      }
 
       const searchEl = modal.querySelector('#uas-hist-filter-search');
       const fK = kSel ? normKelasKey(kSel.value) : '';
@@ -1277,9 +1280,20 @@
         ...allPool.map((i) => String(i.mapel || 'Umum').trim()).filter(Boolean),
         'Umum',
       ]));
+      const bulkMapelChoices = allMapelChoices.filter((m) => normMapelKey(m) !== 'umum');
 
       listBox.innerHTML = `
-        <div class="toolbar-actions" style="margin-bottom:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <div class="sub-surface" style="margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 12px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1;min-width:220px;">
+            <select id="uas-hist-bulk-mapel" class="select-control" aria-label="Pilih mapel massal" style="min-height:36px;font-size:0.82rem;flex:1;min-width:170px;">
+              <option value="">Ubah Mapel Semua Baris...</option>
+              ${bulkMapelChoices.map((m) => `<option value="${UI.esc(m)}">${UI.esc(m)}</option>`).join('')}
+            </select>
+            <button type="button" id="btn-uas-hist-apply-mapel" class="btn btn-secondary btn-sm">
+              <i data-lucide="check-check" aria-hidden="true"></i>
+              <span>Terapkan ke Semua (${filtered.length})</span>
+            </button>
+          </div>
           <span class="text-muted mono-num" style="font-size:0.78rem;">Menampilkan ${filtered.length} entri · Edit langsung lalu klik Simpan &amp; Kirim Ulang</span>
         </div>
         <div class="stack-gap hist-modal-list-scroll" style="gap:8px;">
@@ -1288,6 +1302,8 @@
             const idAttr = UI.esc(item.id_uas || '');
             const namaEsc = UI.esc(item.nama_santri);
             const curMapel = String(item.mapel || 'Umum').trim();
+            const curMapelKey = normMapelKey(curMapel);
+            let matchedMapelOpt = false;
             return `
               <div class="sub-surface uas-history-item" data-uas-hist-row="${idx}" style="flex-direction:column;align-items:stretch;gap:8px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -1306,7 +1322,11 @@
                   <div class="field-group">
                     <label class="field-label" style="font-size:0.7rem;">Mapel</label>
                     <select class="select-control" data-uas-hist-mapel="${idx}" style="min-height:36px;font-size:0.8rem;">
-                      ${allMapelChoices.map((m) => `<option value="${UI.esc(m)}" ${m === curMapel ? 'selected' : ''}>${UI.esc(m)}</option>`).join('')}
+                      ${allMapelChoices.map((m) => {
+                        const isSel = !matchedMapelOpt && normMapelKey(m) === curMapelKey;
+                        if (isSel) matchedMapelOpt = true;
+                        return `<option value="${UI.esc(m)}" ${isSel ? 'selected' : ''}>${UI.esc(m)}</option>`;
+                      }).join('')}
                     </select>
                   </div>
                   <div class="field-group">
@@ -1327,6 +1347,27 @@
           }).join('')}
         </div>
       `;
+
+      const uasBulkSel = listBox.querySelector('#uas-hist-bulk-mapel');
+      const uasApplyMapelBtn = listBox.querySelector('#btn-uas-hist-apply-mapel');
+      if (uasApplyMapelBtn) {
+        uasApplyMapelBtn.addEventListener('click', () => {
+          const chosen = String(uasBulkSel?.value || '').trim();
+          if (!chosen) {
+            UI.toast('Pilih Mata Pelajaran terlebih dahulu untuk diterapkan ke semua baris.', 'warn');
+            return;
+          }
+          filtered.forEach((item, idx) => {
+            const rowSel = listBox.querySelector(`select[data-uas-hist-mapel="${idx}"]`);
+            if (rowSel) {
+              rowSel.value = chosen;
+              if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(rowSel);
+            }
+            if (item) item._editedMapel = chosen;
+          });
+          UI.toast(`Mapel "${chosen}" diterapkan ke ${filtered.length} santri. Klik "Simpan & Kirim Ulang Perubahan" untuk menyimpan.`, 'success');
+        });
+      }
 
       // Live score recalculation inside modal
       listBox.querySelectorAll('[data-uas-hist-row]').forEach((rowEl) => {
@@ -1363,6 +1404,7 @@
         const mRowSel = rowEl.querySelector(`[data-uas-hist-mapel="${idx}"]`);
         mRowSel?.addEventListener('change', () => { if (item) item._editedMapel = mRowSel.value; });
       });
+      if (typeof UI.initCustomSelects === 'function') UI.initCustomSelects(listBox);
 
       const searchInputEl = modal.querySelector('#uas-hist-filter-search');
       if (searchInputEl && !searchInputEl.dataset.bound) {
@@ -1385,7 +1427,7 @@
             const pg = Number(rowEl?.querySelector(`[data-uas-hist-pg="${idx}"]`)?.value ?? item.pg_benar ?? 0);
             const es = Number(rowEl?.querySelector(`[data-uas-hist-essay="${idx}"]`)?.value ?? item.essay_benar ?? 0);
             const hf = Number(rowEl?.querySelector(`[data-uas-hist-half="${idx}"]`)?.value ?? item.setengah_benar ?? 0);
-            const mapelVal = String(rowEl?.querySelector(`[data-uas-hist-mapel="${idx}"]`)?.value || item.mapel || 'Umum').trim();
+            const mapelVal = String(item._editedMapel || rowEl?.querySelector(`[data-uas-hist-mapel="${idx}"]`)?.value || item.mapel || 'Umum').trim();
             const score = item._editedScore !== undefined ? item._editedScore : Number(item.nilai_uas || 0);
             return {
               id_uas: item.id_uas || '',
@@ -1435,6 +1477,7 @@
               root.MDTA_CACHE.write('nilaiUAS', STATE.nilaiUAS);
             }
             if (typeof invalidateAdminReportCache === 'function') invalidateAdminReportCache();
+            if (typeof syncDynamicMapelOptions === 'function') syncDynamicMapelOptions(mapelSelect);
             if (typeof renderUASHistory === 'function') renderUASHistory();
             else renderUasHistoryModalBody();
             UI.toast(`${payloads.length} perubahan nilai UAS berhasil disimpan & dikirim ulang.`, 'success');
@@ -3550,26 +3593,8 @@
         root.MDTA_CACHE.remove('raportRows');
       }
       syncDynamicMapelOptions(mapelInput);
-    renderRows();
-
-    function updateRaportHistorySummary() {
-      const sumEl = document.getElementById(`${scope}-raport-history-summary`);
-      const sess = getScopeSession(scope);
-      const pool = scope === 'guru'
-        ? API.filterByGuruScope(STATE.nilaiRaportSaved || [], sess, 'kelas')
-        : (STATE.nilaiRaportSaved || []);
-      const uniqueMapels = new Set(pool.map((r) => String(r.mapel || 'Umum').trim()).filter(Boolean));
-      if (sumEl) {
-        sumEl.textContent = pool.length > 0
-          ? `${pool.length} entri · ${uniqueMapels.size} mapel tersimpan`
-          : 'Belum ada riwayat nilai raport tersimpan';
-      }
-    }
-    updateRaportHistorySummary();
-
-    document.getElementById(`${scope}-raport-refresh-hist`)?.addEventListener('click', () => {
-      syncSantriAndKehadiran(false, { force: true }).then(() => updateRaportHistorySummary());
-    });
+      renderRows();
+      if (typeof updateRaportHistorySummary === 'function') updateRaportHistorySummary();
     }
 
     async function syncSantriAndKehadiran(silent, syncOpts) {
@@ -3725,26 +3750,8 @@
         if (!silent || force || !isTbodyFocused()) {
           if (force || !CACHE_CUR || CACHE_CUR.hasChanged(prevRows, STATE.raportRows) || prevRows.length === 0) {
             syncDynamicMapelOptions(mapelInput);
-    renderRows();
-
-    function updateRaportHistorySummary() {
-      const sumEl = document.getElementById(`${scope}-raport-history-summary`);
-      const sess = getScopeSession(scope);
-      const pool = scope === 'guru'
-        ? API.filterByGuruScope(STATE.nilaiRaportSaved || [], sess, 'kelas')
-        : (STATE.nilaiRaportSaved || []);
-      const uniqueMapels = new Set(pool.map((r) => String(r.mapel || 'Umum').trim()).filter(Boolean));
-      if (sumEl) {
-        sumEl.textContent = pool.length > 0
-          ? `${pool.length} entri · ${uniqueMapels.size} mapel tersimpan`
-          : 'Belum ada riwayat nilai raport tersimpan';
-      }
-    }
-    updateRaportHistorySummary();
-
-    document.getElementById(`${scope}-raport-refresh-hist`)?.addEventListener('click', () => {
-      syncSantriAndKehadiran(false, { force: true }).then(() => updateRaportHistorySummary());
-    });
+            renderRows();
+            if (typeof updateRaportHistorySummary === 'function') updateRaportHistorySummary();
           }
         } else {
           updateSummaryAndScores();
@@ -3894,6 +3901,7 @@
       };
       // Reset workspace input Harian & UAS menjadi 0 setelah tersimpan ke Admin tanpa menghapus data resmi
       resetRaportWorkspaceScores(validRows);
+      if (typeof updateRaportHistorySummary === 'function') updateRaportHistorySummary();
 
       return {
         count: d.savedCount || itemsArray.length,
@@ -4001,26 +4009,8 @@
       });
       pruneEmptyRaportRows(false);
       syncDynamicMapelOptions(mapelInput);
-    renderRows();
-
-    function updateRaportHistorySummary() {
-      const sumEl = document.getElementById(`${scope}-raport-history-summary`);
-      const sess = getScopeSession(scope);
-      const pool = scope === 'guru'
-        ? API.filterByGuruScope(STATE.nilaiRaportSaved || [], sess, 'kelas')
-        : (STATE.nilaiRaportSaved || []);
-      const uniqueMapels = new Set(pool.map((r) => String(r.mapel || 'Umum').trim()).filter(Boolean));
-      if (sumEl) {
-        sumEl.textContent = pool.length > 0
-          ? `${pool.length} entri · ${uniqueMapels.size} mapel tersimpan`
-          : 'Belum ada riwayat nilai raport tersimpan';
-      }
-    }
-    updateRaportHistorySummary();
-
-    document.getElementById(`${scope}-raport-refresh-hist`)?.addEventListener('click', () => {
-      syncSantriAndKehadiran(false, { force: true }).then(() => updateRaportHistorySummary());
-    });
+      renderRows();
+      if (typeof updateRaportHistorySummary === 'function') updateRaportHistorySummary();
     }
 
     kelasFilter.addEventListener('change', () => {
@@ -4593,6 +4583,9 @@
         pSel.innerHTML = ['<option value="">Semua Periode</option>'].concat(opts.map((p) => `<option value="${UI.esc(p)}">${UI.esc(p)}</option>`)).join('');
         pSel.value = opts.includes(prevP) ? prevP : '';
       }
+      if (typeof UI.syncCustomSelect === 'function') {
+        [kSel, mSel, pSel].forEach((s) => s && UI.syncCustomSelect(s));
+      }
       const searchEl = modal.querySelector('#raport-hist-filter-search');
       const fK = kSel ? normKelasKey(kSel.value) : '';
       const fM = mSel ? normMapelKey(mSel.value) : '';
@@ -4618,13 +4611,26 @@
         ...allPool.map((r) => String(r.mapel || 'Umum').trim()).filter(Boolean),
         'Umum',
       ]));
+      const bulkMapelChoices = allMapelChoices.filter((m) => normMapelKey(m) !== 'umum');
       listBox.innerHTML = `
-        <div class="toolbar-actions" style="margin-bottom:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <div class="sub-surface" style="margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 12px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1;min-width:220px;">
+            <select id="raport-hist-bulk-mapel" class="select-control" aria-label="Pilih mapel massal" style="min-height:36px;font-size:0.82rem;flex:1;min-width:170px;">
+              <option value="">Ubah Mapel Semua Baris...</option>
+              ${bulkMapelChoices.map((m) => `<option value="${UI.esc(m)}">${UI.esc(m)}</option>`).join('')}
+            </select>
+            <button type="button" id="btn-raport-hist-apply-mapel" class="btn btn-secondary btn-sm">
+              <i data-lucide="check-check" aria-hidden="true"></i>
+              <span>Terapkan ke Semua (${filtered.length})</span>
+            </button>
+          </div>
           <span class="text-muted mono-num" style="font-size:0.78rem;">Menampilkan ${filtered.length} entri · Edit langsung lalu klik Simpan &amp; Kirim Ulang</span>
         </div>
         <div class="stack-gap hist-modal-list-scroll" style="gap:8px;">
           ${filtered.map((item, idx) => {
             const curMapel = String(item.mapel || 'Umum').trim();
+            const curMapelKey = normMapelKey(curMapel);
+            let matchedMapelOpt = false;
             return `
             <div class="sub-surface uas-history-item" data-raport-hist-row="${idx}" style="flex-direction:column;align-items:stretch;gap:8px;">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -4643,7 +4649,11 @@
                 <div class="field-group">
                   <label class="field-label" style="font-size:0.7rem;">Mapel</label>
                   <select class="select-control" data-raport-hist-mapel="${idx}" style="min-height:36px;font-size:0.8rem;">
-                    ${allMapelChoices.map((m) => `<option value="${UI.esc(m)}" ${m === curMapel ? 'selected' : ''}>${UI.esc(m)}</option>`).join('')}
+                    ${allMapelChoices.map((m) => {
+                      const isSel = !matchedMapelOpt && normMapelKey(m) === curMapelKey;
+                      if (isSel) matchedMapelOpt = true;
+                      return `<option value="${UI.esc(m)}" ${isSel ? 'selected' : ''}>${UI.esc(m)}</option>`;
+                    }).join('')}
                   </select>
                 </div>
                 <div class="field-group">
@@ -4663,6 +4673,27 @@
           }).join('')}
         </div>
       `;
+
+      const rptBulkSel = listBox.querySelector('#raport-hist-bulk-mapel');
+      const rptApplyMapelBtn = listBox.querySelector('#btn-raport-hist-apply-mapel');
+      if (rptApplyMapelBtn) {
+        rptApplyMapelBtn.addEventListener('click', () => {
+          const chosen = String(rptBulkSel?.value || '').trim();
+          if (!chosen) {
+            UI.toast('Pilih Mata Pelajaran terlebih dahulu untuk diterapkan ke semua baris.', 'warn');
+            return;
+          }
+          filtered.forEach((item, idx) => {
+            const rowSel = listBox.querySelector(`select[data-raport-hist-mapel="${idx}"]`);
+            if (rowSel) {
+              rowSel.value = chosen;
+              if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(rowSel);
+            }
+            if (item) item._editedMapel = chosen;
+          });
+          UI.toast(`Mapel "${chosen}" diterapkan ke ${filtered.length} santri. Klik "Simpan & Kirim Ulang Perubahan" untuk menyimpan.`, 'success');
+        });
+      }
 
       listBox.querySelectorAll('[data-raport-hist-row]').forEach((rowEl) => {
         const idx = Number(rowEl.getAttribute('data-raport-hist-row'));
@@ -4692,7 +4723,10 @@
           }
         };
         [hIn, uIn, kIn].forEach((el) => el?.addEventListener('input', recalc));
+        const mRowSel = rowEl.querySelector(`[data-raport-hist-mapel="${idx}"]`);
+        mRowSel?.addEventListener('change', () => { if (item) item._editedMapel = mRowSel.value; });
       });
+      if (typeof UI.initCustomSelects === 'function') UI.initCustomSelects(listBox);
 
       const rSearchEl = modal.querySelector('#raport-hist-filter-search');
       if (rSearchEl && !rSearchEl.dataset.bound) {
@@ -4710,7 +4744,7 @@
             const h = Number(rowEl?.querySelector(`[data-raport-hist-harian="${idx}"]`)?.value ?? item.n_harian ?? 0);
             const u = Number(rowEl?.querySelector(`[data-raport-hist-uas="${idx}"]`)?.value ?? item.n_uas ?? 0);
             const k = Number(rowEl?.querySelector(`[data-raport-hist-hadir="${idx}"]`)?.value ?? item.n_kehadiran ?? 0);
-            const mapelVal = String(rowEl?.querySelector(`[data-raport-hist-mapel="${idx}"]`)?.value || item.mapel || 'Umum').trim();
+            const mapelVal = String(item._editedMapel || rowEl?.querySelector(`[data-raport-hist-mapel="${idx}"]`)?.value || item.mapel || 'Umum').trim();
             const akhir = item._editedAkhir !== undefined ? item._editedAkhir : Number(item.n_akhir || 0);
             const grade = item._editedGrade !== undefined ? item._editedGrade : (item.grade || '');
             return {
@@ -4718,15 +4752,23 @@
               id_santri: item.id_santri || '',
               nama_santri: item.nama_santri || '',
               kelas: item.kelas || '',
+              kategori_program: item.kategori_program || '',
               mapel: mapelVal,
               periode: item.periode || '',
               n_harian: h,
+              n_sikap: Number(item.n_sikap || 0),
+              n_praktek: Number(item.n_praktek || 0),
               n_uas: u,
               n_kehadiran: k,
               bobot_harian: item.bobot_harian || 40,
+              bobot_sikap: Number(item.bobot_sikap || 0),
+              bobot_praktek: Number(item.bobot_praktek || 0),
               bobot_uas: item.bobot_uas || 40,
               bobot_kehadiran: item.bobot_kehadiran || 20,
               n_akhir: akhir,
+              peringkat: item.peringkat || '',
+              kkm: Number(item.kkm || 70),
+              catatan: item.catatan || '',
               grade,
               keterangan: item.keterangan || '',
               id_guru: sessNow?.id_user || item.id_guru || '',
@@ -4764,6 +4806,7 @@
               root.MDTA_CACHE.write('nilaiRaportSaved', STATE.nilaiRaportSaved);
             }
             if (typeof invalidateAdminReportCache === 'function') invalidateAdminReportCache();
+            if (typeof syncDynamicMapelOptions === 'function') syncDynamicMapelOptions(mapelInput);
             updateRaportHistorySummary();
             renderRaportHistoryModalBody();
             UI.toast(`${payloads.length} perubahan nilai Raport berhasil disimpan & dikirim ulang.`, 'success');
