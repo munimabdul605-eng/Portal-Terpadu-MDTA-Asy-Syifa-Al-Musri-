@@ -2,7 +2,7 @@
   'use strict';
 
   const STORAGE_KEY = 'mdta_lembaga_settings_v1';
-  const BRANDING_CACHE = 'portal-custom-branding-v1';
+  const BRANDING_CACHE = 'mdta-custom-branding-v1';
   const DEFAULT_LOGO = './assets/logo-mdta-asy-syifa.png';
   const DEFAULT_ICON = './assets/icon-192.png';
   const DEFAULTS = {
@@ -173,11 +173,13 @@
     });
 
     const appName = data.nama || DEFAULTS.nama;
+    const appIdUrl = new URL('./?app=mdta-asy-syifa', baseUrl).href;
     const manifestObj = {
+      id: appIdUrl,
       name: appName,
       short_name: getShortName(appName),
       description: 'Portal Digital Madrasah, Presensi Santri QR, Pelaporan Guru, Kalkulator UAS & Raport Terpadu.',
-      start_url: baseUrl,
+      start_url: appIdUrl,
       scope: baseUrl,
       display: 'standalone',
       orientation: 'portrait-primary',

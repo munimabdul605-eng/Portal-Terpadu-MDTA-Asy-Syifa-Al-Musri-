@@ -1,7 +1,7 @@
 'use strict';
 
-const CACHE_NAME = 'mdta-static-v20261221-01';
-const BRANDING_CACHE = 'portal-custom-branding-v1';
+const CACHE_NAME = 'mdta-static-v20261221-02';
+const BRANDING_CACHE = 'mdta-custom-branding-v1';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -47,7 +47,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== BRANDING_CACHE).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k.startsWith('mdta-static-') && k !== CACHE_NAME).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
@@ -61,7 +61,7 @@ self.addEventListener('fetch', (event) => {
 
   if (isApi) {
     event.respondWith(
-      fetch(req).catch(() => caches.match(req))
+      fetch(req).catch(() => caches.open(CACHE_NAME).then((cache) => cache.match(req)))
     );
     return;
   }
@@ -82,16 +82,18 @@ self.addEventListener('fetch', (event) => {
         bCache.match(req, { ignoreSearch: true }).then((customRes) => {
           if (customRes) return customRes;
           if (p.includes('/assets/')) {
-            return caches.match(req, { ignoreSearch: true }).then((cached) => {
-              if (cached) return cached;
-              return fetch(req).then((networkRes) => {
-                if (networkRes && networkRes.status === 200) {
-                  const clone = networkRes.clone();
-                  caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
-                }
-                return networkRes;
-              });
-            });
+            return caches.open(CACHE_NAME).then((cache) =>
+              cache.match(req, { ignoreSearch: true }).then((cached) => {
+                if (cached) return cached;
+                return fetch(req).then((networkRes) => {
+                  if (networkRes && networkRes.status === 200) {
+                    const clone = networkRes.clone();
+                    cache.put(req, clone);
+                  }
+                  return networkRes;
+                });
+              })
+            );
           }
           return fetch(req)
             .then((networkRes) => {
@@ -101,7 +103,7 @@ self.addEventListener('fetch', (event) => {
               }
               return networkRes;
             })
-            .catch(() => caches.match(req, { ignoreSearch: true }));
+            .catch(() => caches.open(CACHE_NAME).then((cache) => cache.match(req, { ignoreSearch: true })));
         })
       )
     );
@@ -112,16 +114,18 @@ self.addEventListener('fetch', (event) => {
 
   if (isCacheFirstAsset) {
     event.respondWith(
-      caches.match(req, { ignoreSearch: true }).then((cached) => {
-        if (cached) return cached;
-        return fetch(req).then((networkRes) => {
-          if (networkRes && networkRes.status === 200) {
-            const clone = networkRes.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
-          }
-          return networkRes;
-        });
-      })
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(req, { ignoreSearch: true }).then((cached) => {
+          if (cached) return cached;
+          return fetch(req).then((networkRes) => {
+            if (networkRes && networkRes.status === 200) {
+              const clone = networkRes.clone();
+              cache.put(req, clone);
+            }
+            return networkRes;
+          });
+        })
+      )
     );
     return;
   }
@@ -136,6 +140,6 @@ self.addEventListener('fetch', (event) => {
         }
         return networkRes;
       })
-      .catch(() => caches.match(req, { ignoreSearch: true }))
+      .catch(() => caches.open(CACHE_NAME).then((cache) => cache.match(req, { ignoreSearch: true })))
   );
 });
