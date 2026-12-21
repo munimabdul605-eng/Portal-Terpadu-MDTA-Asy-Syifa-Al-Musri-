@@ -154,6 +154,14 @@
 
     const drawKopSurat = (includeMeta) => {
       let y = 13;
+      if (lembaga.logo_data_url && /^data:image\//i.test(lembaga.logo_data_url)) {
+        try {
+          const imgFmt = /^data:image\/jpe?g/i.test(lembaga.logo_data_url) ? 'JPEG' : 'PNG';
+          doc.addImage(lembaga.logo_data_url, imgFmt, marginX, 10, 16, 16);
+        } catch (_) {
+          // Ignore unsupported image format in PDF header
+        }
+      }
       doc.setTextColor(15, 23, 42);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(9);
@@ -713,6 +721,118 @@
     };
   }
 
+  function loadCustomLogoImage(url) {
+    if (!url) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      const img = new Image();
+      if (/^https?:\/\//i.test(url)) {
+        img.crossOrigin = 'anonymous';
+      }
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = url;
+    });
+  }
+
+  function drawCustomQRHeader(ctx, w, headerH, marginX, lembaga, logoImg) {
+    if (headerH <= 16) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, w, headerH);
+    ctx.clip();
+
+    const grad = ctx.createLinearGradient(0, 0, w, headerH);
+    grad.addColorStop(0, '#14533c');
+    grad.addColorStop(0.55, '#1e6b4c');
+    grad.addColorStop(1, '#2b7d59');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, headerH);
+
+    if (logoImg && logoImg.naturalWidth > 0 && logoImg.naturalHeight > 0) {
+      ctx.save();
+      ctx.globalAlpha = 0.08;
+      const wmSize = headerH * 1.35;
+      ctx.drawImage(logoImg, w * 0.42 - wmSize / 2, headerH * 0.5 - wmSize / 2, wmSize, wmSize);
+      ctx.restore();
+    }
+
+    const pillH = Math.round(headerH * 0.44);
+    const pillW = Math.round(Math.min(w * 0.24, pillH * 1.65));
+    const pillX = w - pillW;
+    const pillY = Math.round((headerH - pillH) * 0.48);
+    const pillR = Math.round(pillH / 2);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.moveTo(w, pillY);
+    ctx.lineTo(pillX + pillR, pillY);
+    ctx.arc(pillX + pillR, pillY + pillR, pillR, -Math.PI / 2, Math.PI / 2, true);
+    ctx.lineTo(w, pillY + pillH);
+    ctx.closePath();
+    ctx.fill();
+
+    if (logoImg && logoImg.naturalWidth > 0 && logoImg.naturalHeight > 0) {
+      const pad = Math.round(pillH * 0.14);
+      const availW = pillW - pad * 2;
+      const availH = pillH - pad * 2;
+      const scale = Math.min(availW / logoImg.naturalWidth, availH / logoImg.naturalHeight);
+      const drawW = logoImg.naturalWidth * scale;
+      const drawH = logoImg.naturalHeight * scale;
+      const lx = pillX + (pillW - drawW) / 2;
+      const ly = pillY + (pillH - drawH) / 2;
+      ctx.drawImage(logoImg, lx, ly, drawW, drawH);
+    }
+
+    const textMaxW = Math.max(120, pillX - marginX - Math.round(w * 0.03));
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+
+    const title1 = 'KARTU PRESENSI SANTRI';
+    let f1 = Math.round(headerH * 0.205);
+    ctx.font = `800 ${f1}px 'Inter', sans-serif`;
+    while (f1 > 14 && ctx.measureText(title1).width > textMaxW) {
+      f1 -= 1;
+      ctx.font = `800 ${f1}px 'Inter', sans-serif`;
+    }
+
+    const title2 = String((lembaga && (lembaga.yayasan || lembaga.nama)) || 'PORTAL MADRASAH').toUpperCase();
+    let f2 = Math.round(headerH * 0.145);
+    ctx.font = `700 ${f2}px 'Inter', sans-serif`;
+    while (f2 > 12 && ctx.measureText(title2).width > textMaxW) {
+      f2 -= 1;
+      ctx.font = `700 ${f2}px 'Inter', sans-serif`;
+    }
+
+    const rawAddr = String((lembaga && lembaga.alamat) || '').trim();
+    const f3 = Math.max(11, Math.round(headerH * 0.095));
+    let addrDisplay = rawAddr;
+    ctx.font = `500 ${f3}px 'Inter', sans-serif`;
+    while (addrDisplay.length > 10 && ctx.measureText(addrDisplay).width > textMaxW) {
+      addrDisplay = addrDisplay.slice(0, -2) + '…';
+    }
+
+    const gap1 = Math.round(headerH * 0.045);
+    const gap2 = Math.round(headerH * 0.05);
+    const blockH = f1 + gap1 + f2 + (addrDisplay ? gap2 + f3 : 0);
+    const ty = Math.round((headerH - blockH) / 2);
+
+    ctx.font = `800 ${f1}px 'Inter', sans-serif`;
+    ctx.fillStyle = '#bef264';
+    ctx.fillText(title1, marginX, ty);
+
+    ctx.font = `700 ${f2}px 'Inter', sans-serif`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(title2, marginX, ty + f1 + gap1);
+
+    if (addrDisplay) {
+      ctx.font = `500 ${f3}px 'Inter', sans-serif`;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.fillText(addrDisplay, marginX, ty + f1 + gap1 + f2 + gap2);
+    }
+
+    ctx.restore();
+  }
+
   async function renderSantriQRCardCanvas(targetCanvas, rawData, opts = {}) {
     if (!targetCanvas || !rawData) return null;
     const data = normalizeQRCardData(rawData);
@@ -746,6 +866,12 @@
     }
 
     const bounds = detectContentBox(ctx, targetCanvas.width, targetCanvas.height);
+    const lembaga = getLembagaInfo();
+    if (lembaga && lembaga.logo_data_url) {
+      const customLogo = await loadCustomLogoImage(lembaga.logo_data_url);
+      const headerH = Math.max(0, Math.floor(bounds.minY - 4));
+      drawCustomQRHeader(ctx, targetCanvas.width, headerH, Math.round(bounds.minX), lembaga, customLogo);
+    }
     const boxW = bounds.maxX - bounds.minX;
     const boxH = bounds.maxY - bounds.minY;
     const centerX = bounds.minX + (boxW / 2);

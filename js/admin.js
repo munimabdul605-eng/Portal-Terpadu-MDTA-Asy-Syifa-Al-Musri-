@@ -3683,19 +3683,132 @@
     const closeLembagaBtn = document.getElementById('btn-close-lembaga-modal');
     const cancelLembagaBtn = document.getElementById('btn-cancel-lembaga-modal');
     const lembagaForm = document.getElementById('form-pengaturan-lembaga');
+    const logoFileInp = document.getElementById('lembaga-logo-file');
+    const logoUrlInp = document.getElementById('lembaga-logo-url');
+    const logoResetBtn = document.getElementById('btn-reset-lembaga-logo');
+    const logoPreviewEl = document.getElementById('lembaga-logo-preview');
+    const logoStatusEl = document.getElementById('lembaga-logo-status');
+    let pendingLembagaLogo = '';
+
+    const defaultLogoSrc = () => (root.MDTA_LEMBAGA && root.MDTA_LEMBAGA.DEFAULT_LOGO) || './assets/logo-mdta-asy-syifa.png';
+    const refreshLembagaLogoPreview = (val, noteText) => {
+      if (logoPreviewEl) {
+        if (!logoPreviewEl.dataset.fallbackBound) {
+          logoPreviewEl.dataset.fallbackBound = '1';
+          logoPreviewEl.addEventListener('error', () => {
+            if (logoPreviewEl.getAttribute('src') !== defaultLogoSrc()) {
+              logoPreviewEl.src = defaultLogoSrc();
+              if (logoStatusEl) logoStatusEl.textContent = 'URL logo tidak dapat dimuat. Menggunakan logo bawaan.';
+            }
+          });
+        }
+        logoPreviewEl.src = val || defaultLogoSrc();
+      }
+      if (logoStatusEl && noteText) logoStatusEl.textContent = noteText;
+    };
+
+    const compressLogoImageToPng = (file) =>
+      new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Gagal membaca file gambar logo.'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Format gambar logo tidak didukung.'));
+          img.onload = () => {
+            const renderAt = (maxDim) => {
+              const w = img.naturalWidth || maxDim;
+              const h = img.naturalHeight || maxDim;
+              const scale = Math.min(1, maxDim / Math.max(w, h));
+              const cw = Math.max(1, Math.round(w * scale));
+              const ch = Math.max(1, Math.round(h * scale));
+              const cv = document.createElement('canvas');
+              cv.width = cw;
+              cv.height = ch;
+              const ctx = cv.getContext('2d');
+              if (!ctx) return '';
+              ctx.clearRect(0, 0, cw, ch);
+              ctx.drawImage(img, 0, 0, cw, ch);
+              return cv.toDataURL('image/png');
+            };
+            let out = renderAt(256);
+            if (out.length > 240 * 1024 * 1.37) {
+              out = renderAt(180);
+            }
+            if (!out) return reject(new Error('Gagal mengompres logo.'));
+            resolve(out);
+          };
+          img.src = String(reader.result || '');
+        };
+        reader.readAsDataURL(file);
+      });
+
+    if (logoFileInp) {
+      logoFileInp.addEventListener('change', async () => {
+        const file = logoFileInp.files && logoFileInp.files[0];
+        if (!file) return;
+        try {
+          const dataUrl = await compressLogoImageToPng(file);
+          pendingLembagaLogo = dataUrl;
+          if (logoUrlInp) logoUrlInp.value = '';
+          const approxKb = Math.max(1, Math.round((dataUrl.length * 0.75) / 1024));
+          refreshLembagaLogoPreview(dataUrl, `Logo siap disimpan (${approxKb} KB)`);
+        } catch (err) {
+          UI.toast(err.message || 'Gagal memuat file logo.', 'warn');
+        }
+      });
+    }
+
+    if (logoUrlInp) {
+      const handleUrlChange = () => {
+        const val = String(logoUrlInp.value || '').trim();
+        if (!val) {
+          if (!logoFileInp || !logoFileInp.files || !logoFileInp.files.length) {
+            pendingLembagaLogo = '';
+            refreshLembagaLogoPreview('', 'Menggunakan logo bawaan (PNG transparan disarankan)');
+          }
+          return;
+        }
+        if (/^(https?:\/\/|data:image\/)/i.test(val)) {
+          pendingLembagaLogo = val;
+          if (logoFileInp) logoFileInp.value = '';
+          refreshLembagaLogoPreview(val, 'Pratinjau logo dari URL siap disimpan');
+        } else {
+          if (logoStatusEl) logoStatusEl.textContent = 'Gunakan URL yang diawali https:// atau http://';
+        }
+      };
+      logoUrlInp.addEventListener('input', handleUrlChange);
+      logoUrlInp.addEventListener('change', handleUrlChange);
+    }
+
+    if (logoResetBtn) {
+      logoResetBtn.addEventListener('click', () => {
+        pendingLembagaLogo = '';
+        if (logoFileInp) logoFileInp.value = '';
+        if (logoUrlInp) logoUrlInp.value = '';
+        refreshLembagaLogoPreview('', 'Akan dikembalikan ke logo bawaan setelah disimpan');
+      });
+    }
+
     if (lembagaBtn) {
       lembagaBtn.addEventListener('click', () => {
         if (root.MDTA_AUTH && typeof root.MDTA_AUTH.closeNavDrawer === 'function') root.MDTA_AUTH.closeNavDrawer();
         const cfg = root.MDTA_LEMBAGA ? root.MDTA_LEMBAGA.get() : {};
         const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
-        setVal('lembaga-nama', cfg.nama_lembaga);
+        setVal('lembaga-nama', cfg.nama || cfg.nama_lembaga);
         setVal('lembaga-nsm', cfg.nsm);
         setVal('lembaga-alamat', cfg.alamat);
-        setVal('lembaga-kepsek-nama', cfg.kepala_nama);
-        setVal('lembaga-kepsek-nip', cfg.kepala_nip);
+        setVal('lembaga-kepsek-nama', cfg.kepsek_nama || cfg.kepala_nama);
+        setVal('lembaga-kepsek-nip', cfg.kepsek_nip || cfg.kepala_nip);
         setVal('lembaga-kota', cfg.kota || 'Bojongsoang');
         setVal('lembaga-tahun-ajaran', cfg.tahun_ajaran);
         setVal('lembaga-semester', cfg.semester);
+        pendingLembagaLogo = cfg.logo_data_url || '';
+        if (logoFileInp) logoFileInp.value = '';
+        if (logoUrlInp) logoUrlInp.value = /^https?:\/\//i.test(pendingLembagaLogo) ? pendingLembagaLogo : '';
+        refreshLembagaLogoPreview(
+          pendingLembagaLogo,
+          pendingLembagaLogo ? 'Logo kustom aktif' : 'Menggunakan logo bawaan (PNG transparan disarankan)'
+        );
         UI.openModal('modal-pengaturan-lembaga');
       });
     }
@@ -3706,19 +3819,23 @@
         e.preventDefault();
         if (root.MDTA_LEMBAGA) {
           root.MDTA_LEMBAGA.save({
+            nama: document.getElementById('lembaga-nama')?.value,
             nama_lembaga: document.getElementById('lembaga-nama')?.value,
             nsm: document.getElementById('lembaga-nsm')?.value,
             alamat: document.getElementById('lembaga-alamat')?.value,
+            kepsek_nama: document.getElementById('lembaga-kepsek-nama')?.value,
             kepala_nama: document.getElementById('lembaga-kepsek-nama')?.value,
+            kepsek_nip: document.getElementById('lembaga-kepsek-nip')?.value,
             kepala_nip: document.getElementById('lembaga-kepsek-nip')?.value,
             kota: document.getElementById('lembaga-kota')?.value,
             tahun_ajaran: document.getElementById('lembaga-tahun-ajaran')?.value,
             semester: document.getElementById('lembaga-semester')?.value,
+            logo_data_url: pendingLembagaLogo,
           });
           root.MDTA_LEMBAGA.applyToDom();
         }
         UI.closeModal('modal-pengaturan-lembaga');
-        UI.toast('Pengaturan identitas lembaga berhasil disimpan.', 'success');
+        UI.toast('Pengaturan & logo lembaga berhasil disimpan.', 'success');
       });
     }
 

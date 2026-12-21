@@ -52,11 +52,11 @@
 
   <script defer src="./js/config.js?v=20261219-01"></script>
   <script defer src="./js/offline-queue.js?v=20261220-01"></script>
-  <script defer src="./js/lembaga-settings.js?v=20261219-01"></script>
+  <script defer src="./js/lembaga-settings.js?v=20261221-logo1"></script>
   <script defer src="./js/api.js?v=20261220-01"></script>
-  <script defer src="./js/export-utils.js?v=20261221-qr1"></script>
+  <script defer src="./js/export-utils.js?v=20261221-logo1"></script>
   <script defer src="./js/calculators.js?v=20261220-03"></script>
-  <script defer src="./js/admin.js?v=20261221-qr1"></script>
+  <script defer src="./js/admin.js?v=20261221-logo1"></script>
   <script defer src="./js/guru.js?v=20261219-01"></script>
   <script defer src="./js/motion-effects.js?v=20261219-01"></script>
   <script defer src="./js/auth.js?v=20261219-01"></script>
@@ -65,13 +65,27 @@
   <div id="appSplashScreen" class="app-splash-screen no-print" aria-hidden="true">
     <div class="app-splash-inner">
       <div class="app-splash-logo">
-        <img src="./assets/logo-mdta-asy-syifa.png" alt="Logo MDTA Asy-Syifa Al-Musri'" width="64" height="64" />
+        <img src="./assets/logo-mdta-asy-syifa.png" alt="Logo MDTA Asy-Syifa Al-Musri'" width="64" height="64" data-institution-logo="true" />
       </div>
       <h1 class="app-splash-title">MDTA Asy-Syifa Al-Musri'</h1>
       <p class="app-splash-sub">Portal Digital Madrasah</p>
       <div class="app-splash-bar"><div class="app-splash-bar-fill"></div></div>
     </div>
   </div>
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem('mdta_lembaga_settings_v1');
+        if (!raw) return;
+        var cfg = JSON.parse(raw);
+        if (cfg && cfg.logo_data_url && /^(data:image\/|https?:\/\/)/i.test(cfg.logo_data_url)) {
+          var splashImg = document.querySelector('#appSplashScreen img');
+          if (splashImg) splashImg.src = cfg.logo_data_url;
+          document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]').forEach(function (l) { l.href = cfg.logo_data_url; });
+        }
+      } catch (e) {}
+    })();
+  </script>
   <a href="#main-content" class="skip-link">Langsung ke konten utama</a>
   <div id="app-drawer-backdrop" class="drawer-backdrop no-print" hidden></div>
 
@@ -81,7 +95,7 @@
          =================================================================== -->
     <aside id="app-nav-drawer" class="nav-drawer no-print" role="dialog" aria-modal="true" aria-label="Menu Navigasi Portal" data-lenis-prevent hidden>
       <div class="rail-brand-badge" aria-hidden="true" title="MDTA ASY SYIFA AL MUSRI'">
-        <img src="./assets/logo-mdta-asy-syifa.png" alt="" width="30" height="30" />
+        <img src="./assets/logo-mdta-asy-syifa.png" alt="" width="30" height="30" data-institution-logo="true" />
       </div>
       <div class="drawer-head">
         <div class="drawer-profile-card">
@@ -220,6 +234,7 @@
                 width="375"
                 height="375"
                 class="header-logo-img"
+                data-institution-logo="true"
               />
             </div>
             <div class="brand-text">
@@ -275,6 +290,7 @@
             width="375"
             height="375"
             class="login-emblem"
+            data-institution-logo="true"
           />
           <div>
             <span class="eyebrow-label">MDTA ASY SYIFA AL MUSRI' · Bojongsoang, Kab. Bandung</span>
@@ -2359,6 +2375,24 @@
         </button>
       </div>
       <form id="form-pengaturan-lembaga" class="modal-body stack-gap">
+        <div class="field-group">
+          <span class="field-label">Logo Lembaga</span>
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--border-subtle);border-radius:12px;background:var(--bg-subsurface);">
+            <div style="width:64px;height:64px;flex-shrink:0;border-radius:12px;background:var(--bg-surface);border:1px solid var(--border-subtle);display:flex;align-items:center;justify-content:center;overflow:hidden;padding:4px;">
+              <img id="lembaga-logo-preview" src="./assets/logo-mdta-asy-syifa.png" alt="Preview Logo Lembaga" width="56" height="56" style="width:100%;height:100%;object-fit:contain;" />
+            </div>
+            <div style="flex:1;min-width:180px;display:flex;flex-direction:column;gap:6px;">
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <label for="lembaga-logo-file" class="btn btn-secondary btn-sm" style="cursor:pointer;">Pilih File Logo</label>
+                <button id="btn-reset-lembaga-logo" type="button" class="btn btn-secondary btn-sm">Reset Default</button>
+              </div>
+              <input id="lembaga-logo-file" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden />
+              <span id="lembaga-logo-status" class="text-muted" style="font-size:0.75rem;">PNG transparan disarankan (otomatis dikompres)</span>
+            </div>
+          </div>
+          <label class="field-label" for="lembaga-logo-url" style="margin-top:8px;">Atau Tautan URL Logo (Opsional)</label>
+          <input id="lembaga-logo-url" type="url" class="input-control" placeholder="https://contoh.com/logo.png" />
+        </div>
         <div class="field-group">
           <label class="field-label" for="lembaga-nama">Nama Madrasah</label>
           <input id="lembaga-nama" type="text" class="input-control" required />
