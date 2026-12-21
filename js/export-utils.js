@@ -528,103 +528,440 @@
       .replace(/'/g, '&#39;');
   }
 
+  let qrTemplatePromise = null;
+  const qrContentBoxCache = new Map();
+
+  function loadQRTemplateImage() {
+    if (qrTemplatePromise) return qrTemplatePromise;
+    qrTemplatePromise = new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => {
+        qrTemplatePromise = null;
+        resolve(null);
+      };
+      img.src = 'assets/kartu-santri-template.jpg?v=20261122-2';
+    });
+    return qrTemplatePromise;
+  }
+
+  function isLightBoxPixel(data, idx) {
+    const r = data[idx];
+    const g = data[idx + 1];
+    const b = data[idx + 2];
+    return r > 215 && g > 215 && b > 215 && Math.abs(r - g) < 22 && Math.abs(g - b) < 22;
+  }
+
+  function detectContentBox(ctx, w, h) {
+    const cacheKey = `${w}x${h}`;
+    if (qrContentBoxCache.has(cacheKey)) {
+      return qrContentBoxCache.get(cacheKey);
+    }
+
+    const fallback = {
+      minX: w * 0.0586,
+      maxX: w,
+      minY: h * 0.2422,
+      maxY: h * 0.9473,
+    };
+
+    try {
+      const seedX = Math.floor(w * 0.53);
+      const seedY = Math.floor(h * 0.58);
+      const rowData = ctx.getImageData(0, seedY, w, 1).data;
+      if (!isLightBoxPixel(rowData, seedX * 4)) {
+        return fallback;
+      }
+
+      let minX = seedX;
+      while (minX > 0 && isLightBoxPixel(rowData, (minX - 1) * 4)) {
+        minX -= 1;
+      }
+      let maxX = seedX;
+      while (maxX < w - 1 && isLightBoxPixel(rowData, (maxX + 1) * 4)) {
+        maxX += 1;
+      }
+
+      const midX = Math.floor((minX + maxX) / 2);
+      const colData = ctx.getImageData(midX, 0, 1, h).data;
+      let minY = seedY;
+      while (minY > 0 && isLightBoxPixel(colData, (minY - 1) * 4)) {
+        minY -= 1;
+      }
+      let maxY = seedY;
+      while (maxY < h - 1 && isLightBoxPixel(colData, (maxY + 1) * 4)) {
+        maxY += 1;
+      }
+
+      if ((maxX - minX) > w * 0.5 && (maxY - minY) > h * 0.5) {
+        const result = { minX, maxX: maxX + 1, minY, maxY: maxY + 1 };
+        qrContentBoxCache.set(cacheKey, result);
+        return result;
+      }
+    } catch (_) {
+      // Fallback if canvas pixel read is unavailable
+    }
+
+    return fallback;
+  }
+
+  function makeQRTransparentCanvas(qrSource, size) {
+    const pxSize = Math.max(1, Math.round(size));
+    const srcW = Math.max(1, Math.round(qrSource.width || qrSource.naturalWidth || pxSize));
+    const srcH = Math.max(1, Math.round(qrSource.height || qrSource.naturalHeight || pxSize));
+
+    const srcCanvas = document.createElement('canvas');
+    srcCanvas.width = srcW;
+    srcCanvas.height = srcH;
+    const sCtx = srcCanvas.getContext('2d');
+    if (!sCtx) return qrSource;
+
+    sCtx.imageSmoothingEnabled = false;
+    sCtx.drawImage(qrSource, 0, 0, srcW, srcH);
+
+    let qrMinX = srcW;
+    let qrMaxX = -1;
+    let qrMinY = srcH;
+    let qrMaxY = -1;
+
+    try {
+      const frame = sCtx.getImageData(0, 0, srcW, srcH);
+      const pixels = frame.data;
+      for (let y = 0; y < srcH; y += 1) {
+        const rowOffset = y * srcW * 4;
+        for (let x = 0; x < srcW; x += 1) {
+          const i = rowOffset + (x * 4);
+          if (pixels[i] > 200 && pixels[i + 1] > 200 && pixels[i + 2] > 200) {
+            pixels[i + 3] = 0;
+          } else if (pixels[i + 3] > 0) {
+            if (x < qrMinX) qrMinX = x;
+            if (x > qrMaxX) qrMaxX = x;
+            if (y < qrMinY) qrMinY = y;
+            if (y > qrMaxY) qrMaxY = y;
+          }
+        }
+      }
+      sCtx.putImageData(frame, 0, 0);
+    } catch (_) {
+      // Ignore if tainted
+    }
+
+    const cropX = qrMaxX >= qrMinX ? qrMinX : 0;
+    const cropY = qrMaxY >= qrMinY ? qrMinY : 0;
+    const cropW = qrMaxX >= qrMinX ? (qrMaxX - qrMinX + 1) : srcW;
+    const cropH = qrMaxY >= qrMinY ? (qrMaxY - qrMinY + 1) : srcH;
+
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = pxSize;
+    outCanvas.height = pxSize;
+    const oCtx = outCanvas.getContext('2d');
+    if (!oCtx) return srcCanvas;
+
+    oCtx.imageSmoothingEnabled = false;
+    oCtx.drawImage(srcCanvas, cropX, cropY, cropW, cropH, 0, 0, pxSize, pxSize);
+    return outCanvas;
+  }
+
+  function createQRCodeSource(token, pxSize) {
+    return new Promise((resolve) => {
+      if (typeof root.QRCode !== 'function') {
+        resolve(null);
+        return;
+      }
+      const holder = document.createElement('div');
+      try {
+        new root.QRCode(holder, {
+          text: String(token || '-'),
+          width: pxSize,
+          height: pxSize,
+          colorDark: '#09090b',
+          colorLight: 'rgba(0,0,0,0)',
+          correctLevel: root.QRCode.CorrectLevel ? root.QRCode.CorrectLevel.H : 2,
+        });
+      } catch (_) {
+        resolve(null);
+        return;
+      }
+
+      const qrCanvas = holder.querySelector('canvas');
+      if (qrCanvas) {
+        resolve(qrCanvas);
+        return;
+      }
+      const qrImg = holder.querySelector('img');
+      if (qrImg) {
+        if (qrImg.complete) {
+          resolve(qrImg);
+        } else {
+          qrImg.onload = () => resolve(qrImg);
+          qrImg.onerror = () => resolve(null);
+        }
+        return;
+      }
+      resolve(null);
+    });
+  }
+
+  function normalizeQRCardData(raw) {
+    const src = raw || {};
+    const idSantri = src.id_santri || '-';
+    return {
+      id_santri: idSantri,
+      nama: String(src.nama || src.nama_lengkap || '-').trim(),
+      kelas: String(src.kelas || '-').trim(),
+      token: String(src.token || src.qr_token || `QR-MDTA-${src.id_santri || ''}`).trim(),
+    };
+  }
+
+  async function renderSantriQRCardCanvas(targetCanvas, rawData, opts = {}) {
+    if (!targetCanvas || !rawData) return null;
+    const data = normalizeQRCardData(rawData);
+    const minWidth = Number(opts.minWidth) || 1000;
+    const tplImg = await loadQRTemplateImage();
+
+    if (tplImg && tplImg.naturalWidth > 0 && tplImg.naturalHeight > 0) {
+      const scale = tplImg.naturalWidth < minWidth ? (minWidth / tplImg.naturalWidth) : 1;
+      targetCanvas.width = Math.round(tplImg.naturalWidth * scale);
+      targetCanvas.height = Math.round(tplImg.naturalHeight * scale);
+    } else {
+      targetCanvas.width = minWidth;
+      targetCanvas.height = Math.round(minWidth * 1.25);
+    }
+
+    const ctx = targetCanvas.getContext('2d');
+    if (!ctx) return null;
+
+    if (tplImg && tplImg.naturalWidth > 0) {
+      ctx.drawImage(tplImg, 0, 0, targetCanvas.width, targetCanvas.height);
+    } else {
+      ctx.fillStyle = '#2d6a4f';
+      ctx.fillRect(0, 0, targetCanvas.width, targetCanvas.height);
+      ctx.fillStyle = '#f2f3f2';
+      ctx.fillRect(
+        targetCanvas.width * 0.0586,
+        targetCanvas.height * 0.2422,
+        targetCanvas.width - (targetCanvas.width * 0.0586),
+        targetCanvas.height * 0.7051
+      );
+    }
+
+    const bounds = detectContentBox(ctx, targetCanvas.width, targetCanvas.height);
+    const boxW = bounds.maxX - bounds.minX;
+    const boxH = bounds.maxY - bounds.minY;
+    const centerX = bounds.minX + (boxW / 2);
+    const centerY = bounds.minY + (boxH / 2);
+
+    const qrSize = Math.round(boxW * 0.44);
+    const gapQRtoName = Math.round(boxH * 0.055);
+    const gapNameToClass = Math.round(boxH * 0.020);
+    const gapClassToToken = Math.round(boxH * 0.018);
+    const maxTextWidth = boxW * 0.86;
+
+    const namaText = data.nama || '-';
+    let nameFontSize = Math.round(boxW * 0.060);
+    ctx.font = `700 ${nameFontSize}px 'Inter', sans-serif`;
+    while (nameFontSize > 16 && ctx.measureText(namaText).width > maxTextWidth) {
+      nameFontSize -= 2;
+      ctx.font = `700 ${nameFontSize}px 'Inter', sans-serif`;
+    }
+
+    const metaText = `${data.kelas || '-'}  ·  ID: ${data.id_santri || '-'}`;
+    let classFontSize = Math.round(boxW * 0.036);
+    ctx.font = `600 ${classFontSize}px 'Inter', sans-serif`;
+    while (classFontSize > 12 && ctx.measureText(metaText).width > maxTextWidth) {
+      classFontSize -= 1;
+      ctx.font = `600 ${classFontSize}px 'Inter', sans-serif`;
+    }
+
+    const tokenText = data.token || '-';
+    let tokenFontSize = Math.round(boxW * 0.025);
+    ctx.font = `500 ${tokenFontSize}px 'Inter', sans-serif`;
+    while (tokenFontSize > 11 && ctx.measureText(tokenText).width > maxTextWidth) {
+      tokenFontSize -= 1;
+      ctx.font = `500 ${tokenFontSize}px 'Inter', sans-serif`;
+    }
+
+    const totalHeight = qrSize + gapQRtoName + nameFontSize + gapNameToClass + classFontSize + gapClassToToken + tokenFontSize;
+    const startY = Math.round(centerY - (totalHeight / 2));
+    const qrX = Math.round(centerX - (qrSize / 2));
+    const qrY = startY;
+
+    const qrSource = await createQRCodeSource(tokenText, Math.max(520, qrSize));
+    if (qrSource) {
+      const transparentQr = makeQRTransparentCanvas(qrSource, qrSize);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(transparentQr, qrX, qrY, qrSize, qrSize);
+      ctx.imageSmoothingEnabled = true;
+    }
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+
+    const nameY = startY + qrSize + gapQRtoName;
+    ctx.font = `700 ${nameFontSize}px 'Inter', sans-serif`;
+    ctx.fillStyle = '#0F172A';
+    ctx.fillText(namaText, centerX, nameY);
+
+    const classY = nameY + nameFontSize + gapNameToClass;
+    ctx.font = `600 ${classFontSize}px 'Inter', sans-serif`;
+    ctx.fillStyle = '#166534';
+    ctx.fillText(metaText, centerX, classY);
+
+    const tokenY = classY + classFontSize + gapClassToToken;
+    ctx.font = `500 ${tokenFontSize}px 'Inter', sans-serif`;
+    ctx.fillStyle = '#64748B';
+    ctx.fillText(tokenText, centerX, tokenY);
+
+    return targetCanvas;
+  }
+
   function printAllSantriQRCards(santriList, kelasLabel) {
     const list = Array.isArray(santriList) ? santriList : [];
     if (list.length === 0) {
       throw new Error('Tidak ada data santri untuk dicetak kartu QR-nya.');
     }
-    const win = root.open('', '_blank', 'width=960,height=780');
+    const win = root.open('', '_blank', 'width=980,height=800');
     if (!win) {
       throw new Error('Popup diblokir browser. Izinkan popup untuk mencetak semua kartu QR.');
     }
 
-    const lembaga = getLembagaInfo();
-    const cardsHtml = list
-      .map((s, idx) => {
-        const nama = escapeHtml(s.nama_lengkap || '-');
-        const idS = escapeHtml(s.id_santri || '-');
-        const kelas = escapeHtml(s.kelas || '-');
-        const jk = escapeHtml(s.jk_short || (s.jenis_kelamin ? String(s.jenis_kelamin).charAt(0).toUpperCase() : '-'));
-        const token = escapeHtml(s.qr_token || `QR-MDTA-${s.id_santri || idx}`);
-        return `
-          <div class="qr-card" data-qr-idx="${idx}" data-qr-token="${token}">
-            <div class="qr-card-head">
-              <strong>${escapeHtml(lembaga.nama)}</strong>
-              <span>Kartu Presensi Santri</span>
-            </div>
-            <div class="qr-box" id="qr-slot-${idx}"></div>
-            <div class="qr-meta">
-              <div class="qr-name">${nama}</div>
-              <div class="qr-sub">${idS} &middot; ${kelas} &middot; JK: ${jk}</div>
-              <div class="qr-token">${token}</div>
-            </div>
-          </div>
-        `;
-      })
-      .join('');
+    const labelText = kelasLabel || 'Semua Kelas';
+    const safeKelasFile = String(labelText)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'semua-kelas';
 
     win.document.open();
     win.document.write(`<!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="utf-8" />
-  <title>Cetak Kartu QR Santri - ${escapeHtml(kelasLabel || 'Semua Kelas')}</title>
+  <title>Cetak Kartu QR Santri - ${escapeHtml(labelText)}</title>
   <style>
-    * { box-sizing: border-box; }
-    body { font-family: Arial, sans-serif; margin: 0; padding: 14px; color: #0F172A; background: #fff; }
-    .toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 2px solid #059669; }
+    @page { size: A4 portrait; margin: 8mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { font-family: 'Inter', Arial, sans-serif; margin: 0; padding: 14px; color: #0F172A; background: #fff; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 2px solid #059669; }
     .toolbar h1 { font-size: 15px; margin: 0; }
-    .toolbar button { padding: 8px 16px; border: none; border-radius: 999px; background: #059669; color: #fff; font-weight: 700; cursor: pointer; }
-    .qr-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-    .qr-card { border: 1.5px solid #059669; border-radius: 12px; padding: 10px; text-align: center; break-inside: avoid; page-break-inside: avoid; }
-    .qr-card-head { border-bottom: 1px solid #d1d5db; padding-bottom: 6px; margin-bottom: 8px; }
-    .qr-card-head strong { display: block; font-size: 10px; letter-spacing: 0.03em; }
-    .qr-card-head span { font-size: 9px; color: #4b5563; }
-    .qr-box { width: 112px; height: 112px; margin: 0 auto 8px; display: flex; align-items: center; justify-content: center; }
-    .qr-box img, .qr-box canvas { max-width: 112px; max-height: 112px; }
-    .qr-name { font-size: 11.5px; font-weight: 700; margin-bottom: 2px; }
-    .qr-sub { font-size: 9.5px; color: #374151; }
-    .qr-token { font-size: 8.5px; color: #6b7280; margin-top: 2px; font-family: monospace; }
+    .toolbar-status { font-size: 12px; color: #475569; margin-top: 2px; display: block; }
+    .toolbar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .toolbar button { padding: 8px 16px; border: 1px solid transparent; border-radius: 999px; font-weight: 700; cursor: pointer; font-size: 13px; }
+    .toolbar button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-pdf { background: #ffffff; color: #047857; border-color: #059669 !important; }
+    .btn-print { background: #059669; color: #fff; }
+    .qr-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .qr-card-item { break-inside: avoid; page-break-inside: avoid; border-radius: 8px; overflow: hidden; border: 1px solid rgba(15, 23, 42, 0.08); }
+    .qr-card-item img { width: 100%; height: auto; display: block; }
     @media print {
       .toolbar { display: none; }
-      body { padding: 4mm; }
+      body { padding: 0; }
+      .qr-grid { gap: 4mm; }
+      .qr-card-item { border: none; }
     }
   </style>
 </head>
 <body>
   <div class="toolbar">
     <div>
-      <h1>Kartu QR Santri &mdash; ${escapeHtml(kelasLabel || 'Semua Kelas')} (${list.length} santri)</h1>
+      <h1>Kartu QR Santri &mdash; ${escapeHtml(labelText)} (${list.length} santri)</h1>
+      <span id="qr-batch-status" class="toolbar-status">Menyiapkan kartu 0 / ${list.length}...</span>
     </div>
-    <button type="button" onclick="window.print()">Cetak / Simpan PDF</button>
+    <div class="toolbar-actions">
+      <button id="btn-batch-pdf" class="btn-pdf" type="button" disabled>Unduh PDF (A4)</button>
+      <button id="btn-batch-print" class="btn-print" type="button" disabled>Cetak / Simpan PDF</button>
+    </div>
   </div>
-  <div class="qr-grid">${cardsHtml}</div>
+  <div id="qr-batch-grid" class="qr-grid"></div>
 </body>
 </html>`);
     win.document.close();
 
-    const renderQRs = () => {
-      list.forEach((s, idx) => {
-        const slot = win.document.getElementById(`qr-slot-${idx}`);
-        if (!slot) return;
-        const tokenVal = String(s.qr_token || `QR-MDTA-${s.id_santri || idx}`);
-        if (typeof root.QRCode === 'function') {
-          try {
-            new root.QRCode(slot, {
-              text: tokenVal,
-              width: 110,
-              height: 110,
-              correctLevel: root.QRCode.CorrectLevel ? root.QRCode.CorrectLevel.M : 0,
-            });
-          } catch (e) {
-            slot.textContent = tokenVal;
-          }
-        } else {
-          slot.textContent = tokenVal;
+    (async () => {
+      const gridEl = win.document.getElementById('qr-batch-grid');
+      const statusEl = win.document.getElementById('qr-batch-status');
+      const printBtn = win.document.getElementById('btn-batch-print');
+      const pdfBtn = win.document.getElementById('btn-batch-pdf');
+      if (!gridEl) return;
+
+      const workCanvas = document.createElement('canvas');
+      const renderedDataUrls = [];
+      let cardAspect = 0.8;
+
+      await loadQRTemplateImage();
+
+      for (let idx = 0; idx < list.length; idx += 1) {
+        if (win.closed) return;
+        const item = list[idx];
+        const cardData = normalizeQRCardData(item);
+        const rendered = await renderSantriQRCardCanvas(workCanvas, cardData, { minWidth: 819 });
+        if (!rendered || win.closed) return;
+
+        if (workCanvas.height > 0) {
+          cardAspect = workCanvas.width / workCanvas.height;
         }
-      });
-    };
-    setTimeout(renderQRs, 60);
+        const dataUrl = workCanvas.toDataURL('image/png');
+        renderedDataUrls.push(dataUrl);
+
+        const wrap = win.document.createElement('div');
+        wrap.className = 'qr-card-item';
+        const img = win.document.createElement('img');
+        img.src = dataUrl;
+        img.alt = `Kartu QR ${cardData.nama}`;
+        wrap.appendChild(img);
+        gridEl.appendChild(wrap);
+
+        if (statusEl) {
+          statusEl.textContent = `Menyiapkan kartu ${idx + 1} / ${list.length}...`;
+        }
+        if ((idx + 1) % 4 === 0) {
+          await new Promise((r) => setTimeout(r, 0));
+        }
+      }
+
+      if (win.closed) return;
+      if (statusEl) {
+        statusEl.textContent = `Siap cetak (${renderedDataUrls.length} kartu · sama dengan preview)`;
+      }
+      if (printBtn) {
+        printBtn.disabled = false;
+        printBtn.addEventListener('click', () => win.print());
+      }
+      if (pdfBtn) {
+        const jsPDFCtor = root.jspdf && root.jspdf.jsPDF;
+        if (jsPDFCtor) {
+          pdfBtn.disabled = false;
+          pdfBtn.addEventListener('click', () => {
+            const doc = new jsPDFCtor({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+            const pageW = 210;
+            const pageH = 297;
+            const margin = 8;
+            const gap = 4;
+            const cols = 3;
+            const rows = 3;
+            const perPage = cols * rows;
+            const cardW = (pageW - (margin * 2) - (gap * (cols - 1))) / cols;
+            const maxCardH = (pageH - (margin * 2) - (gap * (rows - 1))) / rows;
+            const naturalH = cardW / cardAspect;
+            const drawH = Math.min(naturalH, maxCardH);
+            const drawW = drawH * cardAspect;
+            const cellOffsetX = (cardW - drawW) / 2;
+
+            renderedDataUrls.forEach((url, i) => {
+              if (i > 0 && i % perPage === 0) doc.addPage();
+              const slot = i % perPage;
+              const col = slot % cols;
+              const row = Math.floor(slot / cols);
+              const x = margin + (col * (cardW + gap)) + cellOffsetX;
+              const y = margin + (row * (drawH + gap));
+              doc.addImage(url, 'PNG', x, y, drawW, drawH, undefined, 'FAST');
+            });
+            doc.save(`Kartu-QR-Santri-${safeKelasFile}.pdf`);
+          });
+        } else {
+          pdfBtn.title = 'Library jsPDF belum termuat.';
+        }
+      }
+    })();
   }
 
   root.MDTA_EXPORT = {
@@ -633,6 +970,7 @@
     downloadTemplateXLSX,
     buildOfficialTablePDF,
     backupPdfToDrive,
+    renderSantriQRCardCanvas,
     printAllSantriQRCards,
     downloadSystemBackupJSON,
     compressImageFile,
