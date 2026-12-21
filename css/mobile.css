@@ -1,6 +1,12 @@
 /* ============================================================================
-   MOBILE LAYOUT (max-width: 959px) - ASISTEN GURU V2 + FLOATING CAPSULE DOCK
+   MOBILE & TABLET LAYOUT (max-width: 959px)
+   Unified responsive stylesheet for Portal MDTA & Portal TPA
    ============================================================================ */
+
+html,
+body {
+  overflow-x: clip;
+}
 
 body {
   background: var(--bg-canvas);
@@ -8,10 +14,21 @@ body {
   margin: 0;
 }
 
+button,
+a,
+.btn,
+.dock-btn,
+.filter-chip,
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}
+
 .app-shell,
 body.is-authenticated .app-shell {
   max-width: 100%;
-  min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
   padding: 0;
   border-radius: 0;
@@ -29,13 +46,13 @@ body.is-authenticated .main-sheet {
   box-shadow: none;
 }
 
-/* Hapus tombol hamburger kiri atas */
+/* Hapus tombol hamburger kiri atas (digantikan dock bawah + avatar profil) */
 #btn-nav-drawer,
 .drawer-trigger-btn {
   display: none !important;
 }
 
-/* Topbar Asisten Guru: Kiri Logo + Sapaan Nama Depan & Tanggal, Kanan Tombol Bulat */
+/* Topbar: Kiri Logo + Sapaan & Tanggal, Kanan Tombol Bulat >= 44x44px */
 .site-header {
   position: sticky;
   top: 0;
@@ -46,8 +63,8 @@ body.is-authenticated .main-sheet {
 }
 
 html.dark .site-header {
-  background: rgba(15, 23, 42, 0.96);
-  border-bottom-color: rgba(255, 255, 255, 0.08);
+  background: #0F172A !important;
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
 }
 
 .site-header .header-inner {
@@ -73,7 +90,7 @@ html.dark .site-header {
 .header-logo-frame {
   width: 38px;
   height: 38px;
-  border-radius: 12px;
+  border-radius: 0;
   flex-shrink: 0;
 }
 
@@ -113,19 +130,34 @@ html.dark .site-header {
   flex-shrink: 0;
 }
 
-/* Tombol Kanan Bulat Ringkas */
+/* Tombol Header & Utilitas >= 44x44px (R-03) */
 #btn-header-quick-qr,
 #btn-theme-toggle {
-  width: 38px;
-  height: 38px;
-  min-width: 38px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--surface-bg);
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: var(--bg-surface);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+}
+
+#btn-refresh-dashboard,
+.btn-refresh-compact,
+#btn-toggle-password {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+html.dark #btn-theme-toggle,
+html.dark #btn-header-quick-qr {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #F8FAFC;
 }
 
 #btn-theme-toggle #theme-toggle-label {
@@ -133,16 +165,29 @@ html.dark .site-header {
 }
 
 #header-user-chip {
+  font: inherit;
+  color: inherit;
+  appearance: none;
+  -webkit-appearance: none;
   padding: 0;
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   border-radius: 50%;
-  border: 1px solid rgba(5, 150, 105, 0.28);
-  background: var(--surface-bg);
+  border: 1px solid rgba(4, 120, 87, 0.3);
+  background: var(--bg-surface);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+}
+
+#header-user-chip:focus-visible,
+#mobile-bottom-dock .dock-btn:focus-visible,
+#mobile-bottom-dock .mobile-dock-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 #header-user-chip[hidden] {
@@ -155,26 +200,27 @@ html.dark .site-header {
 }
 
 #header-user-chip .user-avatar-circle {
-  width: 34px;
-  height: 34px;
-  font-size: 0.82rem;
+  width: 36px;
+  height: 36px;
+  font-size: 0.84rem;
 }
 
-/* Padding bawah agar footer tidak terintip di bawah kapsul melayang */
-body.is-authenticated .app-main {
-  padding: 12px 14px 112px;
+/* Ruang bawah proporsional (tanpa double padding) + safe-area */
+body.is-authenticated .app-main,
+.app-main {
+  padding: 12px 14px calc(104px + env(safe-area-inset-bottom)) !important;
 }
 
 body.is-authenticated .site-footer {
-  padding-bottom: 100px;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
 }
 
-/* Floating Capsule Bottom Bar (match actual index.html markup: .mobile-dock > .dock-btn) */
+/* Floating Capsule Bottom Bar */
 #mobile-bottom-dock.mobile-dock-wrap {
   position: fixed;
   left: 50% !important;
   right: auto !important;
-  bottom: 14px;
+  bottom: calc(14px + env(safe-area-inset-bottom));
   width: calc(100% - 28px);
   max-width: 440px;
   transform: translateX(-50%) !important;
@@ -230,11 +276,16 @@ html.dark #mobile-bottom-dock .mobile-dock {
   background: transparent;
   color: #475569;
   border: none;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 1.1;
   white-space: nowrap;
   transition: background-color 0.18s ease, color 0.18s ease, transform 0.14s ease;
+}
+
+#mobile-bottom-dock .dock-btn:active,
+#mobile-bottom-dock .mobile-dock-btn:active {
+  transform: scale(0.95);
 }
 
 html.dark #mobile-bottom-dock .dock-btn,
@@ -249,11 +300,12 @@ html.dark #mobile-bottom-dock .mobile-dock-btn {
   flex-shrink: 0;
 }
 
+/* Light Mode Active Dock: #047857 + #FFFFFF = 5.48:1 (PASS WCAG AA) */
 #mobile-bottom-dock .dock-btn.active,
 #mobile-bottom-dock .mobile-dock-btn.active {
-  background: #059669;
+  background: #047857;
   color: #FFFFFF;
-  box-shadow: 0 6px 16px rgba(5, 150, 105, 0.28);
+  box-shadow: 0 6px 16px rgba(4, 120, 87, 0.28);
 }
 
 html.dark #mobile-bottom-dock .dock-btn.active,
@@ -265,19 +317,11 @@ html.dark #mobile-bottom-dock .mobile-dock-btn.active {
 
 /* Snackbar / Toast di atas Floating Capsule */
 #toast-container {
-  bottom: 90px !important;
+  bottom: calc(92px + env(safe-area-inset-bottom)) !important;
   left: 14px !important;
   right: 14px !important;
   max-width: none !important;
   z-index: 950;
-}
-
-/* Modal scrollable di layar mobile pendek */
-.modal-panel,
-.modal-dialog,
-.modal-card {
-  max-height: calc(100dvh - 32px);
-  overflow-y: auto;
 }
 
 /* Grid Kartu Fitur 2-Kolom di Mobile */
@@ -297,7 +341,7 @@ html.dark #mobile-bottom-dock .mobile-dock-btn.active {
   gap: 10px;
 }
 
-/* Segmented Tab 1 Baris Ketat di Mobile (390px) */
+/* Segmented Tab 1 Baris Ketat di Mobile */
 #kepsek-report-tabs,
 #rekap-mode-tabs {
   display: grid !important;
@@ -316,10 +360,19 @@ html.dark #mobile-bottom-dock .mobile-dock-btn.active {
   font-size: 11.5px !important;
   padding: 8px 4px !important;
   min-width: 0;
+  min-height: 44px;
   justify-content: center;
   gap: 3px;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+#rekap-mode-tabs .tab-label-desktop {
+  display: none !important;
+}
+
+#rekap-mode-tabs .tab-label-mobile {
+  display: inline !important;
 }
 
 #rekap-mode-tabs .report-mode-btn svg {
@@ -332,54 +385,60 @@ html.dark #mobile-bottom-dock .mobile-dock-btn.active {
   flex-shrink: 0;
 }
 
-/* Mobile Header Touch Targets & Dark Mode Border */
-#btn-theme-toggle,
-#btn-header-quick-qr {
-  min-width: 42px !important;
-  min-height: 42px !important;
-  width: 42px;
-  height: 42px;
-}
-
-html.dark #btn-theme-toggle,
-html.dark #btn-header-quick-qr {
-  border: 1px solid rgba(255, 255, 255, 0.16) !important;
-  background: rgba(255, 255, 255, 0.06) !important;
-  color: #F8FAFC !important;
-}
-
 /* Mobile Drawer Explicit High-Contrast Light & Dark */
 .nav-drawer {
   background: #FFFFFF !important;
   color: #0F172A !important;
   border-right: 1px solid #E2E8F0 !important;
 }
+
+.nav-drawer:not([hidden]) {
+  width: min(300px, 84vw) !important;
+  max-width: 84vw !important;
+  left: 0 !important;
+  right: auto !important;
+  transform: translateX(0) !important;
+  opacity: 1 !important;
+  animation: none !important;
+  overflow-y: auto !important;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+}
+
 .nav-drawer .drawer-head {
   background: #F8FAFC !important;
   border-bottom: 1px solid #E2E8F0 !important;
 }
+
 .nav-drawer .drawer-profile-name { color: #0F172A !important; }
 .nav-drawer .drawer-profile-role,
 .nav-drawer .drawer-profile-kelas,
 .nav-drawer .drawer-section-label { color: #475569 !important; }
-.nav-drawer .drawer-nav-item { color: #334155 !important; }
+.nav-drawer .drawer-nav-item {
+  color: #334155 !important;
+  min-height: 44px;
+}
+
 #app-nav-drawer .drawer-nav-item[aria-selected="true"],
 #app-nav-drawer .drawer-nav-item.is-active,
 #app-nav-drawer .portal-tablist.drawer-nav-list .tab-btn[aria-selected="true"] {
-  background: rgba(5, 150, 105, 0.12) !important;
-  border: 1px solid rgba(5, 150, 105, 0.28) !important;
+  background: rgba(4, 120, 87, 0.12) !important;
+  border: 1px solid rgba(4, 120, 87, 0.28) !important;
   color: #047857 !important;
 }
+
 #app-nav-drawer .drawer-nav-item[aria-selected="true"] span,
 #app-nav-drawer .drawer-nav-item[aria-selected="true"] svg,
 #app-nav-drawer .portal-tablist.drawer-nav-list .tab-btn[aria-selected="true"] span,
 #app-nav-drawer .portal-tablist.drawer-nav-list .tab-btn[aria-selected="true"] svg {
   color: #047857 !important;
 }
+
 .nav-drawer #btn-close-nav-drawer {
   background: #F1F5F9 !important;
   border: 1px solid #CBD5E1 !important;
   color: #0F172A !important;
+  min-width: 44px;
+  min-height: 44px;
 }
 
 html.dark .nav-drawer {
@@ -387,15 +446,18 @@ html.dark .nav-drawer {
   color: #F8FAFC !important;
   border-right-color: rgba(255, 255, 255, 0.08) !important;
 }
+
 html.dark .nav-drawer .drawer-head {
   background: rgba(255, 255, 255, 0.04) !important;
   border-bottom-color: rgba(255, 255, 255, 0.08) !important;
 }
+
 html.dark .nav-drawer .drawer-profile-name { color: #F8FAFC !important; }
 html.dark .nav-drawer .drawer-profile-role,
 html.dark .nav-drawer .drawer-profile-kelas,
 html.dark .nav-drawer .drawer-section-label { color: #94A3B8 !important; }
 html.dark .nav-drawer .drawer-nav-item { color: #CBD5E1 !important; }
+
 html.dark #app-nav-drawer .drawer-nav-item[aria-selected="true"],
 html.dark #app-nav-drawer .drawer-nav-item.is-active,
 html.dark #app-nav-drawer .portal-tablist.drawer-nav-list .tab-btn[aria-selected="true"] {
@@ -403,19 +465,21 @@ html.dark #app-nav-drawer .portal-tablist.drawer-nav-list .tab-btn[aria-selected
   border: 1px solid rgba(16, 185, 129, 0.35) !important;
   color: #34D399 !important;
 }
+
 html.dark #app-nav-drawer .drawer-nav-item[aria-selected="true"] span,
 html.dark #app-nav-drawer .drawer-nav-item[aria-selected="true"] svg,
 html.dark #app-nav-drawer .portal-tablist.drawer-nav-list .tab-btn[aria-selected="true"] span,
 html.dark #app-nav-drawer .portal-tablist.drawer-nav-list .tab-btn[aria-selected="true"] svg {
   color: #34D399 !important;
 }
+
 html.dark .nav-drawer #btn-close-nav-drawer {
   background: rgba(255, 255, 255, 0.08) !important;
   border-color: rgba(255, 255, 255, 0.16) !important;
   color: #F8FAFC !important;
 }
 
-/* Mobile Compact 2-Column Grids (Density Fix) */
+/* Mobile Compact 2-Column Grids (Synced between MDTA & TPA) */
 #admin-panel-santri .section-toolbar .toolbar-actions {
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -425,6 +489,7 @@ html.dark .nav-drawer #btn-close-nav-drawer {
 
 #admin-panel-rekap .filter-grid,
 #admin-panel-rekap .rekap-filter-grid,
+#admin-panel-rekap .form-grid,
 #modal-uas-history .form-grid,
 #modal-raport-history .form-grid {
   display: grid !important;
@@ -432,12 +497,55 @@ html.dark .nav-drawer #btn-close-nav-drawer {
   gap: 8px !important;
 }
 
+.weights-bar,
 .raport-weights-grid,
 .weight-inputs-grid,
 .bobot-grid {
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   gap: 8px !important;
+}
+
+.raport-weight-actions {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+  width: 100%;
+}
+
+.raport-weight-actions > .status-badge {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.raport-preset-row {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+  width: 100%;
+}
+
+.raport-preset-row > .raport-preset-label {
+  grid-column: 1 / -1;
+}
+
+.raport-preset-row .btn {
+  width: 100%;
+  justify-content: center;
+  padding: 6px 4px !important;
+  font-size: 0.72rem !important;
+}
+
+.action-panel-dark .toolbar-actions {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  width: 100%;
+}
+
+.action-panel-dark .toolbar-actions .btn {
+  width: 100%;
+  justify-content: center;
 }
 
 /* No nested scroll inside Mobile Bottom Sheet modals */
@@ -460,7 +568,6 @@ html.dark .nav-drawer #btn-close-nav-drawer {
   padding: 1px 6px;
 }
 
-
 /* Logo Transparan & Utuh di Mobile */
 .header-logo-frame,
 .app-splash-logo {
@@ -480,12 +587,7 @@ html.dark .nav-drawer #btn-close-nav-drawer {
   background: transparent;
 }
 
-/* Anti-Slop Mobile Polish: 44px touch targets & zero horizontal body overflow */
-html,
-body {
-  overflow-x: clip;
-}
-
+/* Touch Targets, Scrollable Tables & Word Wrap */
 .btn,
 .input-control,
 .select-control,
@@ -533,7 +635,7 @@ body {
   position: sticky;
   top: 0;
   z-index: 10;
-  background: var(--surface-bg, #ffffff);
+  background: var(--bg-surface, #FFFFFF);
   border-radius: 20px 20px 0 0;
 }
 
@@ -547,15 +649,16 @@ body {
   position: sticky;
   bottom: 0;
   z-index: 10;
-  background: var(--surface-bg, #ffffff);
+  background: var(--bg-surface, #FFFFFF);
+  padding-bottom: calc(14px + env(safe-area-inset-bottom));
 }
 
 html.dark .modal-backdrop .modal-header,
 html.dark .modal-backdrop .modal-footer {
-  background: var(--surface-bg, #111827);
+  background: var(--bg-surface, #1E293B);
 }
 
-/* Swipeable Filter Chips & App-Main Bottom Padding */
+/* Swipeable Filter Chips */
 .filter-chip-row {
   flex-wrap: nowrap !important;
   overflow-x: auto;
@@ -568,11 +671,7 @@ html.dark .modal-backdrop .modal-footer {
   display: none;
 }
 
-.app-main {
-  padding-bottom: 108px !important;
-}
-
-/* 1. Zero Nested Cards & Compact Subtitles on Mobile */
+/* Zero Nested Cards & Compact Subtitles on Mobile */
 .surface-card .sub-surface {
   background: transparent;
   border: none;
@@ -591,7 +690,7 @@ html.dark .surface-card .sub-surface {
   border-bottom-color: rgba(255, 255, 255, 0.08);
 }
 
-/* 2. Compact 2-Column Filter Grids */
+/* Compact 2-Column Filter Grids */
 .form-grid-2,
 .calc-filter-grid {
   display: grid;
@@ -599,7 +698,7 @@ html.dark .surface-card .sub-surface {
   gap: 8px;
 }
 
-/* 3. Compact Native List Items for Tables & Anti-Auto-Zoom Inputs */
+/* Compact Native List Items for Tables & Anti-Auto-Zoom Inputs (iOS Safari >= 16px) */
 .mobile-cards-table tbody tr {
   padding: 10px 12px;
   border-radius: 14px;
@@ -609,5 +708,52 @@ html.dark .surface-card .sub-surface {
 .input-control,
 .select-control,
 .textarea-control {
-  font-size: 15px;
+  font-size: 16px;
+}
+
+/* Narrow Phone (< 400px): stack modal form inputs so placeholders stay legible */
+@media (max-width: 399px) {
+  .modal-body .form-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Tablet Portrait & Phone Landscape (600px - 959px): balanced intermediate state */
+@media (min-width: 600px) and (max-width: 959px) {
+  body.is-authenticated .app-main,
+  .app-main {
+    max-width: 780px;
+    margin: 0 auto;
+    padding-left: 22px !important;
+    padding-right: 22px !important;
+  }
+
+  .home-feature-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 959px) {
+  .modal-backdrop {
+    align-items: center !important;
+    padding: 20px !important;
+  }
+
+  .modal-backdrop .modal-panel,
+  .modal-backdrop .modal-dialog,
+  .modal-backdrop .modal-card {
+    max-width: 560px !important;
+    max-height: 88dvh !important;
+    border-radius: 20px !important;
+  }
+
+  .modal-backdrop .modal-header {
+    border-radius: 20px 20px 0 0;
+  }
+
+  .modal-backdrop .modal-footer {
+    border-radius: 0 0 20px 20px;
+    padding-bottom: 14px;
+  }
 }

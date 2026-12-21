@@ -1,6 +1,12 @@
 /* ============================================================================
-   DESKTOP LAYOUT (min-width: 960px) - CLEAN SHELL ALA ASISTEN GURU V2
+   DESKTOP LAYOUT (min-width: 960px)
+   Unified clean shell + optimized for Mobile Browser "Request Desktop Site"
    ============================================================================ */
+
+html,
+body {
+  overflow-x: clip;
+}
 
 body {
   background: var(--bg-canvas);
@@ -8,10 +14,10 @@ body {
   margin: 0;
 }
 
-/* Hilangkan bingkai hitam tebal mengelilingi layar */
+/* Full-width shell without outer dark frame */
 body.is-authenticated .app-shell {
   max-width: 100%;
-  min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
   padding: 0;
   border-radius: 0;
@@ -28,7 +34,7 @@ body.is-authenticated #app-nav-drawer.nav-drawer {
   top: 0;
   left: auto;
   bottom: auto;
-  height: 100vh;
+  height: 100dvh;
   width: 248px;
   min-width: 248px;
   flex-shrink: 0;
@@ -59,6 +65,7 @@ body.is-authenticated #btn-close-nav-drawer,
   display: none !important;
 }
 
+body.is-authenticated #app-nav-drawer .rail-brand-badge,
 body.is-authenticated #app-nav-drawer .tab-sliding-indicator,
 body.is-authenticated #app-nav-drawer .drawer-nav-item::before,
 body.is-authenticated #app-nav-drawer .drawer-nav-item[data-tooltip]::after,
@@ -157,6 +164,12 @@ body.is-authenticated #app-nav-drawer .portal-tablist.drawer-nav-list .tab-btn {
   transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
 
+body.is-authenticated #app-nav-drawer .drawer-nav-item:focus-visible,
+#header-user-chip:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 body.is-authenticated #app-nav-drawer .drawer-nav-item svg,
 body.is-authenticated #app-nav-drawer .drawer-nav-item i {
   width: 18px;
@@ -190,9 +203,9 @@ html.dark body.is-authenticated #app-nav-drawer .portal-tablist.drawer-nav-list 
 body.is-authenticated #app-nav-drawer .drawer-nav-item[aria-selected="true"],
 body.is-authenticated #app-nav-drawer .drawer-nav-item.is-active,
 body.is-authenticated #app-nav-drawer .portal-tablist.drawer-nav-list .tab-btn[aria-selected="true"] {
-  background: rgba(5, 150, 105, 0.12) !important;
+  background: rgba(4, 120, 87, 0.12) !important;
   color: #047857 !important;
-  border-color: rgba(5, 150, 105, 0.28) !important;
+  border-color: rgba(4, 120, 87, 0.28) !important;
   font-weight: 700 !important;
 }
 
@@ -221,14 +234,16 @@ html.dark body.is-authenticated #app-nav-drawer .portal-tablist.drawer-nav-list 
 }
 
 body.is-authenticated #app-nav-drawer .drawer-nav-item span,
-body.is-authenticated #app-nav-drawer .drawer-nav-item .tab-label-desktop {
+body.is-authenticated #app-nav-drawer .drawer-nav-item .tab-label-desktop,
+#rekap-mode-tabs .tab-label-desktop {
   display: inline !important;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-body.is-authenticated #app-nav-drawer .drawer-nav-item .tab-label-mobile {
+body.is-authenticated #app-nav-drawer .drawer-nav-item .tab-label-mobile,
+#rekap-mode-tabs .tab-label-mobile {
   display: none !important;
 }
 
@@ -265,6 +280,15 @@ body.is-authenticated #app-nav-drawer .drawer-footer span {
   display: inline !important;
 }
 
+/* Native button reset for header profile chip */
+#header-user-chip {
+  font: inherit;
+  color: inherit;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
 /* Area Konten Kanan */
 body.is-authenticated .main-sheet {
   flex: 1;
@@ -281,12 +305,13 @@ body.is-authenticated .site-header {
   top: 0;
   z-index: 40;
   background: rgba(248, 250, 252, 0.96);
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-subtle);
   box-shadow: none;
 }
 
 html.dark body.is-authenticated .site-header {
-  background: rgba(15, 23, 42, 0.96);
+  background: #0F172A !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
 }
 
 .header-greeting-wrap {
@@ -300,7 +325,14 @@ body.is-authenticated .app-main {
   padding: 24px 28px 48px;
 }
 
-/* Grid Kartu Fitur 4 Kolom di Desktop */
+.table-responsive,
+.table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Grid Kartu Fitur 4 Kolom di Desktop Lebar */
 .home-feature-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -317,4 +349,84 @@ body.is-authenticated .app-main {
   right: 24px;
   left: auto;
   max-width: 400px;
+}
+
+/* Compact Desktop / Mobile Browser "Request Desktop Site" (~960px - 1160px) */
+@media (min-width: 960px) and (max-width: 1160px) {
+  body.is-authenticated #app-nav-drawer.nav-drawer {
+    width: 216px;
+    min-width: 216px;
+    padding: 14px 10px;
+  }
+
+  body.is-authenticated .app-main {
+    padding: 18px 20px 44px;
+  }
+
+  .home-feature-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .section-toolbar .toolbar-actions {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+@media (min-width: 960px) and (max-width: 1079px) {
+  .home-feature-grid.is-guru-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Touchscreen Ergonomics when Desktop Site mode is opened on a phone/tablet */
+@media (pointer: coarse) {
+  button,
+  a,
+  .btn,
+  .filter-chip,
+  .drawer-nav-item,
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+  }
+
+  body.is-authenticated #app-nav-drawer .drawer-nav-item,
+  body.is-authenticated #app-nav-drawer .portal-tablist.drawer-nav-list .tab-btn,
+  body.is-authenticated #app-nav-drawer #btn-logout,
+  .btn,
+  .input-control,
+  .select-control,
+  .filter-chip,
+  #btn-theme-toggle,
+  #btn-header-quick-qr,
+  #header-user-chip {
+    min-height: 44px !important;
+  }
+
+  #btn-theme-toggle,
+  #btn-header-quick-qr {
+    min-width: 44px !important;
+  }
+
+  .input-control,
+  .select-control,
+  .textarea-control {
+    font-size: 16px;
+  }
+
+  body.is-authenticated #app-nav-drawer .drawer-nav-item:active,
+  .btn:active {
+    transform: scale(0.98);
+  }
+
+  body.is-authenticated #app-nav-drawer .drawer-footer {
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+
+  body.is-authenticated .app-main {
+    padding-bottom: calc(48px + env(safe-area-inset-bottom));
+  }
 }

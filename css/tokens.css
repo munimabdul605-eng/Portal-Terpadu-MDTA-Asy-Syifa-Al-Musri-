@@ -88,13 +88,13 @@ html.light {
   --border-control: #CBD5E1;
   --border-hover: #059669;
 
-  /* Tombol Utama & Aksen Emerald Madrasah */
-  --btn-primary-bg: #059669;
+  /* Tombol Utama & Aksen Emerald Madrasah (WCAG AA >= 4.5:1 dengan teks putih) */
+  --btn-primary-bg: #047857;
   --btn-primary-text: #FFFFFF;
-  --btn-primary-hover: #047857;
+  --btn-primary-hover: #065F46;
 
-  --accent-brand: #059669;
-  --accent-brand-hover: #047857;
+  --accent-brand: #047857;
+  --accent-brand-hover: #065F46;
   --accent-brand-text: #FFFFFF;
   --accent-brand-soft: #ECFDF5;
   --accent-brand-ink: #047857;

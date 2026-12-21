@@ -2,7 +2,7 @@
 <html lang="id" class="light">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>MDTA ASY SYIFA AL MUSRI': Portal Digital Madrasah &amp; Penilaian Raport</title>
   <meta name="description" content="Portal Digital MDTA ASY SYIFA AL MUSRI' (Bojongsoang, Kab. Bandung): Presensi Santri QR, Pelaporan Guru ke Kepala Madrasah, Database Santri, Rekap Laporan, Kalkulator UAS, dan Penilaian Raport." />
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
@@ -33,11 +33,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
 
-  <link rel="stylesheet" href="./css/tokens.css?v=20261219-01" />
+  <link rel="stylesheet" href="./css/tokens.css?v=20261221-ux1" />
   <link rel="stylesheet" href="./libs/lenis.css" />
-  <link rel="stylesheet" href="./css/style.css?v=20261219-02" />
-  <link rel="stylesheet" href="./css/desktop.css?v=20261219-02" media="(min-width: 960px)" />
-  <link rel="stylesheet" href="./css/mobile.css?v=20261219-02" media="(max-width: 959px)" />
+  <link rel="stylesheet" href="./css/style.css?v=20261221-ux1" />
+  <link rel="stylesheet" href="./css/desktop.css?v=20261221-ux1" media="(min-width: 960px)" />
+  <link rel="stylesheet" href="./css/mobile.css?v=20261221-ux1" media="(max-width: 959px)" />
 
   <script defer src="./libs/lucide.min.js"></script>
   <script defer src="./libs/qrcode.min.js"></script>
@@ -251,11 +251,11 @@
               <span id="theme-toggle-label">Gelap</span>
             </button>
 
-            <div id="header-user-chip" class="user-session-chip" hidden>
+            <button type="button" id="header-user-chip" class="user-session-chip" aria-label="Buka menu profil dan navigasi" hidden>
               <span id="header-user-avatar" class="user-avatar-circle" aria-hidden="true">U</span>
               <span id="header-user-name" class="header-chip-name">-</span>
               <span id="header-user-role" class="user-role-tag">-</span>
-            </div>
+            </button>
           </div>
         </div>
       </header>
@@ -857,15 +857,18 @@
           <div id="rekap-mode-tabs" class="report-mode-tabs no-print" role="group" aria-label="Jenis rekap bulanan">
             <button id="btn-rekap-mode-santri" type="button" class="report-mode-btn" data-rekap-mode="santri" aria-pressed="true">
               <i data-lucide="users" aria-hidden="true"></i>
-              <span>Kehadiran Santri</span>
+              <span class="tab-label-desktop">Kehadiran Santri</span>
+              <span class="tab-label-mobile">Santri</span>
             </button>
             <button id="btn-rekap-mode-guru" type="button" class="report-mode-btn" data-rekap-mode="guru" aria-pressed="false">
               <i data-lucide="book-check" aria-hidden="true"></i>
-              <span>Kehadiran Guru</span>
+              <span class="tab-label-desktop">Kehadiran Guru</span>
+              <span class="tab-label-mobile">Guru</span>
             </button>
             <button id="btn-rekap-mode-nilai" type="button" class="report-mode-btn" data-rekap-mode="nilai" aria-pressed="false">
               <i data-lucide="award" aria-hidden="true"></i>
-              <span>Nilai &amp; Raport</span>
+              <span class="tab-label-desktop">Nilai &amp; Raport</span>
+              <span class="tab-label-mobile">Nilai</span>
             </button>
           </div>
 
