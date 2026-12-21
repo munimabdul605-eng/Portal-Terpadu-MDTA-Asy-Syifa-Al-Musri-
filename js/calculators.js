@@ -911,7 +911,7 @@
       if (roster.length === 0) {
         if (paginationEl) {
           paginationEl.hidden = true;
-          paginationEl.innerHTML = '';
+          paginationEl.replaceChildren();
         }
         const emptyMsg =
           scope === 'guru' && allowed.length === 0
@@ -1016,7 +1016,7 @@
           });
         } else {
           paginationEl.hidden = true;
-          paginationEl.innerHTML = '';
+          paginationEl.replaceChildren();
         }
       }
 
@@ -3203,7 +3203,7 @@
       if (visible.length === 0) {
         if (raportPaginationEl) {
           raportPaginationEl.hidden = true;
-          raportPaginationEl.innerHTML = '';
+          raportPaginationEl.replaceChildren();
         }
         const emptyMsg =
           scope === 'guru' && allowed.length === 0
@@ -3418,7 +3418,7 @@
           });
         } else {
           raportPaginationEl.hidden = true;
-          raportPaginationEl.innerHTML = '';
+          raportPaginationEl.replaceChildren();
         }
       }
 

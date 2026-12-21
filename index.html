@@ -9,11 +9,14 @@
   <link rel="apple-touch-icon" sizes="192x192" href="./assets/icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#059669" />
+  <meta name="color-scheme" content="light dark" />
 
   <script>
     (function () {
       try {
         var saved = localStorage.getItem('mdta_theme');
+        var metaCs = document.querySelector('meta[name="color-scheme"]');
+        if (metaCs) metaCs.content = saved === 'dark' ? 'dark' : (saved === 'light' ? 'light' : 'light dark');
         if (saved === 'dark') {
           document.documentElement.classList.remove('light');
           document.documentElement.classList.add('dark');
@@ -1509,16 +1512,16 @@
           <form id="form-guru-change-password" class="stack-gap" style="gap:10px;">
             <div class="field-group">
               <label class="field-label" for="guru-pwd-old">Sandi Lama (Opsional)</label>
-              <input id="guru-pwd-old" type="password" class="input-control" placeholder="Masukkan sandi saat ini" />
+              <input id="guru-pwd-old" type="password" class="input-control" placeholder="Masukkan sandi saat ini" autocomplete="current-password" />
             </div>
             <div class="form-grid-2">
               <div class="field-group">
                 <label class="field-label" for="guru-pwd-new">Sandi Baru</label>
-                <input id="guru-pwd-new" type="password" class="input-control" placeholder="Minimal 6 karakter" minlength="6" required />
+                <input id="guru-pwd-new" type="password" class="input-control" placeholder="Minimal 6 karakter" minlength="6" autocomplete="new-password" required />
               </div>
               <div class="field-group">
                 <label class="field-label" for="guru-pwd-confirm">Ulangi Sandi Baru</label>
-                <input id="guru-pwd-confirm" type="password" class="input-control" placeholder="Ketik ulang sandi baru" minlength="6" required />
+                <input id="guru-pwd-confirm" type="password" class="input-control" placeholder="Ketik ulang sandi baru" minlength="6" autocomplete="new-password" required />
               </div>
             </div>
             <div class="toolbar-actions" style="justify-content:flex-end;">
@@ -1719,7 +1722,7 @@
         <div class="form-grid-2">
           <div class="field-group">
             <label class="field-label" for="user-password">Kata Sandi</label>
-            <input id="user-password" type="password" class="input-control" placeholder="Masukkan kata sandi" />
+            <input id="user-password" type="password" class="input-control" placeholder="Masukkan kata sandi" autocomplete="new-password" />
             <span id="user-password-hint" class="text-muted" style="font-size:0.78rem;"></span>
           </div>
           <div class="field-group">

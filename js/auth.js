@@ -21,6 +21,8 @@
   // =========================================================================
   function syncThemeUI() {
     const isDark = document.documentElement.classList.contains('dark');
+    const metaCs = document.querySelector('meta[name="color-scheme"]');
+    if (metaCs) metaCs.content = isDark ? 'dark' : 'light';
     const btn = document.getElementById('btn-theme-toggle');
     const label = document.getElementById('theme-toggle-label');
     const iconHolder = document.getElementById('theme-toggle-icon-wrap');

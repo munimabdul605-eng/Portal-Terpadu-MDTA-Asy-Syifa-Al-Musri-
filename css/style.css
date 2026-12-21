@@ -4891,20 +4891,28 @@ body.drawer-open {
   animation: drawerItemIn 0.24s var(--ease-fluid) both;
 }
 
-.nav-drawer:not([hidden]) .drawer-nav-list > :nth-child(3) {
-  animation-delay: 25ms;
+@supports (animation-delay: calc(sibling-index() * 0.1s)) {
+  .nav-drawer:not([hidden]) .drawer-nav-list > :nth-child(n+3) {
+    animation-delay: calc((sibling-index() - 2) * 25ms);
+  }
 }
 
-.nav-drawer:not([hidden]) .drawer-nav-list > :nth-child(4) {
-  animation-delay: 50ms;
-}
+@supports not (animation-delay: calc(sibling-index() * 0.1s)) {
+  .nav-drawer:not([hidden]) .drawer-nav-list > :nth-child(3) {
+    animation-delay: 25ms;
+  }
 
-.nav-drawer:not([hidden]) .drawer-nav-list > :nth-child(5) {
-  animation-delay: 75ms;
-}
+  .nav-drawer:not([hidden]) .drawer-nav-list > :nth-child(4) {
+    animation-delay: 50ms;
+  }
 
-.nav-drawer:not([hidden]) .drawer-nav-list > :nth-child(6) {
-  animation-delay: 100ms;
+  .nav-drawer:not([hidden]) .drawer-nav-list > :nth-child(5) {
+    animation-delay: 75ms;
+  }
+
+  .nav-drawer:not([hidden]) .drawer-nav-list > :nth-child(6) {
+    animation-delay: 100ms;
+  }
 }
 
 .drawer-nav-item:hover,

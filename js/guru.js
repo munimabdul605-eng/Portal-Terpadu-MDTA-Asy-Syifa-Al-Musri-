@@ -2407,7 +2407,7 @@ function bindGuruAbsenAndProfilEvents() {
       const file = absenFotoInput.files && absenFotoInput.files[0];
       if (!file) {
         pendingAbsenFotoDataUrl = '';
-        if (absenFotoPreview) { absenFotoPreview.hidden = true; absenFotoPreview.innerHTML = ''; }
+        if (absenFotoPreview) { absenFotoPreview.hidden = true; absenFotoPreview.replaceChildren(); }
         return;
       }
       try {
@@ -2486,7 +2486,7 @@ function bindGuruAbsenAndProfilEvents() {
         }
         pendingAbsenFotoDataUrl = '';
         if (absenFotoInput) absenFotoInput.value = '';
-        if (absenFotoPreview) { absenFotoPreview.hidden = true; absenFotoPreview.innerHTML = ''; }
+        if (absenFotoPreview) { absenFotoPreview.hidden = true; absenFotoPreview.replaceChildren(); }
         const absenPill = document.getElementById('guru-absen-sync-pill');
         if (absenPill) {
           const t = UI.nowTimeHMS ? UI.nowTimeHMS().slice(0, 5) : '';

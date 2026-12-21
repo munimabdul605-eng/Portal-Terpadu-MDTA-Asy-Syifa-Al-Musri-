@@ -937,7 +937,7 @@
 
   function renderCustomSelectOptions(selectEl) {
     if (!cselectOptionsEl || !selectEl) return;
-    cselectOptionsEl.innerHTML = '';
+    cselectOptionsEl.replaceChildren();
     const selectedOpt = getSelectedOptionFor(selectEl);
     const childNodes = Array.from(selectEl.children || []);
     let renderedCount = 0;
@@ -2673,7 +2673,7 @@
 
     if (totalItems <= pageSize) {
       containerEl.hidden = true;
-      containerEl.innerHTML = '';
+      containerEl.replaceChildren();
       return;
     }
 
