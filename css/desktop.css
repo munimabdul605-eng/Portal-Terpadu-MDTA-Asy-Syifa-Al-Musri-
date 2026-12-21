@@ -73,6 +73,31 @@ body.is-authenticated #app-nav-drawer #btn-logout[data-tooltip]::after {
   display: none !important;
 }
 
+.drawer-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 4px 12px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.drawer-brand-logo {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.drawer-brand-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 body.is-authenticated #app-nav-drawer .drawer-header {
   display: flex;
   align-items: center;

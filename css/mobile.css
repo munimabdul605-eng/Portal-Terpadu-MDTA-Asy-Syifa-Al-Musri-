@@ -404,6 +404,34 @@ html.dark #mobile-bottom-dock .mobile-dock-btn.active {
   padding-bottom: calc(16px + env(safe-area-inset-bottom));
 }
 
+.drawer-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+html.dark .drawer-brand-row {
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+.drawer-brand-logo {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.drawer-brand-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .nav-drawer .drawer-head {
   background: #F8FAFC !important;
   border-bottom: 1px solid #E2E8F0 !important;

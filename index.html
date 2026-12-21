@@ -36,8 +36,8 @@
   <link rel="stylesheet" href="./css/tokens.css?v=20261221-ux1" />
   <link rel="stylesheet" href="./libs/lenis.css" />
   <link rel="stylesheet" href="./css/style.css?v=20261221-ux1" />
-  <link rel="stylesheet" href="./css/desktop.css?v=20261221-ux1" media="(min-width: 960px)" />
-  <link rel="stylesheet" href="./css/mobile.css?v=20261221-ux1" media="(max-width: 959px)" />
+  <link rel="stylesheet" href="./css/desktop.css?v=20261221-logo2" media="(min-width: 960px)" />
+  <link rel="stylesheet" href="./css/mobile.css?v=20261221-logo2" media="(max-width: 959px)" />
 
   <script defer src="./libs/lucide.min.js"></script>
   <script defer src="./libs/qrcode.min.js"></script>
@@ -52,7 +52,7 @@
 
   <script defer src="./js/config.js?v=20261219-01"></script>
   <script defer src="./js/offline-queue.js?v=20261220-01"></script>
-  <script defer src="./js/lembaga-settings.js?v=20261221-logo1"></script>
+  <script defer src="./js/lembaga-settings.js?v=20261221-logo2"></script>
   <script defer src="./js/api.js?v=20261220-01"></script>
   <script defer src="./js/export-utils.js?v=20261221-logo1"></script>
   <script defer src="./js/calculators.js?v=20261220-03"></script>
@@ -96,6 +96,10 @@
     <aside id="app-nav-drawer" class="nav-drawer no-print" role="dialog" aria-modal="true" aria-label="Menu Navigasi Portal" data-lenis-prevent hidden>
       <div class="rail-brand-badge" aria-hidden="true" title="MDTA ASY SYIFA AL MUSRI'">
         <img src="./assets/logo-mdta-asy-syifa.png" alt="" width="30" height="30" data-institution-logo="true" />
+      </div>
+      <div class="drawer-brand-row">
+        <img src="./assets/logo-mdta-asy-syifa.png" alt="Logo Lembaga" width="28" height="28" class="drawer-brand-logo" data-institution-logo="true" />
+        <span class="brand-title drawer-brand-title">MDTA ASY-SYIFA AL-MUSRI'</span>
       </div>
       <div class="drawer-head">
         <div class="drawer-profile-card">
@@ -2392,6 +2396,7 @@
           </div>
           <label class="field-label" for="lembaga-logo-url" style="margin-top:8px;">Atau Tautan URL Logo (Opsional)</label>
           <input id="lembaga-logo-url" type="url" class="input-control" placeholder="https://contoh.com/logo.png" />
+          <span class="text-muted" style="font-size:0.74rem;display:block;margin-top:4px;">Logo otomatis diterapkan ke seluruh tampilan, kartu QR, PDF, dan ikon PWA (untuk ikon Layar Utama HP yang sudah terpasang sebelumnya, hapus shortcut lalu pasang ulang agar OS menyegarkan ikon).</span>
         </div>
         <div class="field-group">
           <label class="field-label" for="lembaga-nama">Nama Madrasah</label>

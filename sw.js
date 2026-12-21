@@ -1,6 +1,7 @@
 'use strict';
 
-const CACHE_NAME = 'mdta-static-v20261220-03';
+const CACHE_NAME = 'mdta-static-v20261221-01';
+const BRANDING_CACHE = 'portal-custom-branding-v1';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -46,7 +47,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== BRANDING_CACHE).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
@@ -69,6 +70,44 @@ self.addEventListener('fetch', (event) => {
   if (!isSameOrigin) return;
 
   const p = url.pathname || '';
+  const isCustomBrandingAsset =
+    p.endsWith('/manifest.json') ||
+    p.endsWith('/assets/icon-192.png') ||
+    p.endsWith('/assets/icon-512.png') ||
+    p.endsWith('/assets/logo-mdta-asy-syifa.png');
+
+  if (isCustomBrandingAsset) {
+    event.respondWith(
+      caches.open(BRANDING_CACHE).then((bCache) =>
+        bCache.match(req, { ignoreSearch: true }).then((customRes) => {
+          if (customRes) return customRes;
+          if (p.includes('/assets/')) {
+            return caches.match(req, { ignoreSearch: true }).then((cached) => {
+              if (cached) return cached;
+              return fetch(req).then((networkRes) => {
+                if (networkRes && networkRes.status === 200) {
+                  const clone = networkRes.clone();
+                  caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+                }
+                return networkRes;
+              });
+            });
+          }
+          return fetch(req)
+            .then((networkRes) => {
+              if (networkRes && networkRes.status === 200) {
+                const clone = networkRes.clone();
+                caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+              }
+              return networkRes;
+            })
+            .catch(() => caches.match(req, { ignoreSearch: true }));
+        })
+      )
+    );
+    return;
+  }
+
   const isCacheFirstAsset = p.includes('/libs/') || p.includes('/assets/');
 
   if (isCacheFirstAsset) {
