@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'mdta-static-v20261221-02';
+const CACHE_NAME = 'mdta-static-v20261225-01';
 const BRANDING_CACHE = 'mdta-custom-branding-v1';
 const PRECACHE_URLS = [
   './',
@@ -18,23 +18,11 @@ const PRECACHE_URLS = [
   './js/calculators.js',
   './js/admin.js',
   './js/guru.js',
-  './js/motion-effects.js',
   './js/auth.js',
   './assets/logo-mdta-asy-syifa.png',
   './assets/icon-192.png',
   './assets/icon-512.png',
   './libs/lucide.min.js',
-  './libs/qrcode.min.js',
-  './libs/html5-qrcode.min.js',
-  './libs/jspdf.umd.min.js',
-  './libs/jspdf.plugin.autotable.min.js',
-  './libs/xlsx.full.min.js',
-  './libs/pdf.min.js',
-  './libs/pdf.worker.min.js',
-  './libs/gsap.min.js',
-  './libs/ScrollTrigger.min.js',
-  './libs/lenis.min.js',
-  './libs/lenis.css',
   './libs/Poppins-Bold.ttf'
 ];
 

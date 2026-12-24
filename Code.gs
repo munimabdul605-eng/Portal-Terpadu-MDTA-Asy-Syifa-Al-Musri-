@@ -1067,6 +1067,128 @@ function getSheetAndHeaders(sheetName) {
   return { sheet, headers };
 }
 
+const AUTH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+function getAuthSecret() {
+  const props = PropertiesService.getScriptProperties();
+  let secret = props.getProperty('MDTA_AUTH_SECRET');
+  if (!secret) {
+    secret = Utilities.getUuid() + '-' + Utilities.getUuid();
+    props.setProperty('MDTA_AUTH_SECRET', secret);
+  }
+  return secret;
+}
+
+function constantTimeEqual(a, b) {
+  const sa = String(a || '');
+  const sb = String(b || '');
+  if (sa.length !== sb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < sa.length; i++) {
+    diff |= sa.charCodeAt(i) ^ sb.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function bytesToHex(bytes) {
+  return bytes.map(b => ((b < 0 ? b + 256 : b).toString(16).padStart(2, '0'))).join('');
+}
+
+function hashPassword(plainPassword, existingSalt) {
+  const raw = String(plainPassword || '');
+  if (raw.indexOf('sha256$') === 0) return raw;
+  const salt = existingSalt || Utilities.getUuid().replace(/-/g, '').slice(0, 16);
+  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + ':' + raw, Utilities.Charset.UTF_8);
+  return 'sha256$' + salt + '$' + bytesToHex(digest);
+}
+
+function verifyPasswordHash(storedPassword, inputPassword) {
+  const stored = String(storedPassword || '');
+  const input = String(inputPassword || '');
+  if (!stored || !input) return { ok: false, needsUpgrade: false };
+  if (stored.indexOf('sha256$') === 0) {
+    const parts = stored.split('$');
+    if (parts.length !== 3) return { ok: false, needsUpgrade: false };
+    const expected = hashPassword(input, parts[1]);
+    return { ok: constantTimeEqual(stored, expected), needsUpgrade: false };
+  }
+  // Migrasi mulus: akun lama masih plaintext, upgrade ke hash saat login berhasil
+  return { ok: constantTimeEqual(stored, input), needsUpgrade: true };
+}
+
+function signSessionToken(user) {
+  const payloadObj = {
+    id_user: String(user.id_user || ''),
+    username: String(user.username || ''),
+    role: String(user.role || '').trim().toLowerCase(),
+    exp: Date.now() + AUTH_TOKEN_TTL_MS
+  };
+  const body = Utilities.base64EncodeWebSafe(JSON.stringify(payloadObj));
+  const sigBytes = Utilities.computeHmacSha256Signature(body, getAuthSecret(), Utilities.Charset.UTF_8);
+  const sig = Utilities.base64EncodeWebSafe(sigBytes);
+  return body + '.' + sig;
+}
+
+function verifySessionToken(token) {
+  const raw = String(token || '').trim();
+  const dotIdx = raw.indexOf('.');
+  if (!raw || dotIdx <= 0) {
+    throw new Error('Sesi tidak valid. Silakan login ulang.');
+  }
+  const body = raw.slice(0, dotIdx);
+  const sig = raw.slice(dotIdx + 1);
+  const expectedBytes = Utilities.computeHmacSha256Signature(body, getAuthSecret(), Utilities.Charset.UTF_8);
+  const expectedSig = Utilities.base64EncodeWebSafe(expectedBytes);
+  if (!constantTimeEqual(sig, expectedSig)) {
+    throw new Error('Token sesi tidak valid. Silakan login ulang.');
+  }
+  let claims = null;
+  try {
+    const jsonStr = Utilities.newBlob(Utilities.base64DecodeWebSafe(body)).getDataAsString('UTF-8');
+    claims = JSON.parse(jsonStr);
+  } catch (err) {
+    throw new Error('Format token sesi tidak valid.');
+  }
+  if (!claims || !claims.id_user || !claims.exp || Date.now() > Number(claims.exp)) {
+    throw new Error('Sesi telah kedaluwarsa. Silakan login ulang.');
+  }
+  const users = cachedRead('mdta_getUsers', () => handleGetUsers());
+  const user = users.find(u => String(u.id_user || '').trim() === String(claims.id_user).trim());
+  if (!user) {
+    throw new Error('Akun pengguna tidak ditemukan. Silakan login ulang.');
+  }
+  if (String(user.status_aktif || '').trim().toLowerCase() !== 'aktif') {
+    throw new Error('Akun Anda sedang nonaktif. Hubungi Administrator.');
+  }
+  return user;
+}
+
+function buildVerifiedScope(authUser) {
+  const role = String((authUser && authUser.role) || '').trim().toLowerCase();
+  if (role === 'admin') {
+    return {
+      isGuru: false,
+      user: authUser,
+      id_user: String(authUser.id_user || ''),
+      username: String(authUser.username || ''),
+      kelas_ampu: []
+    };
+  }
+  return {
+    isGuru: true,
+    user: authUser,
+    id_user: String(authUser.id_user || ''),
+    username: String(authUser.username || ''),
+    kelas_ampu: parseKelasAmpu(authUser.kelas_ampu)
+  };
+}
+
+function requireAdminUser(authUser) {
+  if (!authUser || String(authUser.role || '').trim().toLowerCase() !== 'admin') {
+    throw new Error('Akses ditolak: hanya Kepala Madrasah / Administrator yang diizinkan.');
+  }
+}
+
 /**
  * Endpoint GET untuk pembacaan data cepat, pengecekan API, cache 120s, & bootstrap 1-request
  */
@@ -1078,13 +1200,16 @@ function doGet(e) {
     if (action === 'ping') {
       return jsonResponse(true, { status: 'online' }, 'API Sistem MDTA aktif.');
     }
+
+    const authUser = verifySessionToken(params.token);
+
     if (action === 'getSyncVersion') {
       const ts = getSyncVersionValue();
       return jsonResponse(true, { ts: ts, last_sync_ts: ts }, 'OK');
     }
 
     const ver = getCacheVersion();
-    const scope = resolveGuruScope(params);
+    const scope = buildVerifiedScope(authUser);
     const guruCacheSuffix = scope.isGuru
       ? '_g_' + (scope.id_user || scope.username || 'anon') + '_' + scope.kelas_ampu.join('|')
       : '';
@@ -1093,6 +1218,7 @@ function doGet(e) {
       case 'getDashboard':
         return jsonResponse(true, cachedRead('mdta_getDashboard', () => handleGetDashboard()));
       case 'getUsers':
+        requireAdminUser(authUser);
         return jsonResponse(true, cachedRead('mdta_getUsers', () => handleGetUsers()));
       case 'getKelas': {
         const klsCacheKey = scope.isGuru ? ('mdta_kelas_v' + ver + guruCacheSuffix) : 'mdta_getKelas';
@@ -1138,13 +1264,14 @@ function doGet(e) {
         return jsonResponse(true, filteredLogs);
       }
       case 'getRekapKepsek': {
+        requireAdminUser(authUser);
         const tglKey = formatDateOnlyWIB(params.tanggal) || Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd');
         const klsKey = String(params.kelas || '').trim().toLowerCase();
         const cacheKey = 'mdta_rekapKepsek_v' + ver + '_' + tglKey + '_' + klsKey;
         return jsonResponse(true, cachedRead(cacheKey, () => handleGetRekapKepsek(params.tanggal, params.kelas)));
       }
       case 'getBootstrapData': {
-        const roleKey = scope.isGuru ? 'guru' : String(params.role || 'admin').trim().toLowerCase();
+        const roleKey = scope.isGuru ? 'guru' : 'admin';
         const tglKey = formatDateOnlyWIB(params.tanggal) || Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd');
         const klsKey = String(params.kelas || '').trim().toLowerCase();
         const cacheKey = 'mdta_bootstrap_v' + ver + '_' + roleKey + '_' + tglKey + '_' + klsKey + guruCacheSuffix;
@@ -1175,68 +1302,82 @@ function doPost(e) {
       return jsonResponse(true, handleLogin(payload));
     }
 
+    const authUser = verifySessionToken(payload.token);
+    const verifiedScope = buildVerifiedScope(authUser);
+
     lock = LockService.getScriptLock();
     lock.waitLock(15000);
     lockAcquired = true;
 
     const rootScope = {
-      role: payload.role,
-      id_user: payload.id_user || payload.id_guru || payload.id_guru_piket,
-      username: payload.username
+      role: verifiedScope.isGuru ? 'guru' : 'admin',
+      id_user: verifiedScope.id_user,
+      username: verifiedScope.username
     };
 
     switch (action) {
       case 'saveUser': {
+        requireAdminUser(authUser);
         const res = handleSaveUser(payload.data);
         return jsonResponse(true, res, 'Data pengguna tersimpan.');
       }
       case 'deleteUser': {
+        requireAdminUser(authUser);
         const res = handleDeleteById('Users', 'id_user', payload.id_user);
         const ts = invalidateScriptCache();
         if (res && typeof res === 'object') res.sync_ts = ts;
         return jsonResponse(true, res, 'Pengguna dihapus.');
       }
       case 'saveKelas': {
+        requireAdminUser(authUser);
         const res = handleSaveKelas(payload.data);
         return jsonResponse(true, res, 'Data kelas tersimpan.');
       }
       case 'deleteKelas': {
+        requireAdminUser(authUser);
         const res = handleDeleteKelas(payload);
         const ts = invalidateScriptCache();
         if (res && typeof res === 'object') res.sync_ts = ts;
         return jsonResponse(true, res, 'Kelas berhasil dihapus.');
       }
       case 'saveKelasMapping': {
+        requireAdminUser(authUser);
         const res = handleSaveKelasMapping(payload.data);
         const ts = invalidateScriptCache();
         if (res && typeof res === 'object') res.sync_ts = ts;
         return jsonResponse(true, res, 'Pemetaan guru kelas berhasil disimpan.');
       }
       case 'saveKelasSantri': {
+        requireAdminUser(authUser);
         const res = handleSaveKelasSantri(payload.data);
         return jsonResponse(true, res, 'Anggota santri kelas berhasil disimpan.');
       }
       case 'bulkMoveSantriKelas': {
+        requireAdminUser(authUser);
         const res = handleBulkMoveSantriKelas(payload.data);
         const ts = invalidateScriptCache();
         if (res && typeof res === 'object') res.sync_ts = ts;
         return jsonResponse(true, res, 'Kelas santri berhasil diperbarui.');
       }
       case 'bulkUpdateSantriStatus': {
+        requireAdminUser(authUser);
         const res = handleBulkUpdateSantriStatus(payload.data || payload);
         const ts = invalidateScriptCache();
         if (res && typeof res === 'object') res.sync_ts = ts;
         return jsonResponse(true, res, 'Status santri berhasil diperbarui.');
       }
       case 'saveSantri': {
+        requireAdminUser(authUser);
         const res = handleSaveSantri(payload.data);
         return jsonResponse(true, res, 'Data santri tersimpan.');
       }
       case 'saveSantriBatch': {
+        requireAdminUser(authUser);
         const res = handleSaveSantriBatch(payload.data || payload.items || payload);
         return jsonResponse(true, res, (res.importedCount || 0) + ' santri berhasil diimpor.');
       }
       case 'deleteSantri': {
+        requireAdminUser(authUser);
         const res = handleDeleteById('Santri', 'id_santri', payload.id_santri);
         const ts = invalidateScriptCache();
         if (res && typeof res === 'object') res.sync_ts = ts;
@@ -1284,7 +1425,12 @@ function doPost(e) {
         return jsonResponse(true, res, 'Laporan guru berhasil dikirim ke Kepala Madrasah.');
       }
       case 'updateProfilGuru': {
-        const res = handleUpdateProfilGuru(payload.data || payload, rootScope);
+        const profileData = Object.assign({}, payload.data || payload);
+        if (verifiedScope.isGuru) {
+          profileData.id_user = verifiedScope.id_user;
+          profileData.username = verifiedScope.username;
+        }
+        const res = handleUpdateProfilGuru(profileData, rootScope);
         return jsonResponse(true, res, 'Profil guru berhasil diperbarui.');
       }
       case 'saveAbsensiGuru': {
@@ -1292,6 +1438,7 @@ function doPost(e) {
         return jsonResponse(true, res, 'Absensi dan laporan materi harian guru tersimpan.');
       }
       case 'verifikasiAbsensiGuru': {
+        requireAdminUser(authUser);
         const res = handleVerifikasiAbsensiGuru(payload.data || payload, rootScope);
         return jsonResponse(true, res, 'Status pengecekan guru diperbarui.');
       }
@@ -1314,21 +1461,31 @@ function handleLogin(payload) {
   const { username, password } = payload;
   if (!username || !password) throw new Error('Username dan kata sandi wajib diisi.');
 
-  const users = cachedRead('mdta_loginUsers', () => {
-    ensureUsersSchema();
-    return getSheetData('Users');
-  });
-  const found = users.find(u =>
-    String(u.username).trim() === String(username).trim() &&
-    String(u.password) === String(password)
-  );
+  ensureUsersSchema();
+  const users = getSheetData('Users', true);
+  const found = users.find(u => String(u.username).trim() === String(username).trim());
+  const check = found ? verifyPasswordHash(found.password, password) : { ok: false, needsUpgrade: false };
 
-  if (!found) throw new Error('Username atau kata sandi salah.');
+  if (!found || !check.ok) throw new Error('Username atau kata sandi salah.');
   if (String(found.status_aktif).toLowerCase() !== 'aktif') {
     throw new Error('Akun Anda sedang nonaktif. Hubungi Administrator.');
   }
 
-  const token = Utilities.base64EncodeWebSafe(found.id_user + ':' + Date.now());
+  // Upgrade password plaintext lama ke salted SHA-256 secara transparan
+  if (check.needsUpgrade && found._rowIndex) {
+    try {
+      const { sheet, headers } = getSheetAndHeaders('Users');
+      const passColIdx = headers.indexOf('password');
+      if (passColIdx >= 0) {
+        sheet.getRange(found._rowIndex, passColIdx + 1).setValue(hashPassword(String(password)));
+        delete _requestSheetData['Users'];
+      }
+    } catch (upgradeErr) {
+      // Tetap izinkan login jika upgrade gagal karena lock sementara
+    }
+  }
+
+  const token = signSessionToken(found);
   return {
     token: token,
     user: {
@@ -1487,7 +1644,7 @@ function handleSaveUser(data) {
       if (h === 'nama_lengkap') return namaLengkap;
       if (h === 'role') return nextRole;
       if (h === 'kelas_ampu') return kelasAmpuStr;
-      if (h === 'password') return data.password ? String(data.password) : existing.password;
+      if (h === 'password') return data.password ? hashPassword(String(data.password)) : existing.password;
       if (h === 'created_at') return existing.created_at || now;
       return data[h] !== undefined ? data[h] : existing[h];
     });
@@ -1518,11 +1675,15 @@ function handleSaveUser(data) {
   const nextRole = (data && data.role) ? String(data.role).trim().toLowerCase() : 'guru';
   const statusAktifNew = (data && data.status_aktif) ? String(data.status_aktif).trim() : 'aktif';
   const kelasAmpuStr = nextRole === 'admin' ? '' : formatKelasAmpu(data && data.kelas_ampu);
+  const rawNewPassword = data && data.password ? String(data.password).trim() : '';
+  if (rawNewPassword.length < 6) {
+    throw new Error('Kata sandi akun baru wajib diisi minimal 6 karakter.');
+  }
   const newId = generateUniqueSequentialId(rows, 'id_user', 'USR-', 3);
   const newRowValues = {
     id_user: newId,
     username: username,
-    password: (data && data.password) ? String(data.password) : '123456',
+    password: hashPassword(rawNewPassword),
     nama_lengkap: namaLengkap,
     role: nextRole,
     status_aktif: statusAktifNew,
@@ -3204,7 +3365,7 @@ function handleUploadDokumenDrive(data) {
 
   const { sheet } = getSheetAndHeaders('Dokumen_Arsip');
   const rows = getSheetData('Dokumen_Arsip');
-  const newId = 'DOK-' + String(rows.length + 1).padStart(3, '0');
+  const newId = generateUniqueSequentialId(rows, 'id_dokumen', 'DOK-', 3);
   const now = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd');
 
   sheet.appendRow([

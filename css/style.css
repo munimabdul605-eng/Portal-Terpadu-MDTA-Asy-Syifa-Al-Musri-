@@ -181,7 +181,7 @@ summary:focus-visible,
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   border-bottom: 1px solid var(--glass-border);
-  box-shadow: 0 4px 18px rgba(29, 59, 8, 0.08);
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
   transition: background-color 0.25s ease, border-color 0.25s ease;
 }
 
@@ -325,7 +325,7 @@ summary:focus-visible,
 }
 
 .user-role-tag {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
   padding: 2px 6px;
   border-radius: 6px;
@@ -717,7 +717,7 @@ samp {
     background-color: var(--btn-primary-hover);
     border-color: var(--btn-primary-hover);
     transform: translateY(-1.5px);
-    box-shadow: 0 8px 20px rgba(29, 59, 8, 0.18);
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.18);
   }
   .btn-primary:hover:not(:disabled)::after,
   .btn-accent:hover:not(:disabled)::after {
@@ -736,7 +736,7 @@ samp {
     background-color: var(--accent-brand-hover);
     border-color: var(--accent-brand-hover);
     transform: translateY(-1.5px);
-    box-shadow: 0 8px 20px rgba(29, 59, 8, 0.16);
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.16);
   }
 }
 
@@ -1222,7 +1222,7 @@ html.light .filter-chip[aria-pressed="true"] {
 .user-avatar-circle.guru-inline-avatar {
   width: 24px;
   height: 24px;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   border: 1.5px solid var(--border-strong);
 }
 
@@ -1230,7 +1230,7 @@ html.light .filter-chip[aria-pressed="true"] {
 .user-avatar-circle.guru-inline-avatar.is-compact {
   width: 20px;
   height: 20px;
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   border-width: 1px;
 }
 
@@ -2516,7 +2516,7 @@ html.light .filter-chip[aria-pressed="true"] {
     font-size: clamp(0.95rem, 3.8vw, 1.12rem);
   }
   .nilai-kpi-lbl {
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     line-height: 1.25;
   }
 
@@ -2698,7 +2698,7 @@ html.light .filter-chip[aria-pressed="true"] {
   .mobile-cards-raport td.rc-nama::before {
     content: "Nama Santri";
     display: block;
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--text-muted);
     margin-bottom: 3px;
@@ -2716,7 +2716,7 @@ html.light .filter-chip[aria-pressed="true"] {
   .mobile-cards-raport td.rc-akhir::before {
     content: "Nilai Akhir";
     display: block;
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--text-muted);
   }
@@ -2733,7 +2733,7 @@ html.light .filter-chip[aria-pressed="true"] {
   .mobile-cards-raport td.rc-kelas::before {
     content: "Kelas";
     display: block;
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--text-muted);
     margin-bottom: 3px;
@@ -2755,7 +2755,7 @@ html.light .filter-chip[aria-pressed="true"] {
   .mobile-cards-raport td.rc-hadir::before {
     content: attr(data-label);
     display: block;
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--text-muted);
     margin-bottom: 3px;
@@ -2910,7 +2910,7 @@ html.light .filter-chip[aria-pressed="true"] {
   }
   .mobile-cards-detail-nilai td.dn-akhir::before {
     content: "Akhir: ";
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     color: var(--text-muted);
     font-weight: 500;
   }
@@ -2936,7 +2936,7 @@ html.light .filter-chip[aria-pressed="true"] {
   .mobile-cards-detail-nilai td.dn-hadir::before {
     content: attr(data-label);
     display: block;
-    font-size: 0.66rem;
+    font-size: 0.75rem;
     color: var(--text-muted);
     font-weight: 600;
     margin-bottom: 2px;
@@ -3198,7 +3198,7 @@ html.light .filter-chip[aria-pressed="true"] {
   .mobile-cards-uas td.uas-half::before {
     content: attr(data-label);
     display: block;
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--text-muted);
     margin-bottom: 3px;
@@ -3937,7 +3937,7 @@ html.light .kelas-subtab[aria-pressed="true"] {
   flex-shrink: 0;
   background-color: var(--accent-brand);
   box-shadow: 0 0 0 0 rgba(47, 99, 10, 0.45);
-  animation: liveSyncPulse 2.2s infinite;
+  animation: none;
 }
 
 html.dark .live-sync-dot {
@@ -4121,7 +4121,7 @@ html.dark .live-sync-dot {
   background-color: var(--btn-primary-bg);
   color: var(--btn-primary-text);
   border-color: var(--btn-primary-bg);
-  box-shadow: 0 4px 12px rgba(29, 59, 8, 0.14);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
 }
 
 .report-mode-btn[aria-pressed="true"] svg {
@@ -4834,7 +4834,7 @@ body.drawer-open {
 }
 
 .drawer-section-label {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -5913,7 +5913,7 @@ body.cselect-mobile-open {
   border-radius: 999px;
   background: var(--status-hadir-fg);
   box-shadow: 0 0 0 0 var(--status-hadir-bd);
-  animation: schedLivePulse 1.6s ease-out infinite;
+  animation: none;
   flex-shrink: 0;
 }
 
@@ -6474,16 +6474,18 @@ html.has-motion-engine .stat-card.motion-hover-card .stat-icon-pill {
    REDUCED MOTION SUPPORT (R-39)
    ========================================================================== */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  .view-panel,
+  .tab-panel,
+  .surface-card,
+  .home-feature-card,
+  .live-sync-dot,
+  .sched-live-dot,
+  .app-splash-bar-fill {
+    animation: none !important;
+    transition-duration: 120ms !important;
   }
   .ui-ripple,
-  .toast-progress,
-  .sched-live-dot {
+  .toast-progress {
     display: none !important;
   }
   .gsap-word-mask {
@@ -6637,7 +6639,7 @@ html.has-motion-engine .stat-card.motion-hover-card .stat-icon-pill {
   background: transparent;
   color: #8E95A4;
   font-family: inherit;
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   font-weight: 700;
   padding: 7px 2px;
   border-radius: 18px;
@@ -8078,7 +8080,7 @@ html.dark .schedule-reminder-card .btn-secondary:hover {
   height: 100%;
   border-radius: 999px;
   background: var(--accent-brand);
-  animation: splashBarSlide 1s ease-in-out infinite alternate;
+  animation: none; width: 100%;
 }
 
 @keyframes splashBarSlide {
@@ -8435,7 +8437,7 @@ html.dark .status-pill-bar {
   gap: 6px;
   font-size: 0.78rem;
   font-weight: 700;
-  color: #059669;
+  color: #047857;
   background: rgba(5, 150, 105, 0.1);
   padding: 4px 10px;
   border-radius: 999px;
@@ -8521,17 +8523,17 @@ html.dark .home-feature-card {
   height: 20px;
 }
 
-.icon-pastel-emerald { background: #DCFCE7; color: #059669; }
+.icon-pastel-emerald { background: #DCFCE7; color: #047857; }
 .icon-pastel-sky     { background: #E0F2FE; color: #0284C7; }
 .icon-pastel-amber   { background: #FEF3C7; color: #D97706; }
-.icon-pastel-lavender{ background: #EDE9FE; color: #7C3AED; }
+.icon-pastel-lavender{ background: #CCFBF1; color: #0F766E; }
 .icon-pastel-rose    { background: #FFE4E6; color: #E11D48; }
 .icon-pastel-slate   { background: #F1F5F9; color: #475569; }
 
 html.dark .icon-pastel-emerald { background: rgba(16, 185, 129, 0.18); color: #34D399; }
 html.dark .icon-pastel-sky     { background: rgba(56, 189, 248, 0.18); color: #38BDF8; }
 html.dark .icon-pastel-amber   { background: rgba(251, 191, 36, 0.18); color: #FBBF24; }
-html.dark .icon-pastel-lavender{ background: rgba(167, 139, 250, 0.18); color: #C4B5FD; }
+html.dark .icon-pastel-lavender{ background: rgba(20, 184, 166, 0.18); color: #5EEAD4; }
 html.dark .icon-pastel-rose    { background: rgba(251, 113, 133, 0.18); color: #FDA4AF; }
 html.dark .icon-pastel-slate   { background: rgba(148, 163, 184, 0.18); color: #CBD5E1; }
 
@@ -8571,7 +8573,7 @@ html.dark .icon-pastel-slate   { background: rgba(148, 163, 184, 0.18); color: #
   font-size: 0.72rem;
   font-weight: 700;
   background: rgba(5, 150, 105, 0.1);
-  color: #059669;
+  color: #047857;
 }
 
 html.dark .home-feature-metric {
@@ -8601,8 +8603,8 @@ html.dark .home-feature-metric {
 }
 
 .btn-back-beranda:hover {
-  border-color: #059669;
-  color: #059669;
+  border-color: #047857;
+  color: #047857;
 }
 
 /* Kartu Hero Gelap Jadwal Guru (Kontras Putih Tinggi di Light & Dark Mode) */
@@ -8883,3 +8885,163 @@ html.dark .calc-bottom-action-bar {
     justify-content: center;
   }
 }
+
+/* === Audit Fixes: Redundancy, Compact Guru Schedule, Legibility (>=12px), A11y & Touch Targets === */
+#admin-live-sync-badge,
+#guru-status-pill-bar {
+  display: none !important;
+}
+
+.drawer-section-label,
+.eyebrow-label,
+.brand-subtitle,
+.header-greeting-date,
+.home-feature-metric,
+.sched-countdown-label,
+.status-badge,
+.site-footer,
+.footer-meta {
+  font-size: max(0.75rem, 12px) !important;
+}
+
+.home-feature-desc {
+  font-size: 0.8125rem !important;
+}
+
+.table-scroll {
+  padding: 6px;
+}
+
+/* Compact, theme-aligned Guru Schedule Card (replaces giant inverted black box) */
+#guru-schedule-reminder.schedule-reminder-card {
+  background: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: 16px !important;
+  padding: 12px 14px !important;
+  gap: 8px !important;
+  box-shadow: var(--shadow-card) !important;
+}
+
+#guru-schedule-reminder.schedule-reminder-card::before,
+#guru-schedule-reminder.schedule-reminder-card::after {
+  display: none !important;
+}
+
+#guru-schedule-reminder #guru-sched-kelas-name {
+  color: var(--text-primary) !important;
+  font-size: 1.05rem !important;
+  margin: 0 !important;
+}
+
+#guru-schedule-reminder .sched-time-range,
+#guru-schedule-reminder .sched-note,
+#guru-schedule-reminder .sched-next-queue {
+  color: var(--text-secondary) !important;
+  font-size: 0.8125rem !important;
+  margin: 0 !important;
+}
+
+#guru-schedule-reminder .sched-wib-clock {
+  background: var(--bg-subsurface) !important;
+  color: var(--text-secondary) !important;
+  border: 1px solid var(--border-subtle) !important;
+  font-size: 0.75rem !important;
+}
+
+#guru-schedule-reminder .sched-countdown-box {
+  background: var(--bg-subsurface) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: 12px !important;
+  padding: 8px 12px !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  width: 100% !important;
+}
+
+#guru-schedule-reminder .sched-countdown-head {
+  margin: 0 !important;
+}
+
+#guru-schedule-reminder .sched-countdown-label {
+  color: var(--text-secondary) !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+}
+
+#guru-schedule-reminder .sched-countdown-digits {
+  font-size: 1.05rem !important;
+  line-height: 1.1 !important;
+  gap: 3px !important;
+}
+
+#guru-schedule-reminder .sched-seg,
+#guru-schedule-reminder .sched-sep {
+  color: var(--text-primary) !important;
+  background: transparent !important;
+  padding: 0 !important;
+  min-width: auto !important;
+  font-size: 1.05rem !important;
+}
+
+#guru-schedule-reminder [hidden] {
+  display: none !important;
+}
+
+#guru-schedule-reminder .sched-quick-actions:not([hidden]) {
+  display: flex !important;
+  flex-direction: row !important;
+  gap: 8px !important;
+  width: 100% !important;
+}
+
+#guru-schedule-reminder .sched-quick-actions .btn {
+  background: var(--bg-subsurface) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-control) !important;
+  padding: 8px 12px !important;
+  min-height: 44px !important;
+  font-size: 0.8125rem !important;
+}
+
+#guru-schedule-reminder .sched-notif-btn {
+  background: var(--bg-subsurface) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-control) !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
+}
+
+/* Compact Guru profile banner on mobile so Presensi stays above the fold */
+@media (max-width: 959px) {
+  .guru-banner {
+    padding: 12px 14px !important;
+    margin-bottom: 10px !important;
+  }
+
+  .btn,
+  .seg-btn,
+  .filter-chip,
+  .btn-back-beranda,
+  #btn-theme-toggle,
+  #btn-header-quick-qr,
+  #header-user-chip {
+    min-height: 44px !important;
+  }
+
+  .sched-card-body {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+
+  .sched-right-col {
+    align-items: stretch !important;
+    width: 100% !important;
+    gap: 8px !important;
+  }
+}
+

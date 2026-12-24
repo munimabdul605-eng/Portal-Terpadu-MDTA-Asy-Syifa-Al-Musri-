@@ -149,7 +149,7 @@ html.dark body.is-authenticated #app-nav-drawer .drawer-profile-kelas {
 
 body.is-authenticated #app-nav-drawer .drawer-section-label {
   display: block;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   color: #64748B;
@@ -337,6 +337,11 @@ body.is-authenticated .site-header {
 html.dark body.is-authenticated .site-header {
   background: #0F172A !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+body.is-authenticated .site-header .header-logo-frame,
+body.is-authenticated .site-header .brand-text {
+  display: none !important;
 }
 
 .header-greeting-wrap {

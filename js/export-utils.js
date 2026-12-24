@@ -28,46 +28,65 @@
     return safeName;
   }
 
+  function todayWibISO() {
+    if (root.MDTA_UI && typeof root.MDTA_UI.todayISO === 'function') {
+      return root.MDTA_UI.todayISO();
+    }
+    const wib = new Date(Date.now() + 7 * 3600 * 1000);
+    return wib.toISOString().slice(0, 10);
+  }
+
   function downloadExcelXLSX(filename, sheets) {
     const safeName = String(filename || 'Laporan-MDTA.xlsx').replace(/\.csv$/i, '.xlsx');
     const sheetList = Array.isArray(sheets) ? sheets : [];
     if (sheetList.length === 0) return null;
 
-    if (!root.XLSX || !root.XLSX.utils) {
-      const first = sheetList[0];
-      return downloadCSV(safeName.replace(/\.xlsx$/i, '.csv'), first.headers || [], first.rows || []);
-    }
-
-    const wb = root.XLSX.utils.book_new();
-    const usedNames = new Set();
-
-    sheetList.forEach((sh, idx) => {
-      let sName = String(sh.name || `Sheet${idx + 1}`).replace(/[\\/?*[\]:]/g, ' ').trim().slice(0, 28) || `Sheet${idx + 1}`;
-      while (usedNames.has(sName)) {
-        sName = `${sName.slice(0, 24)}_${idx + 1}`;
+    const writeWorkbook = () => {
+      if (!root.XLSX || !root.XLSX.utils) {
+        const first = sheetList[0];
+        return downloadCSV(safeName.replace(/\.xlsx$/i, '.csv'), first.headers || [], first.rows || []);
       }
-      usedNames.add(sName);
 
-      const headers = Array.isArray(sh.headers) ? sh.headers : [];
-      const rows = Array.isArray(sh.rows) ? sh.rows : [];
-      const aoa = [headers].concat(rows);
-      const ws = root.XLSX.utils.aoa_to_sheet(aoa);
+      const wb = root.XLSX.utils.book_new();
+      const usedNames = new Set();
 
-      // Auto column width
-      ws['!cols'] = headers.map((h, cIdx) => {
-        let maxLen = String(h || '').length;
-        rows.forEach((r) => {
-          const valLen = String((r && r[cIdx]) ?? '').length;
-          if (valLen > maxLen) maxLen = valLen;
+      sheetList.forEach((sh, idx) => {
+        let sName = String(sh.name || `Sheet${idx + 1}`).replace(/[\\/?*[\]:]/g, ' ').trim().slice(0, 28) || `Sheet${idx + 1}`;
+        while (usedNames.has(sName)) {
+          sName = `${sName.slice(0, 24)}_${idx + 1}`;
+        }
+        usedNames.add(sName);
+
+        const headers = Array.isArray(sh.headers) ? sh.headers : [];
+        const rows = Array.isArray(sh.rows) ? sh.rows : [];
+        const aoa = [headers].concat(rows);
+        const ws = root.XLSX.utils.aoa_to_sheet(aoa);
+
+        // Auto column width
+        ws['!cols'] = headers.map((h, cIdx) => {
+          let maxLen = String(h || '').length;
+          rows.forEach((r) => {
+            const valLen = String((r && r[cIdx]) ?? '').length;
+            if (valLen > maxLen) maxLen = valLen;
+          });
+          return { wch: Math.min(46, Math.max(10, maxLen + 3)) };
         });
-        return { wch: Math.min(46, Math.max(10, maxLen + 3)) };
+
+        root.XLSX.utils.book_append_sheet(wb, ws, sName);
       });
 
-      root.XLSX.utils.book_append_sheet(wb, ws, sName);
-    });
+      root.XLSX.writeFile(wb, safeName);
+      return safeName;
+    };
 
-    root.XLSX.writeFile(wb, safeName);
-    return safeName;
+    if ((!root.XLSX || !root.XLSX.utils) && root.MDTA_UI && typeof root.MDTA_UI.ensureLib === 'function') {
+      root.MDTA_UI.ensureLib('xlsx')
+        .then(() => writeWorkbook())
+        .catch(() => writeWorkbook());
+      return safeName;
+    }
+
+    return writeWorkbook();
   }
 
   function downloadTemplateXLSX(type) {
@@ -104,7 +123,7 @@
         timeZone: 'Asia/Jakarta',
       }).format(d || new Date());
     } catch (e) {
-      return new Date().toISOString().slice(0, 10);
+      return todayWibISO();
     }
   }
 
@@ -397,7 +416,7 @@
   }
 
   function downloadSystemBackupJSON(snapshotObj, filename) {
-    const safeName = String(filename || `Backup-Portal-MDTA-${new Date().toISOString().slice(0, 10)}.json`);
+    const safeName = String(filename || `Backup-Portal-MDTA-${todayWibISO()}.json`);
     const jsonStr = JSON.stringify(snapshotObj || {}, null, 2);
     const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -453,6 +472,9 @@
     const mime = String(file.type || '').toLowerCase();
 
     if (name.endsWith('.xlsx') || name.endsWith('.xls')) {
+      if (!root.XLSX && root.MDTA_UI && typeof root.MDTA_UI.ensureLib === 'function') {
+        await root.MDTA_UI.ensureLib('xlsx');
+      }
       if (!root.XLSX) throw new Error('Library Excel (SheetJS) belum termuat.');
       const buf = await file.arrayBuffer();
       const wb = root.XLSX.read(buf, { type: 'array' });
@@ -468,6 +490,9 @@
     }
 
     if (name.endsWith('.pdf') || mime === 'application/pdf') {
+      if (!root.pdfjsLib && root.MDTA_UI && typeof root.MDTA_UI.ensureLib === 'function') {
+        try { await root.MDTA_UI.ensureLib('pdfjs'); } catch (_) {}
+      }
       if (root.pdfjsLib && typeof root.pdfjsLib.getDocument === 'function') {
         try {
           if (root.pdfjsLib.GlobalWorkerOptions) {
@@ -966,15 +991,15 @@
   <style>
     @page { size: A4 portrait; margin: 8mm; }
     * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    body { font-family: 'Inter', Arial, sans-serif; margin: 0; padding: 14px; color: #0F172A; background: #fff; }
-    .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 2px solid #059669; }
+    body { font-family: system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; margin: 0; padding: 14px; color: #0F172A; background: #fff; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 2px solid #047857; }
     .toolbar h1 { font-size: 15px; margin: 0; }
     .toolbar-status { font-size: 12px; color: #475569; margin-top: 2px; display: block; }
     .toolbar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
     .toolbar button { padding: 8px 16px; border: 1px solid transparent; border-radius: 999px; font-weight: 700; cursor: pointer; font-size: 13px; }
     .toolbar button:disabled { opacity: 0.55; cursor: not-allowed; }
-    .btn-pdf { background: #ffffff; color: #047857; border-color: #059669 !important; }
-    .btn-print { background: #059669; color: #fff; }
+    .btn-pdf { background: #ffffff; color: #047857; border-color: #047857 !important; }
+    .btn-print { background: #047857; color: #fff; }
     .qr-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
     .qr-card-item { break-inside: avoid; page-break-inside: avoid; border-radius: 8px; overflow: hidden; border: 1px solid rgba(15, 23, 42, 0.08); }
     .qr-card-item img { width: 100%; height: auto; display: block; }

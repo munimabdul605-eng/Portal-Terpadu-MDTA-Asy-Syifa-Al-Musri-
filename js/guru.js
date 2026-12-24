@@ -1235,6 +1235,13 @@ async function startQRScanner() {
   ensureScanAudioContext();
   hideCameraFallback();
 
+  if (typeof root.Html5Qrcode !== 'function' && typeof UI.ensureLib === 'function') {
+    try {
+      await UI.ensureLib('html5qrcode');
+    } catch (_err) {
+      // Ditangani oleh fallback di bawah
+    }
+  }
   if (typeof root.Html5Qrcode !== 'function') {
     showCameraFallback(
       'Library pemindai kamera html5-qrcode tidak tersedia. Klik tombol "Absensi Manual" di atas untuk mencatat kehadiran santri.'
@@ -1834,8 +1841,27 @@ function renderGuruScheduleReminder() {
     checkGuruDayRollover({ triggerFetch: true });
   }
 
-  card.hidden = false;
-  card.classList.remove('is-ongoing', 'is-soon', 'is-upcoming', 'is-holiday', 'is-next-day', 'is-unconfigured');
+  const setText = (el, val) => {
+    const next = String(val ?? '');
+    if (el && el.textContent !== next) el.textContent = next;
+  };
+  const setHidden = (el, val) => {
+    const next = Boolean(val);
+    if (el && el.hidden !== next) el.hidden = next;
+  };
+  const setClass = (el, cls) => {
+    if (el && el.className !== cls) el.className = cls;
+  };
+  const STATE_CLASSES = ['is-ongoing', 'is-soon', 'is-upcoming', 'is-holiday', 'is-next-day', 'is-unconfigured'];
+  const setCardState = (activeCls) => {
+    for (let i = 0; i < STATE_CLASSES.length; i++) {
+      const c = STATE_CLASSES[i];
+      const shouldHave = c === activeCls;
+      if (card.classList.contains(c) !== shouldHave) card.classList.toggle(c, shouldHave);
+    }
+  };
+
+  setHidden(card, false);
 
   const statusBadge = document.getElementById('guru-sched-status-badge');
   const statusText = document.getElementById('guru-sched-status-text');
@@ -1857,67 +1883,62 @@ function renderGuruScheduleReminder() {
   const startPresensiBtn = document.getElementById('btn-sched-start-presensi');
   const isiMateriBtn = document.getElementById('btn-sched-isi-materi');
 
-  if (wibClockEl) {
-    wibClockEl.textContent = `${String(nowWib.hour).padStart(2, '0')}:${String(nowWib.minute).padStart(2, '0')}:${String(nowWib.second).padStart(2, '0')} WIB`;
-  }
+  setText(
+    wibClockEl,
+    `${String(nowWib.hour).padStart(2, '0')}:${String(nowWib.minute).padStart(2, '0')} WIB`
+  );
 
   const updateDigits = (secVal, labelText) => {
     const parts = formatRemainingParts(secVal);
-    if (hhEl) hhEl.textContent = parts.hh;
-    if (mmEl) mmEl.textContent = parts.mm;
-    if (ssEl) ssEl.textContent = parts.ss;
-    if (countdownLabel) countdownLabel.textContent = labelText || '';
-    if (daysPillEl) {
-      daysPillEl.hidden = parts.days <= 0;
-      if (parts.days > 0) daysPillEl.textContent = `+${parts.days} hari`;
-    }
+    setText(hhEl, parts.hh);
+    setText(mmEl, parts.mm);
+    setText(ssEl, parts.ss);
+    setText(countdownLabel, labelText || '');
+    setHidden(daysPillEl, parts.days <= 0);
+    if (parts.days > 0) setText(daysPillEl, `+${parts.days} hari`);
   };
 
   const setActionKelas = (kelasNama, visible) => {
     const showPresensi = Boolean(visible) && activeGuruTab !== 'presensi';
     const showMateri = Boolean(visible) && activeGuruTab !== 'absen-guru';
-    if (actionsWrap) actionsWrap.hidden = !(showPresensi || showMateri);
+    setHidden(actionsWrap, !(showPresensi || showMateri));
     if (startPresensiBtn) {
-      startPresensiBtn.dataset.kelas = kelasNama || '';
-      startPresensiBtn.hidden = !showPresensi;
+      if (startPresensiBtn.dataset.kelas !== (kelasNama || '')) startPresensiBtn.dataset.kelas = kelasNama || '';
+      setHidden(startPresensiBtn, !showPresensi);
     }
     if (isiMateriBtn) {
-      isiMateriBtn.dataset.kelas = kelasNama || '';
-      isiMateriBtn.hidden = !showMateri;
+      if (isiMateriBtn.dataset.kelas !== (kelasNama || '')) isiMateriBtn.dataset.kelas = kelasNama || '';
+      setHidden(isiMateriBtn, !showMateri);
     }
   };
 
   if (res.state === 'ongoing' && res.primary) {
     const k = res.primary.kelas;
-    card.classList.add('is-ongoing');
-    if (statusBadge) statusBadge.className = 'status-badge status-hadir';
-    if (statusText) statusText.textContent = 'Sedang Berlangsung';
-    if (liveDot) liveDot.hidden = false;
-    if (overrideBadge) overrideBadge.hidden = !res.primary.isOverride;
-    if (kelasNameEl) kelasNameEl.textContent = k.nama_kelas;
-    if (progBadgeEl) {
-      progBadgeEl.hidden = false;
-      progBadgeEl.textContent = k.kategori_program || resolveClassKategori(k.nama_kelas);
-    }
-    if (timeRangeEl) {
-      timeRangeEl.textContent = `Jam mengajar ${res.primary.jamMulai} - ${res.primary.jamSelesai} WIB`;
-    }
+    setCardState('is-ongoing');
+    setClass(statusBadge, 'status-badge status-hadir');
+    setText(statusText, 'Sedang Berlangsung');
+    setHidden(liveDot, false);
+    setHidden(overrideBadge, !res.primary.isOverride);
+    setText(kelasNameEl, k.nama_kelas);
+    setHidden(progBadgeEl, false);
+    setText(progBadgeEl, k.kategori_program || resolveClassKategori(k.nama_kelas));
+    setText(timeRangeEl, `Jam mengajar ${res.primary.jamMulai} - ${res.primary.jamSelesai} WIB`);
     if (noteEl) {
       const cat = res.primary.isOverride && res.primary.overrideCatatan ? res.primary.overrideCatatan : '';
-      noteEl.hidden = !cat;
-      noteEl.textContent = cat ? `Catatan: ${cat}` : '';
+      setHidden(noteEl, !cat);
+      setText(noteEl, cat ? `Catatan: ${cat}` : '');
     }
     if (queueEl) {
       const nextToday = (res.todayQueue || [])[0];
       if (nextToday) {
-        queueEl.hidden = false;
-        queueEl.textContent = `Berikutnya hari ini: ${nextToday.kelas.nama_kelas} (${nextToday.jamMulai} - ${nextToday.jamSelesai} WIB)`;
+        setHidden(queueEl, false);
+        setText(queueEl, `Berikutnya hari ini: ${nextToday.kelas.nama_kelas} (${nextToday.jamMulai} - ${nextToday.jamSelesai} WIB)`);
       } else {
-        queueEl.hidden = true;
-        queueEl.textContent = '';
+        setHidden(queueEl, true);
+        setText(queueEl, '');
       }
     }
-    if (countdownWrap) countdownWrap.hidden = false;
+    setHidden(countdownWrap, false);
     updateDigits(res.remainingSec, 'Sisa durasi kelas');
     setActionKelas(k.nama_kelas, true);
     return;
@@ -1926,23 +1947,19 @@ function renderGuruScheduleReminder() {
   if (res.state === 'upcoming_today' && res.primary) {
     const k = res.primary.kelas;
     const isSoon = Boolean(res.isWarningSoon);
-    card.classList.add(isSoon ? 'is-soon' : 'is-upcoming');
-    if (statusBadge) statusBadge.className = isSoon ? 'status-badge status-sakit' : 'status-badge status-izin';
-    if (statusText) statusText.textContent = isSoon ? 'Segera Masuk Kelas' : 'Jadwal Hari Ini';
-    if (liveDot) liveDot.hidden = true;
-    if (overrideBadge) overrideBadge.hidden = !res.primary.isOverride;
-    if (kelasNameEl) kelasNameEl.textContent = k.nama_kelas;
-    if (progBadgeEl) {
-      progBadgeEl.hidden = false;
-      progBadgeEl.textContent = k.kategori_program || resolveClassKategori(k.nama_kelas);
-    }
-    if (timeRangeEl) {
-      timeRangeEl.textContent = `Masuk pukul ${res.primary.jamMulai} - ${res.primary.jamSelesai} WIB`;
-    }
+    setCardState(isSoon ? 'is-soon' : 'is-upcoming');
+    setClass(statusBadge, isSoon ? 'status-badge status-sakit' : 'status-badge status-izin');
+    setText(statusText, isSoon ? 'Segera Masuk Kelas' : 'Jadwal Hari Ini');
+    setHidden(liveDot, true);
+    setHidden(overrideBadge, !res.primary.isOverride);
+    setText(kelasNameEl, k.nama_kelas);
+    setHidden(progBadgeEl, false);
+    setText(progBadgeEl, k.kategori_program || resolveClassKategori(k.nama_kelas));
+    setText(timeRangeEl, `Masuk pukul ${res.primary.jamMulai} - ${res.primary.jamSelesai} WIB`);
     if (noteEl) {
       const cat = res.primary.isOverride && res.primary.overrideCatatan ? res.primary.overrideCatatan : '';
-      noteEl.hidden = !cat;
-      noteEl.textContent = cat ? `Catatan: ${cat}` : '';
+      setHidden(noteEl, !cat);
+      setText(noteEl, cat ? `Catatan: ${cat}` : '');
     }
     if (queueEl) {
       const hints = [];
@@ -1953,10 +1970,10 @@ function renderGuruScheduleReminder() {
       if (res.todayHolidays && res.todayHolidays.length > 0) {
         hints.push(`${res.todayHolidays[0].kelas.nama_kelas} diliburkan hari ini`);
       }
-      queueEl.hidden = hints.length === 0;
-      queueEl.textContent = hints.join(' | ');
+      setHidden(queueEl, hints.length === 0);
+      setText(queueEl, hints.join(' | '));
     }
-    if (countdownWrap) countdownWrap.hidden = false;
+    setHidden(countdownWrap, false);
     updateDigits(res.remainingSec, isSoon ? 'Kurang dari 15 menit lagi' : 'Menuju jam masuk');
     setActionKelas(k.nama_kelas, true);
 
@@ -1978,35 +1995,29 @@ function renderGuruScheduleReminder() {
 
   if (res.state === 'holiday' && res.primary) {
     const k = res.primary.kelas;
-    card.classList.add('is-holiday');
-    if (statusBadge) statusBadge.className = 'status-badge status-alpa';
-    if (statusText) statusText.textContent = 'Kelas Diliburkan Hari Ini';
-    if (liveDot) liveDot.hidden = true;
-    if (overrideBadge) overrideBadge.hidden = true;
-    if (kelasNameEl) kelasNameEl.textContent = k.nama_kelas;
-    if (progBadgeEl) {
-      progBadgeEl.hidden = false;
-      progBadgeEl.textContent = k.kategori_program || resolveClassKategori(k.nama_kelas);
-    }
-    if (timeRangeEl) {
-      timeRangeEl.textContent = 'Penyesuaian jadwal sementara aktif khusus hari ini (besok otomatis kembali normal).';
-    }
+    setCardState('is-holiday');
+    setClass(statusBadge, 'status-badge status-alpa');
+    setText(statusText, 'Kelas Diliburkan Hari Ini');
+    setHidden(liveDot, true);
+    setHidden(overrideBadge, true);
+    setText(kelasNameEl, k.nama_kelas);
+    setHidden(progBadgeEl, false);
+    setText(progBadgeEl, k.kategori_program || resolveClassKategori(k.nama_kelas));
+    setText(timeRangeEl, 'Penyesuaian jadwal sementara aktif khusus hari ini (besok otomatis kembali normal).');
     if (noteEl) {
       const cat = res.primary.overrideCatatan || '';
-      noteEl.hidden = !cat;
-      noteEl.textContent = cat ? `Catatan Admin: ${cat}` : '';
+      setHidden(noteEl, !cat);
+      setText(noteEl, cat ? `Catatan Admin: ${cat}` : '');
     }
     if (res.nextUp) {
       const n = res.nextUp;
-      if (queueEl) {
-        queueEl.hidden = false;
-        queueEl.textContent = `Jadwal berikutnya: ${n.kelas.nama_kelas} (${n.weekdayFull}, ${n.jamMulai} WIB)`;
-      }
-      if (countdownWrap) countdownWrap.hidden = false;
+      setHidden(queueEl, false);
+      setText(queueEl, `Jadwal berikutnya: ${n.kelas.nama_kelas} (${n.weekdayFull}, ${n.jamMulai} WIB)`);
+      setHidden(countdownWrap, false);
       updateDigits(res.remainingSec, `Menuju jadwal ${n.weekdayFull}`);
     } else {
-      if (queueEl) queueEl.hidden = true;
-      if (countdownWrap) countdownWrap.hidden = true;
+      setHidden(queueEl, true);
+      setHidden(countdownWrap, true);
     }
     setActionKelas(k.nama_kelas, false);
     return;
@@ -2014,52 +2025,45 @@ function renderGuruScheduleReminder() {
 
   if (res.state === 'next_day' && res.primary) {
     const k = res.primary.kelas;
-    card.classList.add('is-next-day');
-    if (statusBadge) statusBadge.className = 'status-badge status-izin';
-    if (statusText) statusText.textContent = 'Jadwal Berikutnya';
-    if (liveDot) liveDot.hidden = true;
-    if (overrideBadge) overrideBadge.hidden = !res.primary.isOverride;
-    if (kelasNameEl) kelasNameEl.textContent = k.nama_kelas;
-    if (progBadgeEl) {
-      progBadgeEl.hidden = false;
-      progBadgeEl.textContent = k.kategori_program || resolveClassKategori(k.nama_kelas);
-    }
-    if (timeRangeEl) {
-      timeRangeEl.textContent = `${res.primary.weekdayFull}, ${res.primary.jamMulai} - ${res.primary.jamSelesai} WIB`;
-    }
+    setCardState('is-next-day');
+    setClass(statusBadge, 'status-badge status-izin');
+    setText(statusText, 'Jadwal Berikutnya');
+    setHidden(liveDot, true);
+    setHidden(overrideBadge, !res.primary.isOverride);
+    setText(kelasNameEl, k.nama_kelas);
+    setHidden(progBadgeEl, false);
+    setText(progBadgeEl, k.kategori_program || resolveClassKategori(k.nama_kelas));
+    setText(timeRangeEl, `${res.primary.weekdayFull}, ${res.primary.jamMulai} - ${res.primary.jamSelesai} WIB`);
     if (noteEl) {
       const cat = res.primary.isOverride && res.primary.overrideCatatan ? res.primary.overrideCatatan : '';
-      noteEl.hidden = !cat;
-      noteEl.textContent = cat ? `Catatan: ${cat}` : '';
+      setHidden(noteEl, !cat);
+      setText(noteEl, cat ? `Catatan: ${cat}` : '');
     }
-    if (queueEl) {
-      queueEl.hidden = false;
-      queueEl.textContent = 'Hari ini tidak ada kelas aktif tersisa; hitungan mundur menuju pertemuan berikutnya.';
-    }
-    if (countdownWrap) countdownWrap.hidden = false;
+    setHidden(queueEl, false);
+    setText(queueEl, 'Hari ini tidak ada kelas aktif tersisa; hitungan mundur menuju pertemuan berikutnya.');
+    setHidden(countdownWrap, false);
     updateDigits(res.remainingSec, `Menuju ${res.primary.weekdayFull} ${res.primary.jamMulai} WIB`);
     setActionKelas(k.nama_kelas, true);
     return;
   }
 
-  card.classList.add('is-unconfigured');
-  if (statusBadge) statusBadge.className = 'status-badge status-sakit';
-  if (statusText) statusText.textContent = 'Jadwal Belum Diatur';
-  if (liveDot) liveDot.hidden = true;
-  if (overrideBadge) overrideBadge.hidden = true;
-  if (kelasNameEl) kelasNameEl.textContent = kelasAmpu.join(', ');
-  if (progBadgeEl) {
-    progBadgeEl.hidden = false;
-    progBadgeEl.textContent = resolveClassKategori(kelasAmpu[0]);
-  }
-  if (timeRangeEl) {
-    timeRangeEl.textContent = STATE.loaded.kelas
+  setCardState('is-unconfigured');
+  setClass(statusBadge, 'status-badge status-sakit');
+  setText(statusText, 'Jadwal Belum Diatur');
+  setHidden(liveDot, true);
+  setHidden(overrideBadge, true);
+  setText(kelasNameEl, kelasAmpu.join(', '));
+  setHidden(progBadgeEl, false);
+  setText(progBadgeEl, resolveClassKategori(kelasAmpu[0]));
+  setText(
+    timeRangeEl,
+    STATE.loaded.kelas
       ? 'Jam mengajar belum diatur Administrator pada menu Kelola Kelas.'
-      : 'Menyelaraskan jadwal mengajar kelas...';
-  }
-  if (noteEl) noteEl.hidden = true;
-  if (queueEl) queueEl.hidden = true;
-  if (countdownWrap) countdownWrap.hidden = true;
+      : 'Menyelaraskan jadwal mengajar kelas...'
+  );
+  setHidden(noteEl, true);
+  setHidden(queueEl, true);
+  setHidden(countdownWrap, true);
   setActionKelas(kelasAmpu[0], true);
 }
 

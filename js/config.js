@@ -22,7 +22,7 @@
     SESSION_TTL_MS: 7 * 24 * 60 * 60 * 1000,
     THEME_KEY: 'mdta_theme',
     CACHE_PREFIX: 'mdta_swr_v1_',
-    SYNC_POLL_INTERVAL_MS: 5000,
+    SYNC_POLL_INTERVAL_MS: 30000,
     GURU_SYNC_POLL_INTERVAL_MS: 30000,
     HARI_OPTIONS: ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'],
     PROGRAM_CATEGORIES: ['Diniyyah', 'Tahfidz', 'Tarikh', 'Wustho'],

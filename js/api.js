@@ -12,18 +12,59 @@
   // UTILITAS UI & AKSESIBILITAS (R-27, R-32, R-39)
   // =========================================================================
   function esc(value) {
-    return String(value ?? '')
-      .replace(/\s*\u2014\s*/g, ': ')
-      .replace(/\u2014/g, ', ')
-      .replace(/[&<>"']/g, function (c) {
-        return {
-          '&': '&amp;',
-          '<': '&lt;',
-          '>': '&gt;',
-          '"': '&quot;',
-          "'": '&#39;',
-        }[c];
-      });
+    return String(value ?? '').replace(/[&<>"']/g, function (c) {
+      return {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+      }[c];
+    });
+  }
+
+  const LAZY_LIB_REGISTRY = {
+    xlsx: { test: () => Boolean(root.XLSX && root.XLSX.utils), urls: ['./libs/xlsx.full.min.js'] },
+    html5qrcode: { test: () => typeof root.Html5Qrcode === 'function', urls: ['./libs/html5-qrcode.min.js'] },
+    pdfjs: { test: () => Boolean(root.pdfjsLib && typeof root.pdfjsLib.getDocument === 'function'), urls: ['./libs/pdf.min.js'] },
+    jspdf: {
+      test: () => Boolean(root.jspdf && typeof root.jspdf.jsPDF === 'function'),
+      urls: ['./libs/jspdf.umd.min.js', './libs/jspdf.plugin.autotable.min.js'],
+    },
+    qrcode: { test: () => typeof root.QRCode === 'function', urls: ['./libs/qrcode.min.js'] },
+  };
+  const lazyLibPromises = new Map();
+
+  function loadScriptOnce(src) {
+    if (lazyLibPromises.has(src)) return lazyLibPromises.get(src);
+    const p = new Promise((resolve, reject) => {
+      if (typeof document === 'undefined') return resolve();
+      const existing = document.querySelector(`script[src="${src}"]`);
+      if (existing && existing.dataset.loaded === '1') return resolve();
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = false;
+      s.onload = () => {
+        s.dataset.loaded = '1';
+        resolve();
+      };
+      s.onerror = () => {
+        lazyLibPromises.delete(src);
+        reject(new Error(`Gagal memuat modul ${src}`));
+      };
+      document.head.appendChild(s);
+    });
+    lazyLibPromises.set(src, p);
+    return p;
+  }
+
+  async function ensureLib(libKey) {
+    const entry = LAZY_LIB_REGISTRY[libKey];
+    if (!entry || entry.test()) return true;
+    for (let i = 0; i < entry.urls.length; i++) {
+      await loadScriptOnce(entry.urls[i]);
+    }
+    return entry.test();
   }
 
   function parseLocaleNumber(val, fallback) {
@@ -1499,7 +1540,7 @@
     'submitLaporanGuru',
   ]);
 
-  function getActiveSessionContext() {
+  function getActiveSessionEnvelope() {
     try {
       const raw =
         (root.localStorage && root.localStorage.getItem(CONFIG.SESSION_KEY)) ||
@@ -1508,11 +1549,23 @@
       const parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object') return null;
       if (parsed.expiresAt && Date.now() >= Number(parsed.expiresAt)) return null;
-      const userObj = parsed.user && typeof parsed.user === 'object' ? parsed.user : parsed;
-      return userObj && userObj.role ? userObj : null;
+      return parsed;
     } catch (err) {
       return null;
     }
+  }
+
+  function getActiveSessionContext() {
+    const parsed = getActiveSessionEnvelope();
+    if (!parsed) return null;
+    const userObj = parsed.user && typeof parsed.user === 'object' ? parsed.user : parsed;
+    return userObj && userObj.role ? userObj : null;
+  }
+
+  function getActiveSessionToken() {
+    const parsed = getActiveSessionEnvelope();
+    if (!parsed) return '';
+    return String(parsed.token || (parsed.user && parsed.user.token) || '').trim();
   }
 
   const inflightGetRequests = new Map();
@@ -1538,6 +1591,14 @@
       }
     }
 
+    const cacheKey = url.toString();
+    if (action !== 'ping') {
+      const token = getActiveSessionToken();
+      if (token && !url.searchParams.has('token')) {
+        url.searchParams.set('token', token);
+      }
+    }
+
     const reqKey = url.toString();
     const forceBypass = Boolean(params && (params._force === true || params.force === true));
     const cacheableGet =
@@ -1546,14 +1607,14 @@
       action !== 'getSyncVersion';
 
     if (cacheableGet) {
-      const cachedHit = readGetResponseCache(reqKey);
+      const cachedHit = readGetResponseCache(cacheKey);
       if (cachedHit) {
         return Promise.resolve(cachedHit);
       }
     }
 
-    if (inflightGetRequests.has(reqKey)) {
-      return inflightGetRequests.get(reqKey);
+    if (inflightGetRequests.has(cacheKey)) {
+      return inflightGetRequests.get(cacheKey);
     }
 
     const reqPromise = (async () => {
@@ -1569,14 +1630,14 @@
 
       const parsed = await parseGasResponse(response, action);
       if (cacheableGet && parsed && typeof parsed === 'object') {
-        writeGetResponseCache(reqKey, parsed);
+        writeGetResponseCache(cacheKey, parsed);
       }
       return parsed;
     })().finally(() => {
-      inflightGetRequests.delete(reqKey);
+      inflightGetRequests.delete(cacheKey);
     });
 
-    inflightGetRequests.set(reqKey, reqPromise);
+    inflightGetRequests.set(cacheKey, reqPromise);
     return reqPromise;
   }
 
@@ -1639,6 +1700,10 @@
 
   async function _rawPost(action, payload) {
     const bodyObj = Object.assign({ action }, payload || {});
+    if (action !== 'login') {
+      const token = getActiveSessionToken();
+      if (token && !bodyObj.token) bodyObj.token = token;
+    }
     if (GURU_SCOPED_POST_ACTIONS.has(action)) {
       const sess = getActiveSessionContext();
       if (sess && String(sess.role || '').trim().toLowerCase() === 'guru') {
@@ -2713,6 +2778,7 @@
 
   root.MDTA_UI = {
     esc,
+    ensureLib,
     debounce,
     renderPaginationBar,
     parseLocaleNumber,

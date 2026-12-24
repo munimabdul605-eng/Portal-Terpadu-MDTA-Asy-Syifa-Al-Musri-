@@ -40,10 +40,10 @@ html.light {
   --sky-line: #10B981;
   --sky-text: #047857;
   --sky-cta: #D1FAE5;
-  --lavender-card: #EEF2FF;
-  --lavender-text: #4F46E5;
+  --lavender-card: #F0FDFA;
+  --lavender-text: #0F766E;
   --mint-card: #ECFDF5;
-  --mint-text: #059669;
+  --mint-text: #047857;
   --butter-card: #FFFBEB;
   --butter-text: #B45309;
   --cream-logo: #ECFDF5;
@@ -55,6 +55,8 @@ html.light {
   --input-bg: #F8FAFC;
 
   /* Permukaan & Latar Bersih MDTA */
+  --surface-bg: #FFFFFF;
+  --border-color: #E2E8F0;
   --bg-canvas: #F8FAFC;
   --bg-mesh-gradient: none;
   --bg-band: #FFFFFF;
@@ -129,9 +131,9 @@ html.light {
   --spotlight-color: rgba(16, 185, 129, 0.10);
 
   /* Skala Font, Radius & Spasi */
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-display: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'Inter', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+  --font-display: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --radius-sm: 10px;
   --radius-md: 14px;
@@ -164,8 +166,8 @@ html.dark {
   --sky-line: #10B981;
   --sky-text: #6EE7B7;
   --sky-cta: #10B981;
-  --lavender-card: #1E1B4B;
-  --lavender-text: #A5B4FC;
+  --lavender-card: #134E4A;
+  --lavender-text: #5EEAD4;
   --mint-card: #064E3B;
   --mint-text: #6EE7B7;
   --butter-card: #451A03;
@@ -178,6 +180,8 @@ html.dark {
   --border: #334155;
   --input-bg: #1E293B;
 
+  --surface-bg: #1E293B;
+  --border-color: #334155;
   --bg-canvas: #0F172A;
   --bg-mesh-gradient: none;
   --bg-band: #0F172A;
