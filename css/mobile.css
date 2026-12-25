@@ -590,9 +590,9 @@ html.dark .nav-drawer #btn-close-nav-drawer {
   -webkit-backdrop-filter: none !important;
 }
 
-/* Rekap Mobile: full-width Ekspor & Cetak dropdown + top-right accordion chevron */
+/* Rekap Mobile: 2-col Ekspor & Cetak + Reset Data + top-right accordion chevron */
 .section-toolbar > .toolbar-actions > .rekap-export-dropdown {
-  grid-column: 1 / -1 !important;
+  grid-column: auto !important;
   width: 100% !important;
 }
 

@@ -7105,6 +7105,72 @@
       });
     }
 
+    const resetDataBtn = document.getElementById('btn-reset-rekap-data');
+    if (resetDataBtn) {
+      resetDataBtn.addEventListener('click', async () => {
+        const mode = localState.rekapMode || 'santri';
+        const bulan = Number(bulanSelect?.value) || new Date().getMonth() + 1;
+        const tahun = Number(tahunInput?.value) || new Date().getFullYear();
+        const bulanNama = CONFIG.MONTH_NAMES[bulan - 1] || String(bulan);
+        const kelasVal = kelasSelect ? String(kelasSelect.value || '').trim() : '';
+        const progVal = String(localState.rekapProgramFilter || '').trim();
+        const semVal = semNilaiSel ? String(semNilaiSel.value || '').trim() : '';
+
+        const modeLabel =
+          mode === 'guru' ? 'Absensi & Jurnal Guru' : mode === 'nilai' ? 'Nilai UAS & Raport' : 'Presensi Santri';
+        const scopeParts = [
+          mode === 'nilai' ? `Periode: ${semVal || 'Semua Semester'}` : `Periode: ${bulanNama} ${tahun}`,
+          `Kelas: ${kelasVal || 'Semua Kelas'}`,
+          `Program: ${progVal || 'Semua Program'}`,
+        ];
+
+        const confirmed = await UI.confirmDialog({
+          title: `Reset Data Rekap ${modeLabel}`,
+          message: `Hapus permanen data ${modeLabel} (${scopeParts.join(' · ')})? Cocok untuk membersihkan hasil percobaan/tes. Tindakan ini tidak bisa dibatalkan.`,
+          confirmLabel: 'Ya, Hapus Data',
+          danger: true,
+        });
+        if (!confirmed) return;
+
+        UI.setButtonLoading(resetDataBtn, true, 'Menghapus...');
+        try {
+          const res = await API.resetRekapData({
+            mode,
+            bulan,
+            tahun,
+            kelas: kelasVal,
+            kategori_program: progVal,
+            semester: semVal,
+          });
+          const payload = (res && res.data) || res || {};
+          if (CACHE) {
+            CACHE.remove('rekap');
+            CACHE.remove('rekapKepsek');
+            CACHE.remove('dashboard');
+            CACHE.remove('nilaiUAS');
+            CACHE.remove('nilaiRaportSaved');
+          }
+          STATE.loaded.rekap = false;
+          STATE.loaded.dashboard = false;
+          if (mode === 'guru') {
+            await loadRekapGuru(false);
+          } else if (mode === 'nilai') {
+            STATE.loaded.uas = false;
+            STATE.loaded.raport = false;
+            await loadRekapNilai(true);
+          } else {
+            await loadRekapLaporan(false, { force: true });
+          }
+          if (typeof loadDashboard === 'function') loadDashboard(false, { force: true }).catch(() => {});
+          UI.toast(payload.message || `${payload.deleted_count || 0} baris data rekap berhasil dihapus.`, 'success');
+        } catch (err) {
+          UI.toast('Gagal mereset data rekap: ' + err.message, 'error');
+        } finally {
+          UI.setButtonLoading(resetDataBtn, false);
+        }
+      });
+    }
+
     if (csvBtn) {
       csvBtn.addEventListener('click', () => {
         closeRekapExportMenu();

@@ -1521,6 +1521,11 @@ function doPost(e) {
         const res = handleSaveProgramCategories(payload.data || payload);
         return jsonResponse(true, res, 'Daftar program lembaga berhasil diperbarui.');
       }
+      case 'resetRekapData': {
+        requireAdminUser(authUser);
+        const res = handleResetRekapData(payload.data || payload);
+        return jsonResponse(true, res, res.message || 'Data rekap berhasil direset.');
+      }
       default:
         return jsonResponse(false, null, 'Action POST tidak dikenali: ' + action);
     }
@@ -2810,6 +2815,127 @@ function handleClearPresensiHarian(payload, rootScope) {
     tanggal: targetTanggal,
     kelas: hasKelasFilter ? rawKelas : (scope.isGuru ? scope.kelas_ampu.join(', ') : 'Semua Kelas'),
     sync_ts: syncTs
+  };
+}
+
+function handleResetRekapData(data) {
+  const src = data && typeof data === 'object' ? data : {};
+  const mode = String(src.mode || 'santri').trim().toLowerCase();
+  const bulan = Number(src.bulan || 0);
+  const tahun = Number(src.tahun || 0);
+  const rawKelas = String(src.kelas || '').trim();
+  const hasKelasFilter = Boolean(rawKelas && rawKelas.toLowerCase() !== 'semua kelas');
+  const rawProg = String(src.kategori_program || '').trim();
+  const hasProgFilter = Boolean(rawProg && rawProg.toLowerCase() !== 'semua program');
+  const targetProgNorm = hasProgFilter ? normalizeKategoriProgram(rawProg, '').toLowerCase() : '';
+  const rawSemester = String(src.semester || '').trim().toLowerCase();
+  const rawTahunAjaran = String(src.tahun_ajaran || '').trim();
+  const ymPrefix = (bulan >= 1 && bulan <= 12 && tahun >= 2000)
+    ? (String(tahun) + '-' + String(bulan).padStart(2, '0'))
+    : '';
+
+  const kelasKatMap = getKelasKategoriMap();
+  const matchKelas = (kVal) => !hasKelasFilter || normalizeKelasName(kVal) === normalizeKelasName(rawKelas);
+  const matchProg = (pVal, kVal) => {
+    if (!hasProgFilter) return true;
+    const explicit = String(pVal || '').trim();
+    const resolved = explicit
+      ? normalizeKategoriProgram(explicit, kVal)
+      : (kelasKatMap[normalizeKelasName(kVal)] || normalizeKategoriProgram('', kVal));
+    return String(resolved || '').trim().toLowerCase() === targetProgNorm;
+  };
+  const matchPeriode = (periodeVal) => {
+    const p = String(periodeVal || '').trim().toLowerCase();
+    if (rawSemester && !p.includes(rawSemester)) return false;
+    if (rawTahunAjaran && !p.includes(rawTahunAjaran.toLowerCase())) return false;
+    return true;
+  };
+
+  const ss = getSpreadsheet();
+  let deleted = 0;
+
+  if (mode === 'santri') {
+    if (!ymPrefix) throw new Error('Bulan dan tahun wajib dipilih untuk mereset rekap santri.');
+    const presSheet = ss.getSheetByName('Presensi');
+    if (presSheet) {
+      const rows = getSheetData('Presensi', true);
+      const matches = rows.filter(r => {
+        const d = formatDateOnlyWIB(r.tanggal);
+        return d && d.indexOf(ymPrefix) === 0 && matchKelas(r.kelas) && matchProg(r.kategori_program, r.kelas);
+      });
+      deleteSheetRowIndices(presSheet, matches.map(r => r._rowIndex));
+      deleted += matches.length;
+    }
+    const logSheet = ss.getSheetByName('Log_Setoran');
+    if (logSheet) {
+      const logRows = getSheetData('Log_Setoran', true);
+      const logMatches = logRows.filter(l => {
+        const j = String(l.jenis_laporan || '').trim().toLowerCase();
+        if (j !== 'absensi harian' && j !== 'presensi santri') return false;
+        const d = formatDateOnlyWIB(l.tanggal);
+        return d && d.indexOf(ymPrefix) === 0 && matchKelas(l.kelas);
+      });
+      deleteSheetRowIndices(logSheet, logMatches.map(l => l._rowIndex));
+    }
+  } else if (mode === 'guru') {
+    if (!ymPrefix) throw new Error('Bulan dan tahun wajib dipilih untuk mereset rekap guru.');
+    const guruSheet = ss.getSheetByName('Absensi_Guru');
+    if (guruSheet) {
+      const rows = getSheetData('Absensi_Guru', true);
+      const matches = rows.filter(r => {
+        const d = formatDateOnlyWIB(r.tanggal);
+        return d && d.indexOf(ymPrefix) === 0 && matchKelas(r.kelas) && matchProg(r.kategori_program, r.kelas);
+      });
+      deleteSheetRowIndices(guruSheet, matches.map(r => r._rowIndex));
+      deleted += matches.length;
+    }
+    const logSheet = ss.getSheetByName('Log_Setoran');
+    if (logSheet) {
+      const logRows = getSheetData('Log_Setoran', true);
+      const logMatches = logRows.filter(l => {
+        if (String(l.jenis_laporan || '').trim().toLowerCase() !== 'absensi guru') return false;
+        const d = formatDateOnlyWIB(l.tanggal);
+        return d && d.indexOf(ymPrefix) === 0 && matchKelas(l.kelas);
+      });
+      deleteSheetRowIndices(logSheet, logMatches.map(l => l._rowIndex));
+    }
+  } else if (mode === 'nilai') {
+    const uasSheet = ss.getSheetByName('Nilai_UAS');
+    if (uasSheet) {
+      const rows = getSheetData('Nilai_UAS', true);
+      const matches = rows.filter(r => matchKelas(r.kelas) && matchProg(r.kategori_program, r.kelas) && matchPeriode(r.periode));
+      deleteSheetRowIndices(uasSheet, matches.map(r => r._rowIndex));
+      deleted += matches.length;
+    }
+    const rptSheet = ss.getSheetByName('Nilai_Raport');
+    if (rptSheet) {
+      const rows = getSheetData('Nilai_Raport', true);
+      const matches = rows.filter(r => matchKelas(r.kelas) && matchProg(r.kategori_program, r.kelas) && matchPeriode(r.periode));
+      deleteSheetRowIndices(rptSheet, matches.map(r => r._rowIndex));
+      deleted += matches.length;
+    }
+    const logSheet = ss.getSheetByName('Log_Setoran');
+    if (logSheet) {
+      const logRows = getSheetData('Log_Setoran', true);
+      const logMatches = logRows.filter(l => {
+        const j = String(l.jenis_laporan || '').trim().toLowerCase();
+        if (j !== 'nilai uas' && j !== 'nilai raport') return false;
+        return matchKelas(l.kelas) && matchPeriode(l.periode);
+      });
+      deleteSheetRowIndices(logSheet, logMatches.map(l => l._rowIndex));
+    }
+  } else {
+    throw new Error('Mode reset rekap tidak dikenali: ' + mode);
+  }
+
+  const syncTs = invalidateScriptCache();
+  return {
+    mode: mode,
+    deleted_count: deleted,
+    sync_ts: syncTs,
+    message: deleted > 0
+      ? (deleted + ' baris data rekap berhasil dihapus.')
+      : 'Tidak ada data rekap yang cocok untuk dihapus.'
   };
 }
 

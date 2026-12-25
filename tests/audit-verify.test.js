@@ -101,6 +101,19 @@ function runCodeGsSecurityChecks() {
       ['DOK-001', 'Doc 1', 'Arsip', 'id1', 'https://drive/1', 'Admin', '2026-01-01'],
       ['DOK-003', 'Doc 3', 'Arsip', 'id3', 'https://drive/3', 'Admin', '2026-01-02'],
     ],
+    Kelas: [
+      ['id_kelas', 'nama_kelas', 'kategori_program', 'tingkat', 'keterangan', 'status', 'created_at'],
+      ['KLS-01', 'Kelas 1 TPA', 'TPA', '1', '', 'aktif', '2026-01-01'],
+    ],
+    Presensi: [
+      ['id_presensi', 'tanggal', 'id_santri', 'nama_santri', 'kelas', 'kategori_program', 'status'],
+      ['PR-1', '2026-12-25', 'S-1', 'Ahmad', 'Kelas 1 TPA', 'TPA', 'Hadir'],
+      ['PR-2', '2026-11-20', 'S-1', 'Ahmad', 'Kelas 1 TPA', 'TPA', 'Hadir'],
+    ],
+    Log_Setoran: [
+      ['id_setoran', 'tanggal', 'jenis_laporan', 'kelas', 'periode', 'id_guru', 'nama_guru', 'ringkasan', 'waktu_submit'],
+      ['LS-1', '2026-12-25', 'Presensi Santri', 'Kelas 1 TPA', '', 'U-1', 'Guru', 'ok', '08:00'],
+    ],
   };
 
   function makeSheet(name) {
@@ -109,21 +122,29 @@ function runCodeGsSecurityChecks() {
       getLastRow: () => sheets[name].length,
       getLastColumn: () => (sheets[name][0] || []).length,
       getDataRange: () => ({ getValues: () => sheets[name].map((r) => r.slice()) }),
-      getRange: (r, c, numR = 1, numC = 1) => ({
-        getValues: () => sheets[name].slice(r - 1, r - 1 + numR).map((row) => row.slice(c - 1, c - 1 + numC)),
-        setValues: (vals) => {
-          for (let i = 0; i < vals.length; i++) {
-            const targetRow = sheets[name][r - 1 + i] || [];
-            for (let j = 0; j < vals[i].length; j++) targetRow[c - 1 + j] = vals[i][j];
-            sheets[name][r - 1 + i] = targetRow;
-          }
-        },
-        setValue: (v) => {
-          sheets[name][r - 1][c - 1] = v;
-        },
-        setFontWeight: () => ({ setBackground: () => {} }),
-      }),
+      getRange: (r, c, numR = 1, numC = 1) => {
+        const range = {
+          getValues: () => sheets[name].slice(r - 1, r - 1 + numR).map((row) => row.slice(c - 1, c - 1 + numC)),
+          setValues: (vals) => {
+            for (let i = 0; i < vals.length; i++) {
+              const targetRow = sheets[name][r - 1 + i] || [];
+              for (let j = 0; j < vals[i].length; j++) targetRow[c - 1 + j] = vals[i][j];
+              sheets[name][r - 1 + i] = targetRow;
+            }
+            return range;
+          },
+          setValue: (v) => {
+            sheets[name][r - 1][c - 1] = v;
+            return range;
+          },
+          setFontWeight: () => range,
+          setBackground: () => range,
+        };
+        return range;
+      },
       appendRow: (arr) => sheets[name].push(arr.slice()),
+      deleteRow: (rowIdx) => sheets[name].splice(rowIdx - 1, 1),
+      deleteRows: (rowIdx, howMany) => sheets[name].splice(rowIdx - 1, howMany),
       setFrozenRows: () => {},
     };
   }
@@ -295,6 +316,32 @@ function runCodeGsSecurityChecks() {
   assert.equal(ctx.normalizeKategoriProgram('Iqro', ''), 'Iqro', 'custom program must not be coerced to Diniyyah');
   assert.equal(ctx.normalizeKategoriProgram('Pratama', ''), 'Pratama', 'unlisted custom program must be preserved');
   assert.equal(ctx.normalizeKategoriProgram('', ''), 'TPA', 'empty program falls back to first configured program');
+
+  // 11. Reset Rekap Data: Guru rejected, Admin deletes only matching period/class rows and preserves other months
+  const guruReset = parseOut(ctx.doPost({
+    postData: {
+      contents: JSON.stringify({
+        action: 'resetRekapData',
+        token: guruLogin.data.token,
+        data: { mode: 'santri', bulan: 12, tahun: 2026 },
+      }),
+    },
+  }));
+  assert.equal(isOk(guruReset), false, 'Guru must not reset rekap data');
+
+  const adminReset = parseOut(ctx.doPost({
+    postData: {
+      contents: JSON.stringify({
+        action: 'resetRekapData',
+        token: adminLogin.data.token,
+        data: { mode: 'santri', bulan: 12, tahun: 2026, kelas: 'Kelas 1 TPA' },
+      }),
+    },
+  }));
+  assert.equal(isOk(adminReset), true);
+  assert.equal(adminReset.data.deleted_count, 1, 'should delete only Dec 2026 row');
+  assert.equal(sheets.Presensi.length, 2, 'header + Nov 2026 row must remain intact');
+  assert.equal(sheets.Log_Setoran.length, 1, 'matching Dec 2026 Log_Setoran row should also be cleaned');
 }
 
 (async () => {
