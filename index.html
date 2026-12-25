@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin />
 
   <link rel="stylesheet" href="./css/tokens.css?v=20261225-ux2" />
-  <link rel="stylesheet" href="./css/style.css?v=20261225-ux2" />
+  <link rel="stylesheet" href="./css/style.css?v=20261225-mwg1" />
   <link rel="stylesheet" href="./css/desktop.css?v=20261225-ux2" media="(min-width: 960px)" />
   <link rel="stylesheet" href="./css/mobile.css?v=20261225-reset1" media="(max-width: 959px)" />
 
@@ -40,7 +40,7 @@
   <script defer src="./js/config.js?v=20261225-prog1"></script>
   <script defer src="./js/offline-queue.js?v=20261220-01"></script>
   <script defer src="./js/lembaga-settings.js?v=20261225-prog1"></script>
-  <script defer src="./js/api.js?v=20261225-reset1"></script>
+  <script defer src="./js/api.js?v=20261225-mwg1"></script>
   <script defer src="./js/export-utils.js?v=20261225-01"></script>
   <script defer src="./js/calculators.js?v=20261225-prog1"></script>
   <script defer src="./js/admin.js?v=20261225-reset1"></script>
@@ -51,7 +51,7 @@
   <div id="appSplashScreen" class="app-splash-screen no-print" aria-hidden="true">
     <div class="app-splash-inner">
       <div class="app-splash-logo">
-        <img src="./assets/logo-mdta-asy-syifa.png" alt="Logo MDTA Asy-Syifa Al-Musri'" width="64" height="64" data-institution-logo="true" />
+        <img src="./assets/logo-mdta-asy-syifa.png" alt="Logo MDTA Asy-Syifa Al-Musri'" width="64" height="64" fetchpriority="high" data-institution-logo="true" />
       </div>
       <h1 class="app-splash-title">MDTA Asy-Syifa Al-Musri'</h1>
       <p class="app-splash-sub">Portal Digital Madrasah</p>
@@ -279,6 +279,7 @@
             alt="Lambang MDTA ASY SYIFA AL MUSRI'"
             width="375"
             height="375"
+            fetchpriority="high"
             class="login-emblem"
             data-institution-logo="true"
           />
@@ -315,6 +316,10 @@
               name="username"
               type="text"
               autocomplete="username"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              enterkeyhint="next"
               class="input-control"
               placeholder="Masukkan username akun"
               required
@@ -329,6 +334,7 @@
                 name="password"
                 type="password"
                 autocomplete="current-password"
+                enterkeyhint="go"
                 class="input-control"
                 placeholder="Masukkan kata sandi"
                 required
@@ -762,7 +768,7 @@
           <div class="form-grid">
             <div class="field-group">
               <label class="field-label" for="santri-search-input">Pencarian Real-Time</label>
-              <input id="santri-search-input" type="search" class="input-control" placeholder="Cari nama, kelas, atau wali..." />
+              <input id="santri-search-input" type="search" enterkeyhint="search" autocorrect="off" spellcheck="false" class="input-control" placeholder="Cari nama, kelas, atau wali..." />
             </div>
             <div class="field-group">
               <label class="field-label" for="santri-kelas-filter">Filter Kelas</label>
@@ -943,7 +949,7 @@
               </div>
               <div class="field-group">
                 <label id="rekap-search-label" class="field-label" for="rekap-search-input">Cari Santri</label>
-                <input id="rekap-search-input" type="search" class="input-control" placeholder="Cari nama/ID..." />
+                <input id="rekap-search-input" type="search" enterkeyhint="search" autocorrect="off" spellcheck="false" class="input-control" placeholder="Cari nama/ID..." />
               </div>
             </div>
             <div id="rekap-reset-wrap" class="toolbar-actions" style="justify-content:flex-end;" hidden>
@@ -1042,7 +1048,7 @@
           <div class="form-grid">
             <div class="field-group">
               <label class="field-label" for="users-search-input">Cari Akun Guru / Admin</label>
-              <input id="users-search-input" type="search" class="input-control" placeholder="Cari nama, username, atau kelas..." />
+              <input id="users-search-input" type="search" enterkeyhint="search" autocorrect="off" spellcheck="false" class="input-control" placeholder="Cari nama, username, atau kelas..." />
             </div>
             <div class="field-group">
               <label class="field-label" for="users-role-filter">Filter Peran</label>
@@ -1486,7 +1492,7 @@
               </div>
               <div class="field-group">
                 <label class="field-label" for="guru-profil-no-wa">No. WhatsApp</label>
-                <input id="guru-profil-no-wa" type="tel" class="input-control mono-num" placeholder="08..." />
+                <input id="guru-profil-no-wa" type="tel" inputmode="tel" autocomplete="tel" class="input-control mono-num" placeholder="08..." />
               </div>
             </div>
             <div class="form-grid-2">
@@ -1686,7 +1692,7 @@
         </div>
         <div class="field-group">
           <label class="field-label sr-only" for="arsip-search-input">Cari dokumen atau folder</label>
-          <input id="arsip-search-input" type="search" class="input-control" placeholder="Cari judul atau kategori..." />
+          <input id="arsip-search-input" type="search" enterkeyhint="search" autocorrect="off" spellcheck="false" class="input-control" placeholder="Cari judul atau kategori..." />
         </div>
         <div id="arsip-drive-list" class="stack-gap" style="gap:10px;"></div>
       </div>
@@ -1830,7 +1836,7 @@
           </div>
           <div class="field-group">
             <label class="field-label" for="santri-hp">No. WhatsApp Orang Tua</label>
-            <input id="santri-hp" type="tel" class="input-control mono-num" placeholder="6281234567890" />
+            <input id="santri-hp" type="tel" inputmode="tel" autocomplete="tel" class="input-control mono-num" placeholder="6281234567890" />
           </div>
         </div>
         <div class="form-grid-2">

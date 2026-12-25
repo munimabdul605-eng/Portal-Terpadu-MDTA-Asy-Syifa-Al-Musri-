@@ -8051,7 +8051,7 @@ html.dark .schedule-reminder-card .btn-secondary:hover {
 }
 
 .app-splash-title {
-  font-family: 'Poppins', 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Poppins', system-ui, sans-serif;
   font-weight: 700;
   font-size: 1.25rem;
   line-height: 1.25;
@@ -8060,7 +8060,7 @@ html.dark .schedule-reminder-card .btn-secondary:hover {
 }
 
 .app-splash-sub {
-  font-family: 'Poppins', 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Poppins', system-ui, sans-serif;
   font-weight: 700;
   font-size: 0.78rem;
   color: var(--accent-brand);
@@ -9043,5 +9043,26 @@ html.dark .calc-bottom-action-bar {
     width: 100% !important;
     gap: 8px !important;
   }
+}
+
+/* Modern Web Guidance: scrollbar stability, balanced headings, non-intrusive form validation, off-screen rendering */
+html {
+  scrollbar-gutter: stable;
+}
+
+.heading-xl,
+.heading-lg,
+.heading-md {
+  text-wrap: balance;
+}
+
+.input-control:user-invalid {
+  border-color: var(--danger, #dc2626);
+}
+
+.rekap-kelas-card,
+.nilai-rekap-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
 }
 

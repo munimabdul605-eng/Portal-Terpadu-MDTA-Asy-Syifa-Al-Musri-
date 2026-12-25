@@ -377,6 +377,14 @@
     ).filter((el) => el.offsetParent !== null);
   }
 
+  function setBackgroundInert(isInert) {
+    const val = Boolean(isInert);
+    ['.app-shell', '#main-content', '#mobile-bottom-dock'].forEach((sel) => {
+      const el = document.querySelector(sel);
+      if (el) el.inert = val;
+    });
+  }
+
   function openModal(modalId, opts) {
     const backdrop = document.getElementById(modalId);
     if (!backdrop) return;
@@ -396,12 +404,9 @@
     }
 
     const prevFocus = document.activeElement;
-    backdrop.setAttribute('data-lenis-prevent', '');
     backdrop.hidden = false;
     document.body.classList.add('modal-open');
-    if (root.MDTA_MOTION && typeof root.MDTA_MOTION.pauseScroll === 'function') {
-      root.MDTA_MOTION.pauseScroll();
-    }
+    setBackgroundInert(true);
 
     const panel = backdrop.querySelector('.modal-panel') || backdrop;
     function onKeyDown(e) {
@@ -459,15 +464,13 @@
       closedEntry = modalStack.splice(idx, 1)[0];
       backdrop.removeEventListener('keydown', closedEntry.onKeyDown);
       backdrop.removeEventListener('click', closedEntry.onBackdropClick);
-      if (closedEntry.prevFocus && typeof closedEntry.prevFocus.focus === 'function') {
-        closedEntry.prevFocus.focus();
-      }
     }
     if (modalStack.length === 0) {
       document.body.classList.remove('modal-open');
-      if (root.MDTA_MOTION && typeof root.MDTA_MOTION.resumeScroll === 'function') {
-        root.MDTA_MOTION.resumeScroll();
-      }
+      setBackgroundInert(false);
+    }
+    if (closedEntry && closedEntry.prevFocus && typeof closedEntry.prevFocus.focus === 'function') {
+      closedEntry.prevFocus.focus();
     }
     if (closedEntry && typeof closedEntry.onClose === 'function') {
       closedEntry.onClose();
