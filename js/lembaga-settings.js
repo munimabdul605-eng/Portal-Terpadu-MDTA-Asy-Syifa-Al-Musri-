@@ -20,6 +20,90 @@
   let activeManifestBlobUrl = '';
   let lastBrandingSignature = null;
 
+  function getDefaultPrograms() {
+    if (root.MDTA_CONFIG && Array.isArray(root.MDTA_CONFIG.PROGRAM_CATEGORIES) && root.MDTA_CONFIG.PROGRAM_CATEGORIES.length > 0) {
+      return root.MDTA_CONFIG.PROGRAM_CATEGORIES.slice();
+    }
+    return ['Diniyyah', 'Tahfidz', 'Tarikh', 'Wustho'];
+  }
+
+  function parseProgramList(raw, fallbackList) {
+    const src = Array.isArray(raw)
+      ? raw
+      : typeof raw === 'string'
+        ? raw.split(/[,\n;]+/)
+        : [];
+    const out = [];
+    const seen = new Set();
+    src.forEach((item) => {
+      const v = String(item || '').trim().slice(0, 40);
+      const k = v.toLowerCase();
+      if (v && !seen.has(k)) {
+        seen.add(k);
+        out.push(v);
+      }
+    });
+    if (out.length > 0) return out.slice(0, 12);
+    return (Array.isArray(fallbackList) && fallbackList.length > 0 ? fallbackList : getDefaultPrograms()).slice();
+  }
+
+  function syncProgramUi(programs) {
+    const list = parseProgramList(programs);
+    if (root.MDTA_CONFIG) {
+      root.MDTA_CONFIG.PROGRAM_CATEGORIES = list.slice();
+    }
+    if (typeof document === 'undefined') return list;
+
+    const rebuildPills = (containerId, attrName) => {
+      const wrap = document.getElementById(containerId);
+      if (!wrap) return;
+      const activeEl = wrap.querySelector('.filter-chip.is-active');
+      const currentVal = activeEl ? (activeEl.getAttribute(attrName) || '') : '';
+      const validVal = list.some((p) => p === currentVal) ? currentVal : '';
+
+      const frag = document.createDocumentFragment();
+      const makeBtn = (val, label) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'filter-chip' + (val === validVal ? ' is-active' : '');
+        btn.setAttribute(attrName, val);
+        btn.setAttribute('aria-pressed', val === validVal ? 'true' : 'false');
+        btn.textContent = label;
+        return btn;
+      };
+      frag.appendChild(makeBtn('', 'Semua Program'));
+      list.forEach((p) => frag.appendChild(makeBtn(p, p === 'Diniyyah' ? 'Diniyyah (Resmi)' : p)));
+      wrap.replaceChildren(frag);
+    };
+
+    rebuildPills('kepsek-program-pills', 'data-program-filter');
+    rebuildPills('rekap-program-pills', 'data-rekap-program');
+
+    const katSel = document.getElementById('kelas-kategori-program');
+    if (katSel) {
+      const prev = katSel.value;
+      const frag = document.createDocumentFragment();
+      list.forEach((p) => {
+        const opt = document.createElement('option');
+        opt.value = p;
+        opt.textContent = p === 'Diniyyah' ? 'Diniyyah (Resmi)' : p;
+        frag.appendChild(opt);
+      });
+      if (prev && !list.some((p) => p.toLowerCase() === prev.toLowerCase())) {
+        const extra = document.createElement('option');
+        extra.value = prev;
+        extra.textContent = prev;
+        frag.appendChild(extra);
+      }
+      katSel.replaceChildren(frag);
+      katSel.value = prev && Array.from(katSel.options).some((o) => o.value === prev) ? prev : list[0];
+      if (root.MDTA_UI && typeof root.MDTA_UI.syncCustomSelect === 'function') {
+        root.MDTA_UI.syncCustomSelect(katSel);
+      }
+    }
+    return list;
+  }
+
   function normalizeSettings(raw) {
     const src = raw && typeof raw === 'object' ? raw : {};
     const nama = String(src.nama || src.nama_lembaga || DEFAULTS.nama).trim() || DEFAULTS.nama;
@@ -27,6 +111,7 @@
     const kepsekNip = String(src.kepsek_nip !== undefined ? src.kepsek_nip : (src.kepala_nip || DEFAULTS.kepsek_nip)).trim();
     const logoRaw = String(src.logo_data_url || '').trim();
     const logoDataUrl = /^(data:image\/|https?:\/\/)/i.test(logoRaw) ? logoRaw : '';
+    const programCategories = parseProgramList(src.program_categories);
     return Object.assign({}, DEFAULTS, src, {
       nama,
       nama_lembaga: nama,
@@ -38,6 +123,7 @@
       kepsek_nip: kepsekNip,
       kepala_nip: kepsekNip,
       logo_data_url: logoDataUrl,
+      program_categories: programCategories,
     });
   }
 
@@ -275,7 +361,9 @@
     if (root.MDTA_CONFIG) {
       root.MDTA_CONFIG.INSTITUTION_NAME = data.nama || DEFAULTS.nama;
       root.MDTA_CONFIG.INSTITUTION_LOCATION = data.alamat || DEFAULTS.alamat;
+      root.MDTA_CONFIG.PROGRAM_CATEGORIES = parseProgramList(data.program_categories);
     }
+    syncProgramUi(data.program_categories);
     if (typeof document !== 'undefined') {
       document.querySelectorAll('.brand-title, .app-splash-title').forEach((el) => {
         if (data.nama) el.textContent = data.nama;
@@ -313,11 +401,20 @@
     }
   }
 
+  function setPrograms(programs) {
+    const list = parseProgramList(programs);
+    const merged = save({ program_categories: list });
+    return merged.program_categories;
+  }
+
   root.MDTA_LEMBAGA = {
     DEFAULT_LOGO,
     DEFAULTS,
     getLogoUrl,
     syncPwaBranding,
+    parseProgramList,
+    syncProgramUi,
+    setPrograms,
     get,
     save,
     applyToDom,

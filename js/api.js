@@ -1887,16 +1887,41 @@
   }
 
   function normalizeKategoriProgram(raw, fallbackKelasName) {
-    const s = String(raw || '').trim().toLowerCase();
-    if (s === 'tahfidz' || s === 'tahfiz') return 'Tahfidz';
-    if (s === 'tarikh') return 'Tarikh';
-    if (s === 'wustho' || s === 'wusto') return 'Wustho';
-    if (s === 'diniyyah' || s === 'diniyah') return 'Diniyyah';
+    const configured =
+      CONFIG && Array.isArray(CONFIG.PROGRAM_CATEGORIES) && CONFIG.PROGRAM_CATEGORIES.length > 0
+        ? CONFIG.PROGRAM_CATEGORIES
+        : ['Umum'];
+    const defaultProg = configured[0] || 'Umum';
+    const rawClean = String(raw || '').trim();
+    const matchConfigured = (candidate) => {
+      const c = String(candidate || '').trim().toLowerCase();
+      if (!c) return '';
+      const exact = configured.find((p) => String(p).toLowerCase() === c);
+      if (exact) return exact;
+      if (c === 'tahfiz') {
+        const tf = configured.find((p) => String(p).toLowerCase() === 'tahfidz');
+        if (tf) return tf;
+      }
+      if (c === 'diniyah') {
+        const dn = configured.find((p) => String(p).toLowerCase() === 'diniyyah');
+        if (dn) return dn;
+      }
+      if (c === 'wusto' || c === 'wustha') {
+        const ws = configured.find((p) => String(p).toLowerCase() === 'wustho');
+        if (ws) return ws;
+      }
+      return '';
+    };
+    if (rawClean) {
+      return matchConfigured(rawClean) || rawClean.slice(0, 40);
+    }
     const k = String(fallbackKelasName || '').trim().toLowerCase();
-    if (/tahfi[dz]/i.test(k)) return 'Tahfidz';
-    if (/tarikh/i.test(k)) return 'Tarikh';
-    if (/wusth?o/i.test(k)) return 'Wustho';
-    return 'Diniyyah';
+    if (k) {
+      for (let i = 0; i < configured.length; i++) {
+        if (k.includes(String(configured[i]).toLowerCase())) return configured[i];
+      }
+    }
+    return defaultProg;
   }
 
   const DAY_SHORT_ORDER = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
@@ -3205,7 +3230,19 @@
     submitLaporanGuru: (reportData) => requestPost('submitLaporanGuru', { data: reportData }),
     getLogSetoran: (params) => requestGet('getLogSetoran', params),
     getRekapKepsek: (tanggal, kelas) => requestGet('getRekapKepsek', { tanggal, kelas }),
-    getBootstrapData: (params) => requestGet('getBootstrapData', params),
+    saveProgramCategories: (programs) => requestPost('saveProgramCategories', { data: { program_categories: programs } }),
+    getBootstrapData: (params) =>
+      requestGet('getBootstrapData', params).then((res) => {
+        const d = (res && res.data) || res;
+        if (d && Array.isArray(d.program_categories) && d.program_categories.length > 0) {
+          if (root.MDTA_LEMBAGA && typeof root.MDTA_LEMBAGA.setPrograms === 'function') {
+            root.MDTA_LEMBAGA.setPrograms(d.program_categories);
+          } else if (CONFIG) {
+            CONFIG.PROGRAM_CATEGORIES = d.program_categories.slice();
+          }
+        }
+        return res;
+      }),
     getSyncVersion: () => requestGet('getSyncVersion', { _t: Date.now() }),
     _rawPost,
   };

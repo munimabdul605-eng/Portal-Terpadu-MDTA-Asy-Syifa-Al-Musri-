@@ -125,7 +125,7 @@
     if (typeof API.normalizeKategoriProgram === 'function') {
       return API.normalizeKategoriProgram('', kelasName);
     }
-    return 'Diniyyah';
+    return (CONFIG.PROGRAM_CATEGORIES && CONFIG.PROGRAM_CATEGORIES[0]) || 'Umum';
   }
 
   function resolveSingleClassForSantri(santriKelasRaw, preferredKelas, allowedList) {

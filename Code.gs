@@ -671,17 +671,91 @@ function isKelasAllowed(kelasVal, allowedList) {
   return allowedList.some(k => targets.indexOf(normalizeKelasName(k)) >= 0);
 }
 
+function getProgramCategories() {
+  try {
+    const raw = PropertiesService.getScriptProperties().getProperty('PROGRAM_CATEGORIES');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const cleaned = [];
+        const seen = {};
+        parsed.forEach(item => {
+          const v = String(item || '').trim().slice(0, 40);
+          const k = v.toLowerCase();
+          if (v && !seen[k]) {
+            seen[k] = true;
+            cleaned.push(v);
+          }
+        });
+        if (cleaned.length > 0) return cleaned.slice(0, 12);
+      }
+    }
+  } catch (err) {
+    // fallback ke default
+  }
+  return PROGRAM_CATEGORIES.slice();
+}
+
+function handleSaveProgramCategories(data) {
+  const rawList = Array.isArray(data && data.program_categories)
+    ? data.program_categories
+    : Array.isArray(data)
+      ? data
+      : String((data && data.program_categories) || '').split(/[,\n;]+/);
+  const cleaned = [];
+  const seen = {};
+  rawList.forEach(item => {
+    const v = String(item || '').trim().slice(0, 40);
+    const k = v.toLowerCase();
+    if (v && !seen[k]) {
+      seen[k] = true;
+      cleaned.push(v);
+    }
+  });
+  if (cleaned.length === 0) {
+    throw new Error('Minimal harus ada 1 nama program.');
+  }
+  const limited = cleaned.slice(0, 12);
+  PropertiesService.getScriptProperties().setProperty('PROGRAM_CATEGORIES', JSON.stringify(limited));
+  const ts = invalidateScriptCache();
+  return { program_categories: limited, sync_ts: ts };
+}
+
 function normalizeKategoriProgram(raw, fallbackKelasName) {
-  const s = String(raw || '').trim().toLowerCase();
-  if (s === 'tahfidz' || s === 'tahfiz') return 'Tahfidz';
-  if (s === 'tarikh') return 'Tarikh';
-  if (s === 'wustho' || s === 'wusto') return 'Wustho';
-  if (s === 'diniyyah' || s === 'diniyah') return 'Diniyyah';
+  const configured = getProgramCategories();
+  const defaultProg = configured[0] || PROGRAM_CATEGORIES[0] || 'Umum';
+  const rawClean = String(raw || '').trim();
+  const matchConfigured = (candidate) => {
+    const c = String(candidate || '').trim().toLowerCase();
+    if (!c) return '';
+    const exact = configured.find(p => p.toLowerCase() === c);
+    if (exact) return exact;
+    if (c === 'tahfiz') {
+      const tf = configured.find(p => p.toLowerCase() === 'tahfidz');
+      if (tf) return tf;
+    }
+    if (c === 'diniyah') {
+      const dn = configured.find(p => p.toLowerCase() === 'diniyyah');
+      if (dn) return dn;
+    }
+    if (c === 'wusto' || c === 'wustha') {
+      const ws = configured.find(p => p.toLowerCase() === 'wustho');
+      if (ws) return ws;
+    }
+    return '';
+  };
+
+  if (rawClean) {
+    return matchConfigured(rawClean) || rawClean.slice(0, 40);
+  }
+
   const k = String(fallbackKelasName || '').trim().toLowerCase();
-  if (/tahfi[dz]/i.test(k)) return 'Tahfidz';
-  if (/tarikh/i.test(k)) return 'Tarikh';
-  if (/wusth?o/i.test(k)) return 'Wustho';
-  return 'Diniyyah';
+  if (k) {
+    for (let i = 0; i < configured.length; i++) {
+      if (k.indexOf(configured[i].toLowerCase()) >= 0) return configured[i];
+    }
+  }
+  return defaultProg;
 }
 
 function getKelasKategoriMap() {
@@ -1441,6 +1515,11 @@ function doPost(e) {
         requireAdminUser(authUser);
         const res = handleVerifikasiAbsensiGuru(payload.data || payload, rootScope);
         return jsonResponse(true, res, 'Status pengecekan guru diperbarui.');
+      }
+      case 'saveProgramCategories': {
+        requireAdminUser(authUser);
+        const res = handleSaveProgramCategories(payload.data || payload);
+        return jsonResponse(true, res, 'Daftar program lembaga berhasil diperbarui.');
       }
       default:
         return jsonResponse(false, null, 'Action POST tidak dikenali: ' + action);
@@ -4273,11 +4352,14 @@ function handleGetBootstrapData(params, scope) {
     activeScope
   );
 
+  const programCategories = getProgramCategories();
+
   if (isGuruOnly) {
     const allLogs = handleGetLogSetoran({});
     return {
       account_active: accountActive,
       user_profile: userProfile,
+      program_categories: programCategories,
       absensi_guru_hari_ini: monitoringToday.absensi_guru,
       dashboard: null,
       rekap_kepsek: null,
@@ -4298,6 +4380,7 @@ function handleGetBootstrapData(params, scope) {
   return {
     account_active: accountActive,
     user_profile: userProfile,
+    program_categories: programCategories,
     absensi_guru_hari_ini: monitoringToday.absensi_guru,
     dashboard: handleGetDashboard(),
     rekap_kepsek: handleGetRekapKepsek(targetTanggal, targetKelas),

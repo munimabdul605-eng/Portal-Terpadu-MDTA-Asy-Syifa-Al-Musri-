@@ -241,7 +241,7 @@
     if (typeof API.normalizeKategoriProgram === 'function') {
       return API.normalizeKategoriProgram('', kelasName);
     }
-    return 'Diniyyah';
+    return (CONFIG.PROGRAM_CATEGORIES && CONFIG.PROGRAM_CATEGORIES[0]) || 'Umum';
   }
 
   function buildProgramGroupedClassOptions(kelasAmpu) {
@@ -2299,7 +2299,7 @@ function renderGuruAbsenHistory() {
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <strong>${UI.esc(item.kelas || '-')}</strong>
-              <span class="status-badge status-izin">${UI.esc(item.kategori_program || 'Diniyyah')}</span>
+              <span class="status-badge status-izin">${UI.esc(item.kategori_program || (CONFIG.PROGRAM_CATEGORIES && CONFIG.PROGRAM_CATEGORIES[0]) || 'Umum')}</span>
               <span class="status-badge ${stCls}">${UI.esc(item.status || '-')}</span>
             </div>
             <span class="status-badge ${isChecked ? 'status-hadir' : 'status-sakit'}">${isChecked ? 'Sudah Dicek Kepsek' : 'Belum Dicek'}</span>

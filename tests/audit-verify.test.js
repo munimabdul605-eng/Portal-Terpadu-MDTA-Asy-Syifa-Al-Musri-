@@ -268,6 +268,33 @@ function runCodeGsSecurityChecks() {
   }));
   assert.equal(isOk(dok), true);
   assert.equal(dok.data.id_dokumen, 'DOK-004', 'DOK ID must skip existing DOK-003');
+
+  // 10. Dynamic program categories: Guru cannot save, Admin can save custom programs, custom names preserved
+  const guruProg = parseOut(ctx.doPost({
+    postData: {
+      contents: JSON.stringify({
+        action: 'saveProgramCategories',
+        token: guruLogin.data.token,
+        data: { program_categories: ['TPA', 'Iqro'] },
+      }),
+    },
+  }));
+  assert.equal(isOk(guruProg), false, 'Guru must not modify program categories');
+
+  const adminProg = parseOut(ctx.doPost({
+    postData: {
+      contents: JSON.stringify({
+        action: 'saveProgramCategories',
+        token: adminLogin.data.token,
+        data: { program_categories: ['TPA', 'Iqro', 'Tahsin'] },
+      }),
+    },
+  }));
+  assert.equal(isOk(adminProg), true);
+  assert.deepEqual(adminProg.data.program_categories, ['TPA', 'Iqro', 'Tahsin']);
+  assert.equal(ctx.normalizeKategoriProgram('Iqro', ''), 'Iqro', 'custom program must not be coerced to Diniyyah');
+  assert.equal(ctx.normalizeKategoriProgram('Pratama', ''), 'Pratama', 'unlisted custom program must be preserved');
+  assert.equal(ctx.normalizeKategoriProgram('', ''), 'TPA', 'empty program falls back to first configured program');
 }
 
 (async () => {

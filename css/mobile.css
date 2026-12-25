@@ -583,6 +583,51 @@ html.dark .nav-drawer #btn-close-nav-drawer {
   opacity: 0.85;
 }
 
+/* Solid Mobile Header (prevent text bleeding through while scrolling) */
+.site-header {
+  background: var(--bg-header) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Rekap Mobile: full-width Ekspor & Cetak dropdown + top-right accordion chevron */
+.section-toolbar > .toolbar-actions > .rekap-export-dropdown {
+  grid-column: 1 / -1 !important;
+  width: 100% !important;
+}
+
+.section-toolbar > .toolbar-actions > .rekap-export-dropdown > .btn {
+  width: 100% !important;
+  justify-content: center !important;
+}
+
+.rekap-accordion-btn {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) 32px !important;
+  align-items: start !important;
+  gap: 8px !important;
+  padding: 12px 14px !important;
+}
+
+.rekap-accordion-btn .kelas-header-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rekap-accordion-chevron {
+  grid-column: 2 !important;
+  justify-self: end !important;
+  align-self: start !important;
+  margin: 0 !important;
+}
+
+.rekap-stats-line {
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
 #admin-panel-rekap .filter-grid,
 #admin-panel-rekap .rekap-filter-grid,
 #admin-panel-rekap .form-grid,

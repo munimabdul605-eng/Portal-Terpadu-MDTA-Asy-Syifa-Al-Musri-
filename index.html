@@ -33,18 +33,18 @@
   <link rel="stylesheet" href="./css/tokens.css?v=20261225-ux2" />
   <link rel="stylesheet" href="./css/style.css?v=20261225-ux2" />
   <link rel="stylesheet" href="./css/desktop.css?v=20261225-ux2" media="(min-width: 960px)" />
-  <link rel="stylesheet" href="./css/mobile.css?v=20261225-ux3" media="(max-width: 959px)" />
+  <link rel="stylesheet" href="./css/mobile.css?v=20261225-prog1" media="(max-width: 959px)" />
 
   <script defer src="./libs/lucide.min.js"></script>
 
-  <script defer src="./js/config.js?v=20261225-01"></script>
+  <script defer src="./js/config.js?v=20261225-prog1"></script>
   <script defer src="./js/offline-queue.js?v=20261220-01"></script>
-  <script defer src="./js/lembaga-settings.js?v=20261221-pwa1"></script>
-  <script defer src="./js/api.js?v=20261225-01"></script>
+  <script defer src="./js/lembaga-settings.js?v=20261225-prog1"></script>
+  <script defer src="./js/api.js?v=20261225-prog1"></script>
   <script defer src="./js/export-utils.js?v=20261225-01"></script>
-  <script defer src="./js/calculators.js?v=20261220-03"></script>
-  <script defer src="./js/admin.js?v=20261225-ux3"></script>
-  <script defer src="./js/guru.js?v=20261225-01"></script>
+  <script defer src="./js/calculators.js?v=20261225-prog1"></script>
+  <script defer src="./js/admin.js?v=20261225-prog1"></script>
+  <script defer src="./js/guru.js?v=20261225-prog1"></script>
   <script defer src="./js/auth.js?v=20261225-01"></script>
 </head>
 <body>
@@ -2424,6 +2424,11 @@
             <option value="Ganjil">Ganjil</option>
             <option value="Genap">Genap</option>
           </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="lembaga-program-list">Daftar Program Lembaga</label>
+          <input id="lembaga-program-list" type="text" class="input-control" placeholder="Contoh: Diniyyah, Tahfidz, Tarikh, Wustho" required />
+          <span class="text-muted" style="font-size:0.75rem;display:block;margin-top:4px;">Pisahkan tiap nama program dengan koma. Bisa ditambah, diubah, atau dikurangi kapan saja dan otomatis sinkron ke semua akun.</span>
         </div>
         <div class="modal-footer" style="padding:8px 0 0;border-top:none;">
           <button id="btn-cancel-lembaga-modal" type="button" class="btn btn-secondary">Batal</button>
