@@ -33,7 +33,7 @@
   <link rel="stylesheet" href="./css/tokens.css?v=20261225-ux2" />
   <link rel="stylesheet" href="./css/style.css?v=20261225-ux2" />
   <link rel="stylesheet" href="./css/desktop.css?v=20261225-ux2" media="(min-width: 960px)" />
-  <link rel="stylesheet" href="./css/mobile.css?v=20261225-ux2" media="(max-width: 959px)" />
+  <link rel="stylesheet" href="./css/mobile.css?v=20261225-ux3" media="(max-width: 959px)" />
 
   <script defer src="./libs/lucide.min.js"></script>
 
@@ -43,7 +43,7 @@
   <script defer src="./js/api.js?v=20261225-01"></script>
   <script defer src="./js/export-utils.js?v=20261225-01"></script>
   <script defer src="./js/calculators.js?v=20261220-03"></script>
-  <script defer src="./js/admin.js?v=20261221-logo1"></script>
+  <script defer src="./js/admin.js?v=20261225-ux3"></script>
   <script defer src="./js/guru.js?v=20261225-01"></script>
   <script defer src="./js/auth.js?v=20261225-01"></script>
 </head>
@@ -626,7 +626,7 @@
 
             <div class="field-group">
               <label class="field-label sr-only" for="admin-riwayat-search">Cari riwayat absensi</label>
-              <input id="admin-riwayat-search" type="search" class="input-control" placeholder="Cari nama santri, kelas, atau guru..." />
+              <input id="admin-riwayat-search" type="search" class="input-control" placeholder="Cari santri, kelas, atau guru..." />
             </div>
 
             <div class="table-scroll mobile-cards-wrap">
@@ -762,7 +762,7 @@
           <div class="form-grid">
             <div class="field-group">
               <label class="field-label" for="santri-search-input">Pencarian Real-Time</label>
-              <input id="santri-search-input" type="search" class="input-control" placeholder="Ketik nama santri, JK, alamat, nama ayah, NIS, NIK, kelas, atau QR token..." />
+              <input id="santri-search-input" type="search" class="input-control" placeholder="Cari nama, kelas, atau wali..." />
             </div>
             <div class="field-group">
               <label class="field-label" for="santri-kelas-filter">Filter Kelas</label>
@@ -1038,7 +1038,7 @@
           <div class="form-grid">
             <div class="field-group">
               <label class="field-label" for="users-search-input">Cari Akun Guru / Admin</label>
-              <input id="users-search-input" type="search" class="input-control" placeholder="Ketik nama, username, atau kelas ampu..." />
+              <input id="users-search-input" type="search" class="input-control" placeholder="Cari nama, username, atau kelas..." />
             </div>
             <div class="field-group">
               <label class="field-label" for="users-role-filter">Filter Peran</label>
@@ -1429,12 +1429,12 @@
                   <span>Lanjut Materi Sebelumnya</span>
                 </button>
               </div>
-              <textarea id="guru-absen-materi" class="textarea-control" rows="3" placeholder="Tuliskan kitab/bab/surat/materi yang diajarkan hari ini..." required></textarea>
+              <textarea id="guru-absen-materi" class="textarea-control" rows="3" placeholder="Kitab/bab/materi hari ini..." required></textarea>
             </div>
             <div class="form-grid-2">
               <div class="field-group">
                 <label class="field-label" for="guru-absen-keterangan">Keterangan Tambahan (Opsional)</label>
-                <input id="guru-absen-keterangan" type="text" class="input-control" placeholder="Contoh: Pengganti sementara / kendala kelas" />
+                <input id="guru-absen-keterangan" type="text" class="input-control" placeholder="Catatan kelas (opsional)" />
               </div>
               <div class="field-group">
                 <label class="field-label" for="guru-absen-foto">Lampirkan Foto Kegiatan (Opsional)</label>
@@ -1682,7 +1682,7 @@
         </div>
         <div class="field-group">
           <label class="field-label sr-only" for="arsip-search-input">Cari dokumen atau folder</label>
-          <input id="arsip-search-input" type="search" class="input-control" placeholder="Cari judul dokumen, kategori, atau pengunggah..." />
+          <input id="arsip-search-input" type="search" class="input-control" placeholder="Cari judul atau kategori..." />
         </div>
         <div id="arsip-drive-list" class="stack-gap" style="gap:10px;"></div>
       </div>
@@ -1965,7 +1965,7 @@
             </div>
             <div class="field-group">
               <label class="field-label" for="kelas-override-catatan">Catatan Singkat (Opsional)</label>
-              <input id="kelas-override-catatan" type="text" class="input-control" placeholder="Contoh: Diundur karena rapat / Libur tanggal merah" />
+              <input id="kelas-override-catatan" type="text" class="input-control" placeholder="Contoh: Diundur rapat / Libur" />
             </div>
           </div>
         </div>

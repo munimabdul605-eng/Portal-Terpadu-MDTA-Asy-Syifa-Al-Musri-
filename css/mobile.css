@@ -507,12 +507,80 @@ html.dark .nav-drawer #btn-close-nav-drawer {
   color: #F8FAFC !important;
 }
 
-/* Mobile Compact 2-Column Grids (Synced between MDTA & TPA) */
-#admin-panel-santri .section-toolbar .toolbar-actions {
+/* Mobile Compact 2-Column Toolbars (Unified across Santri, Kelas, Akun, Rekap, Beranda, Guru) */
+.section-toolbar.toolbar-with-refresh {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: flex-start !important;
+  gap: 10px !important;
+  position: relative;
+}
+
+.section-toolbar.toolbar-with-refresh > .toolbar-heading-wrap {
+  flex: 1 1 100%;
+  min-width: 0;
+  padding-right: 52px;
+}
+
+.section-toolbar.toolbar-with-refresh .btn-refresh-compact {
+  position: absolute !important;
+  top: 0;
+  right: 0;
+  width: 42px !important;
+  min-width: 42px !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  padding: 0 !important;
+  grid-column: auto !important;
+  grid-row: auto !important;
+}
+
+.section-toolbar.toolbar-with-refresh > .toolbar-actions {
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   gap: 8px !important;
-  width: 100%;
+  width: 100% !important;
+}
+
+.section-toolbar.toolbar-with-refresh > .toolbar-actions:has(> .btn-refresh-compact:only-child) {
+  display: contents !important;
+}
+
+.section-toolbar.toolbar-with-refresh > .toolbar-actions > .btn:not(.btn-refresh-compact),
+.section-toolbar:not(.toolbar-with-refresh) > .toolbar-actions > .btn {
+  grid-column: auto !important;
+  width: 100% !important;
+  justify-content: center !important;
+}
+
+.section-toolbar.toolbar-with-refresh > .toolbar-actions > .btn:not(.btn-refresh-compact):last-child:nth-child(2),
+.section-toolbar:not(.toolbar-with-refresh) > .toolbar-actions > .btn:only-child {
+  grid-column: 1 / -1 !important;
+}
+
+.section-toolbar:not(.toolbar-with-refresh) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.section-toolbar:not(.toolbar-with-refresh) > .toolbar-actions:not([hidden]) {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  width: 100% !important;
+}
+
+.mobile-cards-santri td.snt-jk.is-empty,
+.mobile-cards-santri td.snt-alamat.is-empty {
+  display: none !important;
+}
+
+.mobile-cards-santri .snt-kelas-empty {
+  color: var(--text-muted);
+  font-style: normal;
+  opacity: 0.85;
 }
 
 #admin-panel-rekap .filter-grid,

@@ -4511,9 +4511,14 @@
       .map((s) => {
         const sid = s.id_santri || s.qr_token;
         const isChecked = s.id_santri && localState.selectedSantriIds.has(s.id_santri);
-        const jkShort = s.jk_short || (s.jenis_kelamin === 'Laki-laki' ? 'L' : s.jenis_kelamin === 'Perempuan' ? 'P' : '-');
+        const rawJk = s.jk_short || (s.jenis_kelamin === 'Laki-laki' ? 'L' : s.jenis_kelamin === 'Perempuan' ? 'P' : '');
+        const hasJk = rawJk === 'L' || rawJk === 'P';
         const jkTitle = s.jenis_kelamin || '-';
-        const alamatText = s.alamat || '-';
+        const rawAlamat = String(s.alamat || '').trim();
+        const hasAlamat = Boolean(rawAlamat && rawAlamat !== '-');
+        const alamatText = hasAlamat ? rawAlamat : '-';
+        const rawKelas = String(s.kelas || '').trim();
+        const hasKelas = Boolean(rawKelas && rawKelas !== '-');
         return `
         <tr class="clickable-row" data-santri-row="${UI.esc(sid)}" tabindex="0">
           <td class="snt-check" data-label="Pilih">
@@ -4525,13 +4530,13 @@
               <i data-lucide="chevron-right" class="row-chevron-hint" aria-hidden="true"></i>
             </div>
           </td>
-          <td class="snt-jk" data-label="JK" title="${UI.esc(jkTitle)}">
-            <span class="status-badge ${jkShort === 'L' ? 'status-izin' : jkShort === 'P' ? 'status-hadir' : ''}">${UI.esc(jkShort)}</span>
+          <td class="snt-jk${hasJk ? '' : ' is-empty'}" data-label="JK" title="${UI.esc(jkTitle)}">
+            ${hasJk ? `<span class="status-badge ${rawJk === 'L' ? 'status-izin' : 'status-hadir'}">${UI.esc(rawJk)}</span>` : '<span class="snt-empty-dash">-</span>'}
           </td>
-          <td class="snt-alamat" data-label="Alamat" title="${UI.esc(alamatText)}">
+          <td class="snt-alamat${hasAlamat ? '' : ' is-empty'}" data-label="Alamat" title="${UI.esc(alamatText)}">
             <span class="snt-alamat-text">${UI.esc(alamatText)}</span>
           </td>
-          <td class="snt-kelas" data-label="Kelas">${UI.esc(s.kelas || '-')}</td>
+          <td class="snt-kelas" data-label="Kelas">${hasKelas ? UI.esc(rawKelas) : '<span class="snt-kelas-empty">Belum ada kelas</span>'}</td>
           <td class="snt-actions" data-label="Aksi">
             <div class="table-actions-cell">
               <button type="button" class="btn btn-secondary btn-sm" data-qr-santri="${UI.esc(sid)}">

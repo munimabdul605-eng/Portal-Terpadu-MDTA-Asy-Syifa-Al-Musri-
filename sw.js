@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'mdta-static-v20261225-01';
+const CACHE_NAME = 'mdta-static-v20261225-02';
 const BRANDING_CACHE = 'mdta-custom-branding-v1';
 const PRECACHE_URLS = [
   './',
