@@ -1337,6 +1337,10 @@ function doGet(e) {
           : rawLogs;
         return jsonResponse(true, filteredLogs);
       }
+      case 'getIuranInfaq': {
+        requireAdminUser(authUser);
+        return jsonResponse(true, handleGetIuranInfaq(params));
+      }
       case 'getRekapKepsek': {
         requireAdminUser(authUser);
         const tglKey = formatDateOnlyWIB(params.tanggal) || Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd');
@@ -1520,6 +1524,13 @@ function doPost(e) {
         requireAdminUser(authUser);
         const res = handleSaveProgramCategories(payload.data || payload);
         return jsonResponse(true, res, 'Daftar program lembaga berhasil diperbarui.');
+      }
+      case 'saveIuranInfaq': {
+        requireAdminUser(authUser);
+        const res = handleSaveIuranInfaq(payload.data || payload, authUser);
+        const ts = invalidateScriptCache();
+        if (res && typeof res === 'object') res.sync_ts = ts;
+        return jsonResponse(true, res, 'Iuran infaq tersimpan.');
       }
       case 'resetRekapData': {
         requireAdminUser(authUser);
@@ -4522,4 +4533,64 @@ function handleGetBootstrapData(params, scope) {
     sync_ts: getSyncVersionValue(),
     fetched_at: new Date().toISOString()
   };
+}
+
+/* ============================================================================
+ * IURAN INFAQ BULANAN (ceklis santri yang sudah membayar)
+ * Sheet 'Iuran_Infaq' hanya menyimpan baris santri yang LUNAS per periode.
+ * Daftar santri diambil dari sheet Santri (sumber yang sama dengan Data Santri).
+ * ============================================================================ */
+
+const IURAN_INFAQ_HEADERS = ['id_iuran', 'periode', 'id_santri', 'status', 'tanggal_bayar', 'dicatat_oleh'];
+
+function normalizeIuranPeriode(raw) {
+  const v = String(raw || '').trim();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(v)) throw new Error('Periode iuran tidak valid (format YYYY-MM).');
+  return v;
+}
+
+function handleGetIuranInfaq(params) {
+  const periode = normalizeIuranPeriode(params && params.periode);
+  ensureSheet('Iuran_Infaq', IURAN_INFAQ_HEADERS);
+  const rows = getSheetData('Iuran_Infaq', true);
+  const paid = rows
+    .filter(r => String(r.periode || '').trim() === periode && String(r.status || '').trim() === 'lunas')
+    .map(r => ({
+      id_santri: String(r.id_santri || '').trim(),
+      tanggal_bayar: formatDateOnlyWIB(r.tanggal_bayar)
+    }));
+  return { periode: periode, paid: paid };
+}
+
+function handleSaveIuranInfaq(data, authUser) {
+  const periode = normalizeIuranPeriode(data && data.periode);
+  const items = Array.isArray(data && data.items) ? data.items : [];
+  const sheet = ensureSheet('Iuran_Infaq', IURAN_INFAQ_HEADERS);
+  const rows = getSheetData('Iuran_Infaq', true);
+  const today = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd');
+  const who = String((authUser && (authUser.username || authUser.nama_lengkap)) || 'admin');
+
+  const existing = {};
+  rows.forEach(r => {
+    if (String(r.periode || '').trim() === periode) existing[String(r.id_santri || '').trim()] = r._rowIndex;
+  });
+
+  const toAppend = [];
+  const toDelete = [];
+  const seen = {};
+  items.forEach(it => {
+    const id = String((it && it.id_santri) || '').trim();
+    if (!id || seen[id]) return;
+    seen[id] = true;
+    const has = Object.prototype.hasOwnProperty.call(existing, id);
+    if (it.lunas && !has) {
+      toAppend.push(['IUR-' + periode + '-' + id, periode, id, 'lunas', today, who]);
+    } else if (!it.lunas && has) {
+      toDelete.push(existing[id]);
+    }
+  });
+
+  deleteSheetRowIndices(sheet, toDelete);
+  batchAppendRows(sheet, toAppend);
+  return { periode: periode, added: toAppend.length, removed: toDelete.length };
 }

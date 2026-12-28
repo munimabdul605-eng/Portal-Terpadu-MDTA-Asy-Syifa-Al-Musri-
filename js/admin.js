@@ -7829,6 +7829,8 @@
           if (!STATE.loaded.bootstrap && (STATE.kelas || []).length === 0) {
             loadDashboard(false, { force: false });
           }
+        } else if (tabName === 'iuran') {
+          if (root.MDTA_IURAN) root.MDTA_IURAN.onShow();
         } else if (tabName === 'akun') {
           renderUsersTable();
           if (!STATE.loaded.bootstrap && (STATE.users || []).length === 0) {

@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'mdta-static-v20261225-05';
+const CACHE_NAME = 'mdta-static-v20261228-01';
 const BRANDING_CACHE = 'mdta-custom-branding-v1';
 const PRECACHE_URLS = [
   './',
@@ -17,6 +17,7 @@ const PRECACHE_URLS = [
   './js/export-utils.js',
   './js/calculators.js',
   './js/admin.js',
+  './js/iuran.js',
   './js/guru.js',
   './js/auth.js',
   './assets/logo-mdta-asy-syifa.png',
