@@ -28,7 +28,9 @@
   let allPayments = [];
   let penarikan = [];
   let summary = { total_pemasukan_semua: 0, total_penarikan_semua: 0, saldo_tersedia: 0, period_totals: {} };
-  let busy = false;
+  const savingIds = new Set(); // id_santri yang sedang disimpan di background
+  let saveQueue = Promise.resolve();
+  let inFlightSaves = 0;
 
   function todayWib() {
     if (UI && typeof UI.todayISO === 'function') return UI.todayISO();
@@ -380,10 +382,10 @@
                 </div>
               </div>
               <div class="iuran-card-actions no-print">
-                <button type="button" data-iuran-action="toggle" data-id="${UI.esc(s.id_santri)}" class="${st.isLunas ? 'iuran-mint-pill' : 'iuran-dark-pill'}" ${busy ? 'disabled' : ''}>
+                <button type="button" data-iuran-action="toggle" data-id="${UI.esc(s.id_santri)}" class="${st.isLunas ? 'iuran-mint-pill' : 'iuran-dark-pill'}" ${savingIds.has(s.id_santri) ? 'disabled' : ''}>
                   ${st.isLunas ? '✓ Lunas (Batal)' : '✓ Ceklis Lunas'}
                 </button>
-                <button type="button" data-iuran-action="nominal" data-id="${UI.esc(s.id_santri)}" class="iuran-pill-btn" ${busy ? 'disabled' : ''}>
+                <button type="button" data-iuran-action="nominal" data-id="${UI.esc(s.id_santri)}" class="iuran-pill-btn" ${savingIds.has(s.id_santri) ? 'disabled' : ''}>
                   Rp Nominal
                 </button>
               </div>
@@ -433,22 +435,83 @@
     }
   }
 
-  async function savePayment(santriId, payloadItem, successMsg) {
+  function applyOptimisticPayment(santriId, payloadItem, target) {
+    const prevRec = paid.has(santriId) ? Object.assign({}, paid.get(santriId)) : null;
+    const prevNominal = prevRec ? Math.max(0, Number(prevRec.nominal) || 0) : 0;
+    const hasNom = payloadItem.nominal !== undefined && payloadItem.nominal !== null && payloadItem.nominal !== '';
+    const nextNominal = hasNom ? Math.max(0, Number(payloadItem.nominal) || 0) : (payloadItem.lunas ? target : 0);
+    const isLunas = Boolean(payloadItem.lunas) || (target > 0 && nextNominal >= target);
+    const keep = isLunas || nextNominal > 0;
+    const delta = nextNominal - prevNominal;
+
+    if (keep) {
+      paid.set(santriId, {
+        status: isLunas ? 'lunas' : 'cicil',
+        nominal: nextNominal,
+        tanggal_bayar: payloadItem.tanggal_bayar || todayWib(),
+        catatan: String(payloadItem.catatan || '').trim(),
+        dicatat_oleh: prevRec ? prevRec.dicatat_oleh : '',
+      });
+    } else {
+      paid.delete(santriId);
+    }
+
+    summary.total_pemasukan_semua += delta;
+    summary.saldo_tersedia += delta;
+    if (summary.period_totals && activePeriode) {
+      summary.period_totals[activePeriode] = (Number(summary.period_totals[activePeriode]) || 0) + delta;
+    }
+    const dashMetric = $('admin-card-metric-iuran');
+    if (dashMetric) dashMetric.textContent = formatRp(summary.saldo_tersedia);
+
+    return { prevRec, delta };
+  }
+
+  function revertOptimisticPayment(santriId, periode, snap) {
+    if (periode !== activePeriode) return;
+    if (snap.prevRec) paid.set(santriId, snap.prevRec);
+    else paid.delete(santriId);
+    summary.total_pemasukan_semua -= snap.delta;
+    summary.saldo_tersedia -= snap.delta;
+    if (summary.period_totals && activePeriode) {
+      summary.period_totals[activePeriode] = (Number(summary.period_totals[activePeriode]) || 0) - snap.delta;
+    }
+    const dashMetric = $('admin-card-metric-iuran');
+    if (dashMetric) dashMetric.textContent = formatRp(summary.saldo_tersedia);
+  }
+
+  function savePayment(santriId, payloadItem, successMsg) {
     const seq = loadSeq;
     const targetPeriode = activePeriode;
-    busy = true;
+    const target = periodeTarget(targetPeriode);
+
+    // Optimistic UI: langsung ubah tampilan & total saldo tanpa menunggu server
+    const snap = applyOptimisticPayment(santriId, payloadItem, target);
+    savingIds.add(santriId);
+    inFlightSaves += 1;
     render();
-    try {
-      const res = await API.saveIuranInfaq(targetPeriode, [Object.assign({ id_santri: santriId }, payloadItem)]);
-      if (seq !== loadSeq || targetPeriode !== activePeriode) return;
-      applyServerPayload(res);
-      if (successMsg) UI.toast(successMsg, 'success');
-    } catch (err) {
-      UI.toast(`Gagal menyimpan: ${err.message}`, 'error');
-    } finally {
-      busy = false;
-      render();
-    }
+    if (successMsg) UI.toast(successMsg, 'success');
+
+    // Antrekan request supaya tidak tabrakan LockService di Apps Script
+    saveQueue = saveQueue.then(async () => {
+      try {
+        const res = await API.saveIuranInfaq(targetPeriode, [Object.assign({ id_santri: santriId }, payloadItem)]);
+        savingIds.delete(santriId);
+        inFlightSaves = Math.max(0, inFlightSaves - 1);
+        if (seq !== loadSeq || targetPeriode !== activePeriode) return;
+        // Sinkron penuh dengan server hanya setelah tidak ada save lain yg masih antre
+        if (inFlightSaves === 0) applyServerPayload(res);
+      } catch (err) {
+        savingIds.delete(santriId);
+        inFlightSaves = Math.max(0, inFlightSaves - 1);
+        if (seq === loadSeq && targetPeriode === activePeriode) {
+          revertOptimisticPayment(santriId, targetPeriode, snap);
+        }
+        UI.toast(`Gagal menyimpan (dibatalkan): ${err.message}`, 'error');
+      } finally {
+        if (seq === loadSeq && targetPeriode === activePeriode) render();
+      }
+    });
   }
 
   function handleToggleLunas(santriId) {
