@@ -9066,3 +9066,712 @@ html {
   contain-intrinsic-size: auto 120px;
 }
 
+
+/* ============================================================================
+ * IURAN INFAQ BULANAN (mengikuti skema visual & UX Iuran Makan Santri)
+ * ============================================================================ */
+.icon-pastel-indigo { background: #E0E7FF; color: #4338CA; }
+html.dark .icon-pastel-indigo { background: rgba(99, 102, 241, 0.22); color: #A5B4FC; }
+
+.iuran-shell {
+  --iur-sheet: #FFFFFF;
+  --iur-muted: #F4F5F9;
+  --iur-input: #F7F8FC;
+  --iur-border: #ECEEF5;
+  --iur-text: #12141A;
+  --iur-sub: #5B6170;
+  --iur-faint: #7B8191;
+  --iur-indigo: #6C5CE7;
+  --iur-indigo-soft: #EFEBFD;
+  --iur-indigo-text: #4F46E5;
+  --iur-mint-bg: #E6F7EE;
+  --iur-mint-text: #15803D;
+  --iur-butter-bg: #FEF3C7;
+  --iur-butter-text: #A16207;
+  --iur-danger-bg: #FEE2E2;
+  --iur-danger-text: #DC2626;
+  max-width: 820px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: var(--iur-text);
+}
+
+html.dark .iuran-shell {
+  --iur-sheet: #181C26;
+  --iur-muted: #202533;
+  --iur-input: #1D212E;
+  --iur-border: #272C3D;
+  --iur-text: #F4F6FA;
+  --iur-sub: #A3ACBE;
+  --iur-faint: #7C8599;
+  --iur-indigo: #8B7CF6;
+  --iur-indigo-soft: #252042;
+  --iur-indigo-text: #A5B4FC;
+  --iur-mint-bg: #132A1F;
+  --iur-mint-text: #4ADE80;
+  --iur-butter-bg: #2D2513;
+  --iur-butter-text: #FACC15;
+  --iur-danger-bg: #32181C;
+  --iur-danger-text: #F87171;
+}
+
+.iuran-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 2px;
+}
+
+.iuran-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.iuran-brand-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #4F46E5 0%, #6C5CE7 100%);
+  color: #FFFFFF;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.25);
+}
+
+.iuran-brand-icon svg { width: 21px; height: 21px; }
+
+.iuran-title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--iur-text);
+}
+
+.iuran-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  color: var(--iur-sub);
+  font-weight: 500;
+  margin-top: 2px;
+}
+
+.iuran-target-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--iur-border);
+  background: var(--iur-sheet);
+  color: var(--iur-indigo-text);
+  font-family: inherit;
+  font-size: 0.73rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.iuran-target-chip svg { width: 11px; height: 11px; }
+.iuran-target-chip:hover { background: var(--iur-indigo-soft); border-color: transparent; }
+
+.iuran-icon-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--iur-sheet);
+  border: 1px solid var(--iur-border);
+  display: grid;
+  place-items: center;
+  color: var(--iur-text);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.iuran-icon-btn svg { width: 17px; height: 17px; }
+.iuran-icon-btn:hover { background: var(--iur-muted); }
+
+/* Hero Aura Shell */
+.iuran-hero-shell {
+  background: var(--iur-sheet);
+  border: 1px solid var(--iur-border);
+  border-radius: 26px;
+  padding: 12px;
+  box-shadow: 0 6px 24px rgba(20, 23, 31, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.iuran-aura-panel {
+  border-radius: 20px;
+  padding: 18px;
+  background:
+    radial-gradient(120% 100% at 88% 0%, rgba(96, 165, 250, 0.45) 0%, rgba(129, 140, 248, 0.28) 38%, rgba(246, 248, 252, 0.94) 76%),
+    #F7F9FC;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+html.dark .iuran-aura-panel {
+  background:
+    radial-gradient(120% 100% at 88% 0%, rgba(59, 130, 246, 0.36) 0%, rgba(99, 102, 241, 0.24) 40%, rgba(26, 31, 44, 0.96) 78%),
+    #1B202C;
+}
+
+.iuran-aura-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--iur-sub);
+  flex-wrap: wrap;
+}
+
+.iuran-aura-metrics {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 12px;
+}
+
+.iuran-big-val {
+  font-size: 1.8rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--iur-text);
+}
+
+.iuran-big-sub {
+  font-size: 0.78rem;
+  color: var(--iur-sub);
+  font-weight: 600;
+  margin-top: 4px;
+}
+
+.iuran-right-metric { text-align: right; }
+
+.iuran-right-num {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--iur-indigo-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.iuran-right-lbl {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--iur-sub);
+  margin-top: 3px;
+}
+
+.iuran-progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(18, 20, 26, 0.08);
+  overflow: hidden;
+}
+
+html.dark .iuran-progress-track { background: rgba(255, 255, 255, 0.12); }
+
+.iuran-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #4F46E5 0%, #6C5CE7 100%);
+  transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Saldo Kas Global Strip */
+.iuran-saldo-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: var(--iur-muted);
+  border-radius: 16px;
+  padding: 12px 14px;
+}
+
+.iuran-saldo-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--iur-sub);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.iuran-saldo-val {
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--iur-text);
+  margin-top: 1px;
+}
+
+.iuran-saldo-meta {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--iur-sub);
+  margin-top: 1px;
+}
+
+/* 3 Filter Status Pills */
+.iuran-status-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.iuran-status-pill {
+  border: none;
+  background: var(--iur-muted);
+  color: var(--iur-sub);
+  min-height: 38px;
+  border-radius: 13px;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 6px 8px;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.iuran-status-pill.active { background: #14171F; color: #FFFFFF; }
+html.dark .iuran-status-pill.active { background: #FFFFFF; color: #14171F; }
+
+/* Toolbar Period Pills + Report Buttons */
+.iuran-toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.iuran-period-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.iuran-report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Pills & Buttons */
+.iuran-dark-pill,
+.iuran-pill-btn,
+.iuran-mint-pill,
+.iuran-danger-pill {
+  border-radius: 9999px;
+  padding: 8px 14px;
+  min-height: 38px;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: opacity 150ms ease, background-color 150ms ease;
+}
+
+.iuran-dark-pill svg,
+.iuran-pill-btn svg,
+.iuran-mint-pill svg,
+.iuran-danger-pill svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+.iuran-dark-pill {
+  background: #14171F;
+  color: #FFFFFF;
+  border: none;
+}
+html.dark .iuran-dark-pill { background: #FFFFFF; color: #12141A; }
+.iuran-dark-pill:hover { opacity: 0.9; }
+
+.iuran-pill-btn {
+  background: var(--iur-sheet);
+  color: var(--iur-text);
+  border: 1px solid var(--iur-border);
+  font-weight: 600;
+}
+.iuran-pill-btn:hover { background: var(--iur-muted); }
+
+.iuran-mint-pill {
+  background: var(--iur-mint-bg);
+  color: var(--iur-mint-text);
+  border: 1px solid rgba(21, 128, 61, 0.18);
+}
+
+.iuran-danger-pill {
+  background: var(--iur-danger-bg);
+  color: var(--iur-danger-text);
+  border: 1px solid rgba(220, 38, 38, 0.22);
+}
+.iuran-danger-pill:hover { opacity: 0.9; }
+
+.iuran-btn-sm { min-height: 34px; padding: 6px 12px; font-size: 0.75rem; }
+
+/* Panels & Filters */
+.iuran-panel {
+  background: var(--iur-sheet);
+  border: 1px solid var(--iur-border);
+  border-radius: 22px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.iuran-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.iuran-sec-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--iur-text);
+}
+
+.iuran-sec-sub {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  color: var(--iur-sub);
+  font-weight: 500;
+}
+
+.iuran-sec-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.iuran-filters-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.iuran-filter-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.iuran-filter-field .field-label { margin-bottom: 0; font-size: 0.72rem; }
+
+.iuran-input,
+.iuran-select {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 13px;
+  border: 1px solid var(--iur-border);
+  background: var(--iur-input);
+  color: var(--iur-text);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 500;
+  outline: none;
+}
+
+.iuran-input:focus,
+.iuran-select:focus {
+  border-color: var(--iur-indigo);
+  background: var(--iur-sheet);
+}
+
+.iuran-search-wrap { position: relative; width: 100%; }
+.iuran-search-icon {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  color: var(--iur-faint);
+  pointer-events: none;
+}
+.iuran-search-input { padding-left: 38px; border-radius: 9999px; }
+
+.iuran-filter-summary {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--iur-sub);
+}
+
+/* Student & Withdrawal Cards */
+.iuran-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.iuran-card {
+  background: var(--iur-muted);
+  border: 1px solid transparent;
+  border-radius: 18px;
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 108px;
+}
+
+.iuran-card.is-lunas { border-color: rgba(21, 128, 61, 0.24); }
+
+.iuran-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.iuran-card-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1;
+}
+
+.iuran-num-sq {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--iur-indigo-soft);
+  color: var(--iur-indigo-text);
+  display: grid;
+  place-items: center;
+  font-size: 0.78rem;
+  font-weight: 800;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.iuran-card.is-lunas .iuran-num-sq {
+  background: var(--iur-mint-bg);
+  color: var(--iur-mint-text);
+}
+
+.iuran-card-name {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--iur-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.iuran-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+  font-size: 0.72rem;
+  color: var(--iur-sub);
+  font-weight: 600;
+}
+
+.iuran-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.iuran-badge.lunas { background: var(--iur-mint-bg); color: var(--iur-mint-text); }
+.iuran-badge.cicil { background: var(--iur-butter-bg); color: var(--iur-butter-text); }
+.iuran-badge.belum { background: var(--iur-danger-bg); color: var(--iur-danger-text); }
+.iuran-badge.kelas { background: var(--iur-sheet); color: var(--iur-sub); border: 1px solid var(--iur-border); }
+
+.iuran-bal-col { text-align: right; flex-shrink: 0; }
+.iuran-bal-val {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--iur-indigo-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.iuran-card.is-lunas .iuran-bal-val { color: var(--iur-mint-text); }
+.iuran-bal-val.is-out { color: var(--iur-danger-text); }
+
+.iuran-bal-sub {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--iur-faint);
+  margin-top: 1px;
+}
+
+.iuran-card-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.iuran-card-actions button { min-height: 36px; padding: 6px 10px; font-size: 0.76rem; }
+
+.iuran-wd-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--iur-muted);
+  border-radius: 16px;
+  padding: 12px 14px;
+}
+
+.iuran-wd-del {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  border-radius: 11px;
+  border: 1px solid rgba(220, 38, 38, 0.24);
+  background: var(--iur-danger-bg);
+  color: var(--iur-danger-text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.iuran-wd-del svg { width: 14px; height: 14px; }
+
+.iuran-empty {
+  padding: 24px 14px;
+  text-align: center;
+  color: var(--iur-sub);
+  font-size: 0.84rem;
+}
+
+/* Dark CTA Card */
+.iuran-dark-cta {
+  background: #14171F;
+  color: #FFFFFF;
+  border-radius: 22px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.iuran-dark-cta h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #FFFFFF;
+}
+
+.iuran-tilted {
+  display: inline-block;
+  background: #6C5CE7;
+  color: #FFFFFF;
+  padding: 2px 9px;
+  border-radius: 8px;
+  transform: rotate(-1.5deg);
+  font-size: 0.94rem;
+}
+
+.iuran-dark-cta p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #CBD5E1;
+  line-height: 1.5;
+  white-space: pre-line;
+  background: rgba(255, 255, 255, 0.06);
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.iuran-cta-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.iuran-cta-light,
+.iuran-cta-ghost {
+  border-radius: 9999px;
+  min-height: 40px;
+  padding: 8px 14px;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.iuran-cta-light { background: #FFFFFF; color: #14171F; border: none; font-weight: 800; }
+.iuran-cta-ghost {
+  background: rgba(255, 255, 255, 0.12);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+/* Modal Quick Chips */
+.iuran-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.iuran-quick-chip {
+  border: 1px solid var(--border, #e2e8f0);
+  background: var(--surface, #fff);
+  color: var(--text, #0f172a);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.iuran-quick-chip:hover { background: #EFEBFD; color: #4F46E5; border-color: transparent; }
+html.dark .iuran-quick-chip { background: #202533; color: #F4F6FA; border-color: #272C3D; }
+html.dark .iuran-quick-chip:hover { background: #252042; color: #A5B4FC; }
+
+.iuran-modal-grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 720px) {
+  .iuran-filters-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .iuran-big-val { font-size: 1.5rem; }
+  .iuran-panel { padding: 14px; }
+}
+
+@media (max-width: 420px) {
+  .iuran-filters-grid { grid-template-columns: 1fr; }
+  .iuran-saldo-strip { flex-direction: column; align-items: stretch; }
+  .iuran-cta-row { grid-template-columns: 1fr; }
+}

@@ -3204,7 +3204,7 @@
     bulkMoveSantriKelas: (moveData) => requestPost('bulkMoveSantriKelas', { data: moveData }),
     bulkUpdateSantriStatus: (statusData) => requestPost('bulkUpdateSantriStatus', { data: statusData }),
 
-    getSantri: () => requestGet('getSantri'),
+    getSantri: (params) => requestGet('getSantri', params || {}),
     saveSantri: (santriData) => requestPost('saveSantri', { data: santriData }),
     saveSantriBatch: (items) => requestPost('saveSantriBatch', { data: items }),
     deleteSantri: (idSantri) => requestPost('deleteSantri', { id_santri: idSantri }),
@@ -3234,8 +3234,11 @@
     getLogSetoran: (params) => requestGet('getLogSetoran', params),
     getRekapKepsek: (tanggal, kelas) => requestGet('getRekapKepsek', { tanggal, kelas }),
     saveProgramCategories: (programs) => requestPost('saveProgramCategories', { data: { program_categories: programs } }),
-    getIuranInfaq: (periode) => requestGet('getIuranInfaq', { periode }),
+    getIuranInfaq: (periode, extra) => requestGet('getIuranInfaq', Object.assign({ periode }, extra || {})),
     saveIuranInfaq: (periode, items) => requestPost('saveIuranInfaq', { data: { periode, items } }),
+    saveIuranConfig: (data) => requestPost('saveIuranConfig', { data }),
+    saveIuranPenarikan: (data) => requestPost('saveIuranPenarikan', { data }),
+    deleteIuranPenarikan: (data) => requestPost('deleteIuranPenarikan', { data }),
     resetRekapData: (params) => requestPost('resetRekapData', { data: params || {} }),
     getBootstrapData: (params) =>
       requestGet('getBootstrapData', params).then((res) => {

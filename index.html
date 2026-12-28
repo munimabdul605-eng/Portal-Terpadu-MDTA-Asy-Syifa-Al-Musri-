@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin />
 
   <link rel="stylesheet" href="./css/tokens.css?v=20261225-ux2" />
-  <link rel="stylesheet" href="./css/style.css?v=20261225-mwg1" />
+  <link rel="stylesheet" href="./css/style.css?v=20261228-iuran2" />
   <link rel="stylesheet" href="./css/desktop.css?v=20261225-ux2" media="(min-width: 960px)" />
   <link rel="stylesheet" href="./css/mobile.css?v=20261225-reset1" media="(max-width: 959px)" />
 
@@ -40,11 +40,11 @@
   <script defer src="./js/config.js?v=20261225-prog1"></script>
   <script defer src="./js/offline-queue.js?v=20261220-01"></script>
   <script defer src="./js/lembaga-settings.js?v=20261225-prog1"></script>
-  <script defer src="./js/api.js?v=20261225-mwg1"></script>
+  <script defer src="./js/api.js?v=20261228-iuran2"></script>
   <script defer src="./js/export-utils.js?v=20261225-01"></script>
   <script defer src="./js/calculators.js?v=20261225-prog1"></script>
-  <script defer src="./js/admin.js?v=20261225-reset1"></script>
-  <script defer src="./js/iuran.js?v=20261228-01"></script>
+  <script defer src="./js/admin.js?v=20261228-iuran2"></script>
+  <script defer src="./js/iuran.js?v=20261228-iuran2"></script>
   <script defer src="./js/guru.js?v=20261225-prog1"></script>
   <script defer src="./js/auth.js?v=20261225-01"></script>
 </head>
@@ -444,6 +444,15 @@
               <h3 class="home-feature-title">Rekap Bulanan</h3>
               <p class="home-feature-desc">Rekap kehadiran santri, jurnal guru, dan leger nilai.</p>
               <span class="home-feature-metric">3 Tab Rekap</span>
+            </button>
+            <button type="button" class="home-feature-card" data-feature-action="iuran">
+              <div class="home-feature-top">
+                <span class="home-feature-icon icon-pastel-indigo"><i data-lucide="wallet" aria-hidden="true"></i></span>
+                <span class="home-feature-arrow" aria-hidden="true">&rarr;</span>
+              </div>
+              <h3 class="home-feature-title">Iuran Infaq</h3>
+              <p class="home-feature-desc">Catat pembayaran bulanan, cicilan, penarikan saldo &amp; WA.</p>
+              <span id="admin-card-metric-iuran" class="home-feature-metric mono-num">Kas Bulanan</span>
             </button>
             <button type="button" class="home-feature-card" data-feature-action="kelas">
               <div class="home-feature-top">
@@ -974,53 +983,186 @@
         </section>
       </div>
 
-      <!-- TAB 4: KELOLA KELAS & PEMETAAN GURU -->
+      <!-- TAB: IURAN INFAQ (SKEMA IURAN MAKAN SANTRI — PER BULAN) -->
       <div id="admin-panel-iuran" class="tab-panel stack-gap" role="tabpanel" aria-labelledby="admin-tab-iuran" hidden>
-        <section class="surface-card stack-gap">
-          <div class="card-spotlight-layer" aria-hidden="true"></div>
-          <div class="section-toolbar no-print" style="margin-bottom:0;">
-            <div>
-              <h2 class="heading-lg">Iuran Infaq Bulanan</h2>
-              <p class="text-muted" style="margin:2px 0 0;font-size:0.78rem;">Ceklis santri aktif yang sudah membayar infaq pada bulan terpilih.</p>
+        <div class="subpage-back-row no-print">
+          <button type="button" class="btn-back-beranda" data-back-to-dashboard="true">&larr; Beranda</button>
+        </div>
+
+        <div class="iuran-shell">
+          <!-- Header ringkas + chip target bulanan -->
+          <div class="iuran-header">
+            <div class="iuran-brand">
+              <div class="iuran-brand-icon" aria-hidden="true">
+                <i data-lucide="wallet" aria-hidden="true"></i>
+              </div>
+              <div style="min-width:0;">
+                <h2 class="iuran-title">Iuran Infaq</h2>
+                <div class="iuran-sub">
+                  <span id="iuran-org-name">MDTA Asy-Syifa Al-Musri'</span>
+                  <button id="btn-iuran-target" type="button" class="iuran-target-chip" title="Ubah nominal iuran per bulan">
+                    <span id="iuran-target-label">Rp 50.000/bulan</span>
+                    <i data-lucide="pencil" aria-hidden="true"></i>
+                  </button>
+                </div>
+              </div>
             </div>
-            <div class="toolbar-actions">
-              <button id="btn-refresh-iuran" type="button" class="btn btn-secondary btn-icon-sm btn-refresh-compact" aria-label="Muat ulang iuran" title="Muat ulang">
+            <div class="iuran-header-actions">
+              <button id="btn-refresh-iuran" type="button" class="iuran-icon-btn" aria-label="Muat ulang iuran" title="Muat ulang data dari server">
                 <i data-lucide="refresh-cw" aria-hidden="true"></i>
               </button>
             </div>
           </div>
-          <div class="form-grid">
-            <div class="field-group">
-              <label class="field-label" for="iuran-periode">Bulan</label>
-              <input id="iuran-periode" type="month" class="input-control" />
+
+          <!-- Hero Aura Card + Saldo Kas Global -->
+          <section class="iuran-hero-shell" aria-label="Ringkasan Iuran Infaq">
+            <div class="iuran-aura-panel">
+              <div class="iuran-aura-meta">
+                <span id="iuran-hero-period">Bulan Ini · Live</span>
+                <span id="iuran-hero-ratio">0/0 Lunas</span>
+              </div>
+              <div class="iuran-aura-metrics">
+                <div>
+                  <div id="iuran-hero-total" class="iuran-big-val">Rp 0</div>
+                  <div id="iuran-hero-sub" class="iuran-big-sub">Target Rp 0 · Kurang Rp 0</div>
+                </div>
+                <div class="iuran-right-metric">
+                  <div id="iuran-hero-pct" class="iuran-right-num">0%</div>
+                  <div class="iuran-right-lbl">Lunas</div>
+                </div>
+              </div>
+              <div class="iuran-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="iuran-progress-wrap">
+                <div id="iuran-hero-bar" class="iuran-progress-fill" style="width:0%;"></div>
+              </div>
             </div>
-            <div class="field-group">
-              <label class="field-label" for="iuran-kelas-filter">Filter Kelas</label>
-              <select id="iuran-kelas-filter" class="select-control"><option value="">Semua Kelas</option></select>
+
+            <!-- Bar Saldo Keseluruhan + Tombol Tarik Saldo -->
+            <div class="iuran-saldo-strip">
+              <div class="iuran-saldo-info">
+                <div class="iuran-saldo-label">Total Saldo Kas (Seluruh Bulan)</div>
+                <div id="iuran-saldo-val" class="iuran-saldo-val">Rp 0</div>
+                <div id="iuran-saldo-meta" class="iuran-saldo-meta">Masuk Rp 0 · Ditarik Rp 0</div>
+              </div>
+              <button id="btn-iuran-tarik" type="button" class="iuran-danger-pill">
+                <i data-lucide="arrow-up-right" aria-hidden="true"></i>
+                <span>Tarik Saldo</span>
+              </button>
             </div>
-            <div class="field-group">
-              <label class="field-label" for="iuran-status-filter">Status Bayar</label>
-              <select id="iuran-status-filter" class="select-control">
-                <option value="">Semua</option>
-                <option value="lunas">Sudah bayar</option>
-                <option value="belum">Belum bayar</option>
-              </select>
+
+            <!-- 3 Pill Filter Status (seperti Iuran Makan Santri) -->
+            <div class="iuran-status-bar" role="group" aria-label="Filter cepat status pembayaran">
+              <button type="button" data-iuran-status="semua" class="iuran-status-pill active" id="iuran-flt-semua">Semua (0)</button>
+              <button type="button" data-iuran-status="lunas" class="iuran-status-pill" id="iuran-flt-lunas">Lunas (0)</button>
+              <button type="button" data-iuran-status="belum" class="iuran-status-pill" id="iuran-flt-belum">Belum / Cicil (0)</button>
             </div>
-            <div class="field-group">
-              <label class="field-label" for="iuran-search">Cari Nama</label>
-              <input id="iuran-search" type="search" enterkeyhint="search" autocomplete="off" class="input-control" placeholder="Cari nama santri..." />
+          </section>
+
+          <!-- Toolbar Periode Bulanan & Aksi Laporan -->
+          <div class="iuran-toolbar-row no-print">
+            <div id="iuran-period-pills" class="iuran-period-pills" aria-label="Daftar bulan"></div>
+            <div class="iuran-report-actions">
+              <button id="btn-iuran-add-period" type="button" class="iuran-pill-btn">+ Bulan</button>
+              <button id="btn-iuran-export-pdf" type="button" class="iuran-pill-btn">PDF</button>
+              <button id="btn-iuran-export-xlsx" type="button" class="iuran-pill-btn">Excel</button>
             </div>
           </div>
-          <p id="iuran-summary" class="text-muted" style="margin:0;font-size:0.85rem;font-weight:600;"></p>
-          <div class="table-scroll">
-            <table class="data-table">
-              <thead><tr><th style="width:56px;">Bayar</th><th>Nama Santri</th><th>Kelas</th><th>Tgl Bayar</th></tr></thead>
-              <tbody id="iuran-tbody"></tbody>
-            </table>
-          </div>
-        </section>
+
+          <!-- Panel Daftar Santri + Filter Kumplit -->
+          <section class="iuran-panel">
+            <div class="iuran-sec-head">
+              <div>
+                <h3 id="iuran-list-title" class="iuran-sec-title">Daftar Santri</h3>
+                <p id="iuran-list-sub" class="iuran-sec-sub">Data diambil otomatis dari Data Santri MDTA. Klik &ldquo;Ceklis Lunas&rdquo; atau &ldquo;Rp Nominal&rdquo; untuk cicilan.</p>
+              </div>
+              <div class="iuran-sec-actions no-print">
+                <button id="btn-iuran-edit-period" type="button" class="iuran-pill-btn iuran-btn-sm">Atur Bulan</button>
+                <button id="btn-iuran-reset-filter" type="button" class="iuran-pill-btn iuran-btn-sm">Reset Filter</button>
+              </div>
+            </div>
+
+            <!-- Filter Kumplit -->
+            <div class="iuran-filters-grid no-print">
+              <div class="iuran-filter-field">
+                <label class="field-label" for="iuran-periode">Pilih Bulan</label>
+                <input id="iuran-periode" type="month" class="iuran-input" />
+              </div>
+              <div class="iuran-filter-field">
+                <label class="field-label" for="iuran-kelas-filter">Kelas</label>
+                <select id="iuran-kelas-filter" class="iuran-select"><option value="">Semua Kelas</option></select>
+              </div>
+              <div class="iuran-filter-field">
+                <label class="field-label" for="iuran-jk-filter">Jenis Kelamin</label>
+                <select id="iuran-jk-filter" class="iuran-select">
+                  <option value="">Semua (L/P)</option>
+                  <option value="Laki-laki">Laki-laki</option>
+                  <option value="Perempuan">Perempuan</option>
+                </select>
+              </div>
+              <div class="iuran-filter-field">
+                <label class="field-label" for="iuran-status-filter">Status Bayar</label>
+                <select id="iuran-status-filter" class="iuran-select">
+                  <option value="semua">Semua Status</option>
+                  <option value="lunas">Lunas</option>
+                  <option value="belum">Belum / Cicil</option>
+                  <option value="cicil">Cicil saja</option>
+                  <option value="belum_murni">Belum bayar saja</option>
+                </select>
+              </div>
+              <div class="iuran-filter-field">
+                <label class="field-label" for="iuran-santri-status-filter">Status Santri</label>
+                <select id="iuran-santri-status-filter" class="iuran-select">
+                  <option value="aktif">Santri Aktif</option>
+                  <option value="nonaktif">Nonaktif</option>
+                  <option value="">Semua Santri</option>
+                </select>
+              </div>
+              <div class="iuran-filter-field">
+                <label class="field-label" for="iuran-sort">Urutkan</label>
+                <select id="iuran-sort" class="iuran-select">
+                  <option value="nama_asc">Nama A–Z</option>
+                  <option value="nama_desc">Nama Z–A</option>
+                  <option value="kelas">Kelas</option>
+                  <option value="paid_desc">Terbayar Tertinggi</option>
+                  <option value="kurang_desc">Kekurangan Tertinggi</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="iuran-search-wrap no-print">
+              <i data-lucide="search" class="iuran-search-icon" aria-hidden="true"></i>
+              <input id="iuran-search" type="search" enterkeyhint="search" autocomplete="off" class="iuran-input iuran-search-input" placeholder="Cari nama santri, NIS, kelas, ayah, atau catatan..." />
+            </div>
+
+            <p id="iuran-filter-summary" class="iuran-filter-summary"></p>
+
+            <div id="iuran-member-list" class="iuran-list"></div>
+          </section>
+
+          <!-- Panel Riwayat Penarikan / Pengeluaran Saldo -->
+          <section class="iuran-panel" aria-label="Riwayat Penarikan Saldo">
+            <div class="iuran-sec-head">
+              <div>
+                <h3 class="iuran-sec-title">Riwayat Penarikan Saldo</h3>
+                <p id="iuran-wd-sub" class="iuran-sec-sub">Setiap penarikan langsung mengurangi Total Saldo Kas seluruh bulan.</p>
+              </div>
+              <button id="btn-iuran-tarik-2" type="button" class="iuran-danger-pill iuran-btn-sm no-print">+ Tarik Saldo</button>
+            </div>
+            <div id="iuran-wd-list" class="iuran-list"></div>
+          </section>
+
+          <!-- Dark CTA Card: Salin Rekap ke Grup WA -->
+          <section class="iuran-dark-cta no-print">
+            <h3>Salin Rekap ke <span class="iuran-tilted">Grup WA</span></h3>
+            <p id="iuran-wa-preview">Memuat ringkasan...</p>
+            <div class="iuran-cta-row">
+              <button id="btn-iuran-copy-wa" type="button" class="iuran-cta-light">Salin Rekap WA</button>
+              <button id="btn-iuran-quick-pdf" type="button" class="iuran-cta-ghost">Download PDF</button>
+            </div>
+          </section>
+        </div>
       </div>
 
+      <!-- TAB 4: KELOLA KELAS & PEMETAAN GURU -->
       <div id="admin-panel-kelas" class="tab-panel stack-gap" role="tabpanel" aria-labelledby="admin-tab-kelas" hidden>
         <div class="subpage-back-row no-print">
           <button type="button" class="btn-back-beranda" data-back-to-dashboard="true">&larr; Beranda</button>
@@ -2525,6 +2667,24 @@
         <button id="btn-cancel-restore-modal" type="button" class="btn btn-secondary">Batal</button>
         <button id="btn-submit-restore-backup" type="button" class="btn btn-primary">Pulihkan Data</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       MODAL IURAN INFAQ (Nominal, Target, Bulan, Tarik Saldo)
+       =================================================================== -->
+  <div id="modal-iuran-action" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="iuran-modal-title" hidden>
+    <div id="iuran-modal-panel" class="modal-panel modal-panel-sm">
+      <div class="modal-header">
+        <div>
+          <h2 id="iuran-modal-title" class="heading-md">Iuran Infaq</h2>
+          <p id="iuran-modal-sub" class="text-muted" style="margin:2px 0 0;font-size:0.8rem;"></p>
+        </div>
+        <button id="btn-close-iuran-modal" type="button" class="btn btn-secondary btn-icon" aria-label="Tutup modal iuran">
+          <i data-lucide="x" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div id="iuran-modal-body" class="modal-body stack-gap"></div>
     </div>
   </div>
 

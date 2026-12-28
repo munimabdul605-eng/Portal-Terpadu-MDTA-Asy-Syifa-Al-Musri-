@@ -1532,6 +1532,27 @@ function doPost(e) {
         if (res && typeof res === 'object') res.sync_ts = ts;
         return jsonResponse(true, res, 'Iuran infaq tersimpan.');
       }
+      case 'saveIuranConfig': {
+        requireAdminUser(authUser);
+        const res = handleSaveIuranConfig(payload.data || payload);
+        const ts = invalidateScriptCache();
+        if (res && typeof res === 'object') res.sync_ts = ts;
+        return jsonResponse(true, res, 'Pengaturan iuran infaq tersimpan.');
+      }
+      case 'saveIuranPenarikan': {
+        requireAdminUser(authUser);
+        const res = handleSaveIuranPenarikan(payload.data || payload, authUser);
+        const ts = invalidateScriptCache();
+        if (res && typeof res === 'object') res.sync_ts = ts;
+        return jsonResponse(true, res, 'Penarikan saldo berhasil dicatat.');
+      }
+      case 'deleteIuranPenarikan': {
+        requireAdminUser(authUser);
+        const res = handleDeleteIuranPenarikan(payload.data || payload);
+        const ts = invalidateScriptCache();
+        if (res && typeof res === 'object') res.sync_ts = ts;
+        return jsonResponse(true, res, 'Catatan penarikan saldo dihapus.');
+      }
       case 'resetRekapData': {
         requireAdminUser(authUser);
         const res = handleResetRekapData(payload.data || payload);
@@ -4536,61 +4557,344 @@ function handleGetBootstrapData(params, scope) {
 }
 
 /* ============================================================================
- * IURAN INFAQ BULANAN (ceklis santri yang sudah membayar)
- * Sheet 'Iuran_Infaq' hanya menyimpan baris santri yang LUNAS per periode.
- * Daftar santri diambil dari sheet Santri (sumber yang sama dengan Data Santri).
+ * IURAN INFAQ BULANAN (skema nominal/cicil/lunas + penarikan saldo global)
+ * Sheet 'Iuran_Infaq' menyimpan pembayaran per santri per periode (YYYY-MM).
+ * Sheet 'Iuran_Infaq_Penarikan' menyimpan pengurangan/penarikan saldo global.
+ * Konfigurasi target & label bulan disimpan di ScriptProperties.
  * ============================================================================ */
 
-const IURAN_INFAQ_HEADERS = ['id_iuran', 'periode', 'id_santri', 'status', 'tanggal_bayar', 'dicatat_oleh'];
+const IURAN_INFAQ_HEADERS = ['id_iuran', 'periode', 'id_santri', 'status', 'tanggal_bayar', 'dicatat_oleh', 'nominal', 'catatan'];
+const IURAN_PENARIKAN_HEADERS = ['id_penarikan', 'tanggal', 'nominal', 'keterangan', 'dicatat_oleh', 'created_at'];
+const IURAN_CONFIG_PROP = 'IURAN_INFAQ_CONFIG';
+const IURAN_DEFAULT_TARGET = 50000;
+const IURAN_MONTH_NAMES = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+function formatIuranPeriodeLabel(periode) {
+  const m = String(periode || '').match(/^(\d{4})-(0[1-9]|1[0-2])$/);
+  if (!m) return String(periode || '');
+  return IURAN_MONTH_NAMES[Number(m[2]) - 1] + ' ' + m[1];
+}
 
 function normalizeIuranPeriode(raw) {
-  const v = String(raw || '').trim();
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(v)) throw new Error('Periode iuran tidak valid (format YYYY-MM).');
-  return v;
+  if (raw instanceof Date && !isNaN(raw.getTime())) {
+    return Utilities.formatDate(raw, 'Asia/Jakarta', 'yyyy-MM');
+  }
+  const s = String(raw || '').replace(/^'+/, '').trim();
+  const ym = s.match(/^(\d{4})-(0[1-9]|1[0-2])/);
+  if (ym) return ym[1] + '-' + ym[2];
+  const d = new Date(s);
+  if (!isNaN(d.getTime()) && /\d{4}/.test(s)) {
+    return Utilities.formatDate(d, 'Asia/Jakarta', 'yyyy-MM');
+  }
+  throw new Error('Periode iuran tidak valid (format YYYY-MM).');
+}
+
+function tryNormalizeIuranPeriode(raw) {
+  try {
+    return normalizeIuranPeriode(raw);
+  } catch (e) {
+    return '';
+  }
+}
+
+function loadIuranConfig() {
+  let parsed = null;
+  try {
+    const raw = PropertiesService.getScriptProperties().getProperty(IURAN_CONFIG_PROP);
+    if (raw) parsed = JSON.parse(raw);
+  } catch (e) {
+    parsed = null;
+  }
+  const defaultTarget = Math.max(0, Number(parsed && parsed.default_target) || IURAN_DEFAULT_TARGET);
+  const periods = {};
+  const rawPeriods = (parsed && parsed.periods && typeof parsed.periods === 'object') ? parsed.periods : {};
+  Object.keys(rawPeriods).forEach(k => {
+    const pk = tryNormalizeIuranPeriode(k);
+    if (!pk) return;
+    const item = rawPeriods[k] || {};
+    periods[pk] = {
+      label: String(item.label || formatIuranPeriodeLabel(pk)).trim() || formatIuranPeriodeLabel(pk),
+      dateRange: String(item.dateRange || '').trim(),
+      target: Math.max(0, item.target !== undefined && item.target !== '' ? Number(item.target) || 0 : defaultTarget)
+    };
+  });
+  return { default_target: defaultTarget, periods: periods };
+}
+
+function saveIuranConfigObj(cfg) {
+  PropertiesService.getScriptProperties().setProperty(IURAN_CONFIG_PROP, JSON.stringify(cfg));
+}
+
+function parseIuranNominal(rawNominal, status, periodeTarget) {
+  const num = Number(rawNominal);
+  if (rawNominal !== '' && rawNominal !== null && rawNominal !== undefined && !isNaN(num)) {
+    return Math.max(0, num);
+  }
+  return status === 'lunas' ? Math.max(0, Number(periodeTarget) || 0) : 0;
+}
+
+function computeIuranLedger(cfg) {
+  ensureSheet('Iuran_Infaq', IURAN_INFAQ_HEADERS);
+  ensureSheet('Iuran_Infaq_Penarikan', IURAN_PENARIKAN_HEADERS);
+  const payRows = getSheetData('Iuran_Infaq', true);
+  const wdRows = getSheetData('Iuran_Infaq_Penarikan', true);
+
+  const periodTotals = {};
+  let totalPemasukan = 0;
+  const allPayments = [];
+  const latestMap = {}; // key: periode|id_santri -> row object (dedupe legacy rows)
+
+  payRows.forEach(r => {
+    const p = tryNormalizeIuranPeriode(r.periode);
+    const id = String(r.id_santri || '').trim();
+    if (!p || !id) return;
+    const statusRaw = String(r.status || '').trim().toLowerCase();
+    const target = (cfg.periods[p] && cfg.periods[p].target !== undefined)
+      ? Number(cfg.periods[p].target) || 0
+      : cfg.default_target;
+    const nominal = parseIuranNominal(r.nominal, statusRaw, target);
+    const status = (statusRaw === 'lunas' || (target > 0 && nominal >= target))
+      ? 'lunas'
+      : (nominal > 0 ? 'cicil' : '');
+    if (!status && nominal <= 0) return;
+
+    latestMap[p + '|' + id] = {
+      periode: p,
+      id_santri: id,
+      status: status || 'cicil',
+      nominal: nominal,
+      tanggal_bayar: formatDateOnlyWIB(r.tanggal_bayar),
+      catatan: String(r.catatan || '').trim(),
+      dicatat_oleh: String(r.dicatat_oleh || '').trim()
+    };
+  });
+
+  Object.keys(latestMap).forEach(k => {
+    const rec = latestMap[k];
+    allPayments.push(rec);
+    periodTotals[rec.periode] = (periodTotals[rec.periode] || 0) + rec.nominal;
+    totalPemasukan += rec.nominal;
+  });
+
+  let totalPenarikan = 0;
+  const penarikan = wdRows
+    .map(r => {
+      const id = String(r.id_penarikan || '').trim();
+      const nominal = Math.max(0, Number(r.nominal) || 0);
+      if (!id || nominal <= 0) return null;
+      totalPenarikan += nominal;
+      return {
+        id_penarikan: id,
+        tanggal: formatDateOnlyWIB(r.tanggal),
+        nominal: nominal,
+        keterangan: String(r.keterangan || '').trim(),
+        dicatat_oleh: String(r.dicatat_oleh || '').trim(),
+        created_at: String(r.created_at || '').trim()
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)) || String(b.created_at).localeCompare(String(a.created_at)));
+
+  return {
+    allPayments: allPayments,
+    periodTotals: periodTotals,
+    totalPemasukan: totalPemasukan,
+    totalPenarikan: totalPenarikan,
+    saldoTersedia: totalPemasukan - totalPenarikan,
+    penarikan: penarikan
+  };
 }
 
 function handleGetIuranInfaq(params) {
   const periode = normalizeIuranPeriode(params && params.periode);
-  ensureSheet('Iuran_Infaq', IURAN_INFAQ_HEADERS);
-  const rows = getSheetData('Iuran_Infaq', true);
-  const paid = rows
-    .filter(r => String(r.periode || '').trim() === periode && String(r.status || '').trim() === 'lunas')
+  const cfg = loadIuranConfig();
+  const ledger = computeIuranLedger(cfg);
+  const paid = ledger.allPayments
+    .filter(r => r.periode === periode)
     .map(r => ({
-      id_santri: String(r.id_santri || '').trim(),
-      tanggal_bayar: formatDateOnlyWIB(r.tanggal_bayar)
+      id_santri: r.id_santri,
+      status: r.status,
+      nominal: r.nominal,
+      tanggal_bayar: r.tanggal_bayar,
+      catatan: r.catatan,
+      dicatat_oleh: r.dicatat_oleh
     }));
-  return { periode: periode, paid: paid };
+
+  return {
+    periode: periode,
+    config: cfg,
+    paid: paid,
+    all_payments: ledger.allPayments,
+    penarikan: ledger.penarikan,
+    summary: {
+      total_pemasukan_semua: ledger.totalPemasukan,
+      total_penarikan_semua: ledger.totalPenarikan,
+      saldo_tersedia: ledger.saldoTersedia,
+      period_totals: ledger.periodTotals
+    }
+  };
 }
 
 function handleSaveIuranInfaq(data, authUser) {
   const periode = normalizeIuranPeriode(data && data.periode);
   const items = Array.isArray(data && data.items) ? data.items : [];
+  const cfg = loadIuranConfig();
+  const target = (cfg.periods[periode] && cfg.periods[periode].target !== undefined)
+    ? Number(cfg.periods[periode].target) || 0
+    : cfg.default_target;
+
   const sheet = ensureSheet('Iuran_Infaq', IURAN_INFAQ_HEADERS);
   const rows = getSheetData('Iuran_Infaq', true);
   const today = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd');
   const who = String((authUser && (authUser.username || authUser.nama_lengkap)) || 'admin');
 
-  const existing = {};
+  const existingBySantri = {};
   rows.forEach(r => {
-    if (String(r.periode || '').trim() === periode) existing[String(r.id_santri || '').trim()] = r._rowIndex;
+    const p = tryNormalizeIuranPeriode(r.periode);
+    if (p !== periode) return;
+    const id = String(r.id_santri || '').trim();
+    if (!id) return;
+    if (!existingBySantri[id]) existingBySantri[id] = [];
+    existingBySantri[id].push(r._rowIndex);
   });
 
   const toAppend = [];
   const toDelete = [];
+  const toUpdate = [];
   const seen = {};
+
   items.forEach(it => {
     const id = String((it && it.id_santri) || '').trim();
     if (!id || seen[id]) return;
     seen[id] = true;
-    const has = Object.prototype.hasOwnProperty.call(existing, id);
-    if (it.lunas && !has) {
-      toAppend.push(['IUR-' + periode + '-' + id, periode, id, 'lunas', today, who]);
-    } else if (!it.lunas && has) {
-      toDelete.push(existing[id]);
+
+    const hasNominal = it.nominal !== undefined && it.nominal !== null && it.nominal !== '';
+    let nominal = hasNominal ? Number(it.nominal) : (it.lunas ? target : 0);
+    if (isNaN(nominal) || nominal < 0) throw new Error('Nominal iuran tidak valid.');
+    const isLunas = Boolean(it.lunas) || (target > 0 && nominal >= target);
+    const shouldKeep = isLunas || nominal > 0;
+    const status = isLunas ? 'lunas' : 'cicil';
+    const rawTgl = String(it.tanggal_bayar || '').trim();
+    const tgl = /^\d{4}-\d{2}-\d{2}$/.test(rawTgl) ? rawTgl : today;
+    const catatan = String(it.catatan || '').trim().slice(0, 200);
+    const rowIdxs = existingBySantri[id] || [];
+
+    if (!shouldKeep) {
+      rowIdxs.forEach(idx => toDelete.push(idx));
+      return;
+    }
+
+    const rowValues = ['IUR-' + periode + '-' + id, "'" + periode, id, status, "'" + tgl, who, nominal, catatan];
+    if (rowIdxs.length > 0) {
+      toUpdate.push({ rowIndex: rowIdxs[0], values: rowValues });
+      for (let i = 1; i < rowIdxs.length; i++) toDelete.push(rowIdxs[i]);
+    } else {
+      toAppend.push(rowValues);
     }
   });
 
+  toUpdate.forEach(u => {
+    sheet.getRange(u.rowIndex, 1, 1, IURAN_INFAQ_HEADERS.length).setValues([u.values]);
+  });
   deleteSheetRowIndices(sheet, toDelete);
   batchAppendRows(sheet, toAppend);
-  return { periode: periode, added: toAppend.length, removed: toDelete.length };
+
+  if (!cfg.periods[periode]) {
+    cfg.periods[periode] = { label: formatIuranPeriodeLabel(periode), dateRange: '', target: target };
+    saveIuranConfigObj(cfg);
+  }
+
+  return handleGetIuranInfaq({ periode: periode });
+}
+
+function handleSaveIuranConfig(data) {
+  const cfg = loadIuranConfig();
+  const action = String((data && data.mode) || 'save_period').trim();
+
+  if (action === 'set_target') {
+    const val = Number(data.nominal);
+    if (isNaN(val) || val < 0) throw new Error('Nominal target tidak valid.');
+    const scope = String(data.scope || 'active_default');
+    const periode = data.periode ? normalizeIuranPeriode(data.periode) : '';
+    if (scope === 'active_only') {
+      if (!periode) throw new Error('Periode wajib dipilih.');
+      const cur = cfg.periods[periode] || { label: formatIuranPeriodeLabel(periode), dateRange: '', target: cfg.default_target };
+      cur.target = val;
+      cfg.periods[periode] = cur;
+    } else if (scope === 'all') {
+      cfg.default_target = val;
+      Object.keys(cfg.periods).forEach(k => { cfg.periods[k].target = val; });
+      if (periode && !cfg.periods[periode]) {
+        cfg.periods[periode] = { label: formatIuranPeriodeLabel(periode), dateRange: '', target: val };
+      }
+    } else {
+      cfg.default_target = val;
+      if (periode) {
+        const cur = cfg.periods[periode] || { label: formatIuranPeriodeLabel(periode), dateRange: '', target: val };
+        cur.target = val;
+        cfg.periods[periode] = cur;
+      }
+    }
+    saveIuranConfigObj(cfg);
+    return { config: cfg };
+  }
+
+  if (action === 'delete_period') {
+    const periode = normalizeIuranPeriode(data && data.periode);
+    ensureSheet('Iuran_Infaq', IURAN_INFAQ_HEADERS);
+    const hasRows = getSheetData('Iuran_Infaq', true).some(r => tryNormalizeIuranPeriode(r.periode) === periode);
+    if (hasRows) throw new Error('Bulan ini masih memiliki data pembayaran dan tidak bisa dihapus.');
+    delete cfg.periods[periode];
+    saveIuranConfigObj(cfg);
+    return { config: cfg };
+  }
+
+  const periode = normalizeIuranPeriode(data && data.periode);
+  const label = String(data.label || formatIuranPeriodeLabel(periode)).trim() || formatIuranPeriodeLabel(periode);
+  const dateRange = String(data.dateRange || '').trim().slice(0, 80);
+  const target = (data.target !== undefined && data.target !== null && data.target !== '')
+    ? Math.max(0, Number(data.target) || 0)
+    : cfg.default_target;
+  cfg.periods[periode] = { label: label, dateRange: dateRange, target: target };
+  saveIuranConfigObj(cfg);
+  return { config: cfg, periode: periode };
+}
+
+function handleSaveIuranPenarikan(data, authUser) {
+  const nominal = Number(data && data.nominal);
+  if (isNaN(nominal) || nominal <= 0) throw new Error('Nominal penarikan harus lebih dari Rp 0.');
+  const keterangan = String((data && data.keterangan) || '').trim().slice(0, 200);
+  if (!keterangan) throw new Error('Keterangan / keperluan penarikan wajib diisi.');
+  const today = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd');
+  const rawTgl = String((data && data.tanggal) || '').trim();
+  const tanggal = /^\d{4}-\d{2}-\d{2}$/.test(rawTgl) ? rawTgl : today;
+  const who = String((authUser && (authUser.username || authUser.nama_lengkap)) || 'admin');
+
+  const cfg = loadIuranConfig();
+  const ledger = computeIuranLedger(cfg);
+  if (nominal > ledger.saldoTersedia) {
+    throw new Error('Saldo tidak mencukupi. Saldo tersedia: Rp ' + Math.round(ledger.saldoTersedia).toLocaleString('id-ID'));
+  }
+
+  const sheet = ensureSheet('Iuran_Infaq_Penarikan', IURAN_PENARIKAN_HEADERS);
+  const id = 'TRK-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+  batchAppendRows(sheet, [[id, "'" + tanggal, nominal, keterangan, who, new Date().toISOString()]]);
+
+  const periode = (data && data.periode) ? tryNormalizeIuranPeriode(data.periode) : Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM');
+  return handleGetIuranInfaq({ periode: periode || Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM') });
+}
+
+function handleDeleteIuranPenarikan(data) {
+  const id = String((data && data.id_penarikan) || '').trim();
+  if (!id) throw new Error('ID penarikan tidak valid.');
+  const sheet = ensureSheet('Iuran_Infaq_Penarikan', IURAN_PENARIKAN_HEADERS);
+  const rows = getSheetData('Iuran_Infaq_Penarikan', true);
+  const toDelete = rows
+    .filter(r => String(r.id_penarikan || '').trim() === id)
+    .map(r => r._rowIndex);
+  if (toDelete.length === 0) throw new Error('Data penarikan tidak ditemukan.');
+  deleteSheetRowIndices(sheet, toDelete);
+
+  const periode = (data && data.periode) ? tryNormalizeIuranPeriode(data.periode) : Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM');
+  return handleGetIuranInfaq({ periode: periode || Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM') });
 }
