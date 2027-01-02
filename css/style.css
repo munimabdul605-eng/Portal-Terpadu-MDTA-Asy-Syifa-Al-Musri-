@@ -2031,6 +2031,82 @@ html.light .filter-chip[aria-pressed="true"] {
   display: none;
 }
 
+/* Modal Cetak & Unduh Massal Kartu QR */
+.batch-qr-summary {
+  margin: 4px 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.batch-qr-note {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--status-sakit-bd);
+  background-color: var(--status-sakit-bg);
+  color: var(--status-sakit-fg);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.batch-qr-note[hidden],
+.batch-qr-error[hidden],
+.batch-qr-progress[hidden] {
+  display: none;
+}
+
+.batch-qr-error {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--status-alpa-bd);
+  background-color: var(--status-alpa-bg);
+  color: #B91C1C;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+html.dark .batch-qr-error {
+  color: var(--status-alpa-fg);
+}
+
+.batch-qr-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-subsurface);
+}
+
+.batch-qr-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+#batch-qr-progress-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+#batch-qr-progress-pct {
+  flex-shrink: 0;
+}
+
+.batch-qr-progress-bar {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  accent-color: var(--accent-brand);
+}
+
 /* Drive Arsip Items */
 .drive-item {
   display: flex;

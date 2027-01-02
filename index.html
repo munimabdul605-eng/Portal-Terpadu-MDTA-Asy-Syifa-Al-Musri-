@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin />
 
   <link rel="stylesheet" href="./css/tokens.css?v=20261225-ux2" />
-  <link rel="stylesheet" href="./css/style.css?v=20261228-iuran2" />
+  <link rel="stylesheet" href="./css/style.css?v=20270102-qr1" />
   <link rel="stylesheet" href="./css/desktop.css?v=20261225-ux2" media="(min-width: 960px)" />
   <link rel="stylesheet" href="./css/mobile.css?v=20261225-reset1" media="(max-width: 959px)" />
 
@@ -41,9 +41,9 @@
   <script defer src="./js/offline-queue.js?v=20261220-01"></script>
   <script defer src="./js/lembaga-settings.js?v=20261225-prog1"></script>
   <script defer src="./js/api.js?v=20261228-iuran2"></script>
-  <script defer src="./js/export-utils.js?v=20261225-01"></script>
+  <script defer src="./js/export-utils.js?v=20270102-qr1"></script>
   <script defer src="./js/calculators.js?v=20261225-prog1"></script>
-  <script defer src="./js/admin.js?v=20261228-iuran2"></script>
+  <script defer src="./js/admin.js?v=20270102-qr1"></script>
   <script defer src="./js/iuran.js?v=20261228-iuran3"></script>
   <script defer src="./js/guru.js?v=20261225-prog1"></script>
   <script defer src="./js/auth.js?v=20261225-01"></script>
@@ -769,9 +769,9 @@
                 <i data-lucide="upload" aria-hidden="true"></i>
                 <span>Impor CSV</span>
               </button>
-              <button id="btn-print-all-santri-qr" type="button" class="btn btn-secondary btn-sm" aria-label="Cetak Semua Kartu QR Santri" title="Cetak Semua Kartu QR Santri">
+              <button id="btn-print-all-santri-qr" type="button" class="btn btn-secondary btn-sm" aria-label="Cetak atau Unduh Kartu QR Santri" title="Cetak per kelas atau unduh PDF semua kartu QR santri">
                 <i data-lucide="qr-code" aria-hidden="true"></i>
-                <span>Cetak Semua QR</span>
+                <span>Cetak / Unduh QR</span>
               </button>
               <button id="btn-add-santri" type="button" class="btn btn-accent">
                 <i data-lucide="plus" aria-hidden="true"></i>
@@ -2312,6 +2312,50 @@
         <button id="btn-print-qr-card" type="button" class="btn btn-primary">
           <i data-lucide="printer" aria-hidden="true"></i>
           <span>Cetak Kartu QR</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       MODAL CETAK & UNDUH MASSAL KARTU QR SANTRI
+       =================================================================== -->
+  <div id="modal-batch-qr" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="batch-qr-modal-title" hidden>
+    <div class="modal-panel modal-panel-sm">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow-label">Kartu Presensi Massal</span>
+          <h2 id="batch-qr-modal-title" class="heading-md">Cetak &amp; Unduh Kartu QR</h2>
+        </div>
+        <button id="btn-close-batch-qr-modal" type="button" class="btn btn-secondary btn-icon" aria-label="Tutup modal cetak dan unduh kartu QR">
+          <i data-lucide="x" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="modal-body stack-gap">
+        <div class="field-group">
+          <label class="field-label" for="batch-qr-kelas-filter">Filter Kelas</label>
+          <select id="batch-qr-kelas-filter" class="select-control" aria-describedby="batch-qr-summary"></select>
+          <p id="batch-qr-summary" class="batch-qr-summary"></p>
+        </div>
+        <div id="batch-qr-hint" class="batch-qr-note" hidden></div>
+        <div id="batch-qr-error" class="batch-qr-error" role="alert" hidden></div>
+        <div id="batch-qr-progress-wrap" class="batch-qr-progress" role="status" aria-live="polite" hidden>
+          <div class="batch-qr-progress-head">
+            <span id="batch-qr-progress-text">Menyiapkan kartu QR...</span>
+            <span id="batch-qr-progress-pct" class="mono-num">0%</span>
+          </div>
+          <progress id="batch-qr-progress-bar" class="batch-qr-progress-bar" max="100" value="0"></progress>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-batch-qr-cancel" type="button" class="btn btn-secondary">Tutup</button>
+        <button id="btn-batch-qr-print" type="button" class="btn btn-secondary">
+          <i data-lucide="printer" aria-hidden="true"></i>
+          <span id="batch-qr-print-label">Cetak Pratinjau</span>
+        </button>
+        <button id="btn-batch-qr-download-pdf" type="button" class="btn btn-primary">
+          <i data-lucide="download" aria-hidden="true"></i>
+          <span id="batch-qr-download-label">Unduh PDF Semua</span>
         </button>
       </div>
     </div>

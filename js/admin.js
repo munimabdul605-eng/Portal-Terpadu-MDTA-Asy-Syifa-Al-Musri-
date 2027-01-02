@@ -4912,15 +4912,24 @@
     if (loadingEl) loadingEl.hidden = false;
 
     const workCanvas = document.createElement('canvas');
-    root.MDTA_EXPORT.renderSantriQRCardCanvas(workCanvas, data, { minWidth: 1000 }).then((rendered) => {
-      if (!localState.currentQRData || localState.currentQRData.token !== data.token) return;
-      if (loadingEl) loadingEl.hidden = true;
-      if (!rendered) return;
-      previewCanvas.width = workCanvas.width;
-      previewCanvas.height = workCanvas.height;
-      const ctx = previewCanvas.getContext('2d');
-      if (ctx) ctx.drawImage(workCanvas, 0, 0);
-    });
+    root.MDTA_EXPORT.renderSantriQRCardCanvas(workCanvas, data, { minWidth: 1000 })
+      .then((rendered) => {
+        if (!localState.currentQRData || localState.currentQRData.token !== data.token) return;
+        if (loadingEl) loadingEl.hidden = true;
+        if (!rendered) return;
+        previewCanvas.width = workCanvas.width;
+        previewCanvas.height = workCanvas.height;
+        const ctx = previewCanvas.getContext('2d');
+        if (ctx) ctx.drawImage(workCanvas, 0, 0);
+      })
+      .catch((err) => {
+        if (loadingEl) loadingEl.hidden = true;
+        UI.toast((err && err.message) || 'Gagal merender kartu QR.', 'error');
+      })
+      .finally(() => {
+        workCanvas.width = 0;
+        workCanvas.height = 0;
+      });
   }
 
   function openQRModal(santri) {
@@ -4934,10 +4943,6 @@
 
     const qrBox = document.getElementById('qr-render-target');
     if (qrBox) qrBox.replaceChildren();
-
-    if (typeof root.QRCode !== 'function') {
-      UI.toast('Library qrcode.js belum termuat.', 'warn');
-    }
 
     UI.openModal('modal-qr');
     renderQRCardCanvas(localState.currentQRData);
@@ -4957,6 +4962,141 @@
     link.href = previewCanvas.toDataURL('image/png');
     link.click();
     UI.toast(`Kartu QR "${data.nama}" berhasil diunduh.`, 'success');
+  }
+
+  let activeBatchQRAbort = null;
+
+  function getBatchQRClassList() {
+    const strictOfficial = getStrictOfficialClasses(false).map((k) => k.nama_kelas);
+    const officialNames = strictOfficial.length > 0 ? strictOfficial : getOfficialClassNames(false);
+    const byKey = new Map();
+    officialNames.forEach((name) => {
+      const key = normKelasKey(name);
+      if (key && !byKey.has(key)) byKey.set(key, name);
+    });
+    (STATE.santri || []).forEach((s) => {
+      const raw = String((s && s.kelas) || '').trim();
+      if (!raw) return;
+      API.parseKelasAmpu(raw).forEach((k) => {
+        const clean = String(k || '').trim();
+        const key = normKelasKey(clean);
+        if (key && !byKey.has(key)) byKey.set(key, clean);
+      });
+    });
+    return Array.from(byKey.values()).sort(compareClassOrder);
+  }
+
+  function getSantriListForBatchQR(selectedKelas) {
+    const all = Array.isArray(STATE.santri) ? STATE.santri : [];
+    const target = String(selectedKelas || '').trim();
+    if (!target) return all.slice();
+    return all.filter((s) => API.isKelasAllowed(target, API.parseKelasAmpu(s.kelas)));
+  }
+
+  function setBatchQRError(msg) {
+    const errEl = document.getElementById('batch-qr-error');
+    if (!errEl) return;
+    const text = String(msg || '').trim();
+    errEl.textContent = text;
+    errEl.hidden = !text;
+  }
+
+  function updateBatchQRModalState() {
+    const kelasSel = document.getElementById('batch-qr-kelas-filter');
+    const summaryEl = document.getElementById('batch-qr-summary');
+    const hintEl = document.getElementById('batch-qr-hint');
+    const printBtn = document.getElementById('btn-batch-qr-print');
+    const printLabelEl = document.getElementById('batch-qr-print-label');
+    const downloadBtn = document.getElementById('btn-batch-qr-download-pdf');
+    const downloadLabelEl = document.getElementById('batch-qr-download-label');
+    const cancelBtn = document.getElementById('btn-batch-qr-cancel');
+    if (!kelasSel) return;
+
+    const totalAll = Array.isArray(STATE.santri) ? STATE.santri.length : 0;
+    const selectedKelas = String(kelasSel.value || '').trim();
+    const list = getSantriListForBatchQR(selectedKelas);
+    const pages = Math.max(1, Math.ceil(list.length / 9));
+    const isBusy = Boolean(activeBatchQRAbort);
+
+    if (summaryEl) {
+      if (totalAll === 0) {
+        summaryEl.textContent = 'Belum ada data santri. Tambahkan atau impor data santri terlebih dahulu.';
+      } else if (list.length === 0) {
+        summaryEl.textContent = `Belum ada santri di kelas "${selectedKelas}". Pilih kelas lain untuk mencetak atau mengunduh.`;
+      } else {
+        summaryEl.textContent = `${list.length} santri siap diproses (${pages} halaman A4, 9 kartu per halaman).`;
+      }
+    }
+
+    if (hintEl) {
+      if (!selectedKelas && list.length > 36) {
+        hintEl.textContent = `Data berjumlah ${list.length} santri. Gunakan "Unduh PDF Semua" agar semua kartu tersimpan utuh tanpa membebani pratinjau cetak browser, atau pilih satu kelas untuk cetak langsung.`;
+        hintEl.hidden = false;
+      } else {
+        hintEl.textContent = '';
+        hintEl.hidden = true;
+      }
+    }
+
+    const isAllMode = !selectedKelas;
+    if (downloadBtn && printBtn) {
+      downloadBtn.classList.toggle('btn-primary', isAllMode);
+      downloadBtn.classList.toggle('btn-secondary', !isAllMode);
+      printBtn.classList.toggle('btn-primary', !isAllMode);
+      printBtn.classList.toggle('btn-secondary', isAllMode);
+    }
+    if (downloadLabelEl) {
+      downloadLabelEl.textContent = isAllMode ? 'Unduh PDF Semua' : 'Unduh PDF';
+    }
+    if (printLabelEl) {
+      printLabelEl.textContent = isAllMode ? 'Cetak Pratinjau' : 'Cetak Kelas Ini';
+    }
+
+    kelasSel.disabled = isBusy;
+    if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(kelasSel);
+
+    const disableActions = isBusy || list.length === 0;
+    if (printBtn) printBtn.disabled = disableActions;
+    if (downloadBtn) downloadBtn.disabled = disableActions;
+    if (cancelBtn) cancelBtn.textContent = isBusy ? 'Batalkan' : 'Tutup';
+  }
+
+  function openBatchQRModal() {
+    const kelasSel = document.getElementById('batch-qr-kelas-filter');
+    const progressWrap = document.getElementById('batch-qr-progress-wrap');
+    const progressBar = document.getElementById('batch-qr-progress-bar');
+    const progressPct = document.getElementById('batch-qr-progress-pct');
+    const progressText = document.getElementById('batch-qr-progress-text');
+    if (!kelasSel) return;
+
+    const allCount = Array.isArray(STATE.santri) ? STATE.santri.length : 0;
+    const classes = getBatchQRClassList();
+    const optsHtml = [
+      `<option value="">Semua Kelas (${allCount} santri)</option>`,
+      ...classes.map((k) => {
+        const cnt = getSantriListForBatchQR(k).length;
+        return `<option value="${UI.esc(k)}">${UI.esc(k)} (${cnt} santri)</option>`;
+      }),
+    ];
+    kelasSel.innerHTML = optsHtml.join('');
+
+    const preferred = String(localState.santriKelasFilter || '').trim();
+    const matched = preferred && classes.find((c) => normKelasKey(c) === normKelasKey(preferred));
+    kelasSel.value = matched || '';
+    if (typeof UI.syncCustomSelect === 'function') UI.syncCustomSelect(kelasSel);
+
+    setBatchQRError('');
+    if (progressWrap) progressWrap.hidden = true;
+    if (progressBar) progressBar.value = 0;
+    if (progressPct) progressPct.textContent = '0%';
+    if (progressText) progressText.textContent = 'Menyiapkan kartu QR...';
+
+    updateBatchQRModalState();
+    UI.openModal('modal-batch-qr', {
+      onClose: () => {
+        if (activeBatchQRAbort) activeBatchQRAbort.aborted = true;
+      },
+    });
   }
 
   function bindSantriEvents() {
@@ -5127,12 +5267,99 @@
     }
     if (printAllQrBtn) {
       printAllQrBtn.addEventListener('click', () => {
+        openBatchQRModal();
+      });
+    }
+    const batchKelasSel = document.getElementById('batch-qr-kelas-filter');
+    const closeBatchQrBtn = document.getElementById('btn-close-batch-qr-modal');
+    const cancelBatchQrBtn = document.getElementById('btn-batch-qr-cancel');
+    const printBatchQrBtn = document.getElementById('btn-batch-qr-print');
+    const downloadBatchQrBtn = document.getElementById('btn-batch-qr-download-pdf');
+
+    if (batchKelasSel) {
+      batchKelasSel.addEventListener('change', () => {
+        setBatchQRError('');
+        updateBatchQRModalState();
+      });
+    }
+    if (closeBatchQrBtn) {
+      closeBatchQrBtn.addEventListener('click', () => UI.closeModal('modal-batch-qr'));
+    }
+    if (cancelBatchQrBtn) {
+      cancelBatchQrBtn.addEventListener('click', () => {
+        if (activeBatchQRAbort) {
+          activeBatchQRAbort.aborted = true;
+          return;
+        }
+        UI.closeModal('modal-batch-qr');
+      });
+    }
+    if (printBatchQrBtn) {
+      printBatchQrBtn.addEventListener('click', () => {
+        const selectedKelas = batchKelasSel ? String(batchKelasSel.value || '').trim() : '';
+        const list = getSantriListForBatchQR(selectedKelas);
+        const label = selectedKelas || 'Semua Kelas';
+        setBatchQRError('');
         try {
-          const list = getFilteredSantriList();
-          const label = localState.santriKelasFilter || 'Semua Kelas';
           root.MDTA_EXPORT.printAllSantriQRCards(list, label);
         } catch (err) {
-          UI.toast(err.message, 'warn');
+          const msg = (err && err.message) || 'Gagal membuka pratinjau cetak kartu QR.';
+          setBatchQRError(msg);
+          UI.toast(msg, 'warn');
+        }
+      });
+    }
+    if (downloadBatchQrBtn) {
+      downloadBatchQrBtn.addEventListener('click', async () => {
+        if (activeBatchQRAbort) return;
+        const selectedKelas = batchKelasSel ? String(batchKelasSel.value || '').trim() : '';
+        const list = getSantriListForBatchQR(selectedKelas);
+        const label = selectedKelas || 'Semua Kelas';
+        const progressWrap = document.getElementById('batch-qr-progress-wrap');
+        const progressBar = document.getElementById('batch-qr-progress-bar');
+        const progressPct = document.getElementById('batch-qr-progress-pct');
+        const progressText = document.getElementById('batch-qr-progress-text');
+
+        activeBatchQRAbort = { aborted: false };
+        setBatchQRError('');
+        if (progressWrap) progressWrap.hidden = false;
+        if (progressBar) {
+          progressBar.max = Math.max(1, list.length);
+          progressBar.value = 0;
+        }
+        if (progressPct) progressPct.textContent = '0%';
+        if (progressText) progressText.textContent = `Menyiapkan kartu 0 / ${list.length}...`;
+        updateBatchQRModalState();
+
+        try {
+          const res = await root.MDTA_EXPORT.downloadAllSantriQRPdf(list, label, {
+            signal: activeBatchQRAbort,
+            onProgress: (info) => {
+              const pct = info.total > 0 ? Math.round((info.completed / info.total) * 100) : 0;
+              if (progressBar) progressBar.value = info.completed;
+              if (progressPct) progressPct.textContent = `${pct}%`;
+              if (progressText) {
+                progressText.textContent = `Memproses ${info.completed} / ${info.total}: ${info.currentName || ''}`;
+              }
+            },
+          });
+          if (res && res.cancelled) {
+            UI.toast('Unduhan PDF kartu QR dibatalkan.', 'warn');
+          } else if (res) {
+            if (res.failed && res.failed.length > 0) {
+              UI.toast(`PDF selesai (${res.rendered} kartu berhasil, ${res.failed.length} gagal).`, 'warn');
+            } else {
+              UI.toast(`PDF ${res.rendered} kartu QR (${label}) berhasil diunduh.`, 'success');
+            }
+          }
+        } catch (err) {
+          const msg = (err && err.message) || 'Gagal membuat PDF kartu QR.';
+          setBatchQRError(msg);
+          UI.toast(msg, 'error');
+        } finally {
+          activeBatchQRAbort = null;
+          if (progressWrap) progressWrap.hidden = true;
+          updateBatchQRModalState();
         }
       });
     }
